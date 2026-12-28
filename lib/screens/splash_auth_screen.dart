@@ -28,21 +28,35 @@ class _SplashAuthScreenState extends State<SplashAuthScreen> {
     super.dispose();
   }
 
+  void _showError(String err) {
+    if (!mounted) return;
+    setState(() => _error = err);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(err),
+          backgroundColor: OraColors.rose,
+          duration: const Duration(seconds: 4),
+        ),
+      );
+  }
+
   Future<void> _submitEmail() async {
     if (widget.store.authBusy) return;
     final email = _emailCtrl.text.trim();
     final pass = _passCtrl.text;
     final name = _nameCtrl.text.trim();
     if (email.isEmpty || !email.contains('@')) {
-      setState(() => _error = 'Sahi email address daalein.');
+      _showError('Sahi email address daalein.');
       return;
     }
     if (pass.length < 6) {
-      setState(() => _error = 'Password kam se kam 6 akshar ka ho.');
+      _showError('Password kam se kam 6 akshar ka ho.');
       return;
     }
     if (_isSignUp && name.isEmpty) {
-      setState(() => _error = 'Apna naam likhein.');
+      _showError('Apna naam likhein.');
       return;
     }
     setState(() => _error = '');
@@ -57,7 +71,7 @@ class _SplashAuthScreenState extends State<SplashAuthScreen> {
             password: pass,
           );
     if (err != null && mounted) {
-      setState(() => _error = err);
+      _showError(err);
     }
   }
 
@@ -66,7 +80,7 @@ class _SplashAuthScreenState extends State<SplashAuthScreen> {
     setState(() => _error = '');
     final err = await widget.store.signInWithGoogle();
     if (err != null && mounted) {
-      setState(() => _error = err);
+      _showError(err);
     }
   }
 
@@ -298,6 +312,21 @@ class _SplashAuthScreenState extends State<SplashAuthScreen> {
                     ),
                   ),
                 ),
+                if (!widget.store.firebaseReady &&
+                    widget.store.firebaseInitError != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    widget.store.firebaseInitError!,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: ac(OraColors.rose, 0.9),
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.all(18),
@@ -400,14 +429,36 @@ class _SplashAuthScreenState extends State<SplashAuthScreen> {
                           ),
                         ),
                       if (_error.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          _error,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: OraColors.rose,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12.5,
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: ac(OraColors.rose, 0.14),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: ac(OraColors.rose, 0.5)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.error_outline_rounded,
+                                color: OraColors.rose,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _error,
+                                  style: const TextStyle(
+                                    color: OraColors.rose,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],

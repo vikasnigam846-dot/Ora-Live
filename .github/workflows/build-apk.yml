@@ -100,7 +100,7 @@ jobs:
                   elif re.search(r"buildTypes\s*\{", g):
                       g = re.sub(
                           r"buildTypes\s*\{",
-                          "signingConfigs {\n" + ks_entry + "    }\n\n    buildTypes {",
+                          "signingConfigs {\n" + ks_entry + "    }\n\n    buildTypes {\n        getByName(\"debug\") {\n            signingConfig = signingConfigs.getByName(\"debug\")\n        }",
                           g,
                           count=1,
                       )
@@ -126,7 +126,7 @@ jobs:
                   elif re.search(r"buildTypes\s*\{", g):
                       g = re.sub(
                           r"buildTypes\s*\{",
-                          "signingConfigs {\n" + ks_entry + "    }\n\n    buildTypes {",
+                          "signingConfigs {\n" + ks_entry + "    }\n\n    buildTypes {\n        getByName(\"debug\") {\n            signingConfig = signingConfigs.getByName(\"debug\")\n        }",
                           g,
                           count=1,
                       )
@@ -185,9 +185,55 @@ jobs:
 
       - name: Build Debug APK
         run: |
-          flutter build apk --debug
+          DART_DEFINES_ARGS=()
+          if [ -f android/app/google-services.json ]; then
+            eval "$(python3 - <<'PY'
+          import json, shlex
+          d = json.load(open("android/app/google-services.json"))
+          pi = d.get("project_info", {})
+          c = (d.get("client") or [{}])[0]
+          ci = c.get("client_info", {})
+          api_key = ((c.get("api_key") or [{}])[0]).get("current_key", "")
+          web_cid = ""
+          for oc in c.get("oauth_client") or []:
+              if oc.get("client_type") == 3 and oc.get("client_id"):
+                  web_cid = oc["client_id"]
+                  break
+          vals = {
+              "FIREBASE_API_KEY": api_key,
+              "FIREBASE_APP_ID": ci.get("mobilesdk_app_id", ""),
+              "FIREBASE_MESSAGING_SENDER_ID": pi.get("project_number", ""),
+              "FIREBASE_PROJECT_ID": pi.get("project_id", ""),
+              "FIREBASE_STORAGE_BUCKET": pi.get("storage_bucket", ""),
+              "FIREBASE_DATABASE_URL": pi.get("firebase_url", ""),
+              "GOOGLE_WEB_CLIENT_ID": web_cid,
+          }
+          for k, v in vals.items():
+              if v:
+                  print(f"DART_DEFINES_ARGS+=({shlex.quote('--dart-define=' + k + '=' + v)})")
+          PY
+          )"
+            echo "Loaded ${#DART_DEFINES_ARGS[@]} Firebase dart-define entries from google-services.json"
+          fi
+          flutter build apk --debug "${DART_DEFINES_ARGS[@]}"
           mkdir -p dist
           cp build/app/outputs/apk/debug/app-debug.apk dist/ora-live-debug.apk
+
+      - name: Verify APK signing & Google Services resources
+        run: |
+          CERT_OUT=$(keytool -printcert -jarfile dist/ora-live-debug.apk)
+          echo "$CERT_OUT" | grep -E "Owner:|SHA1:|SHA256:"
+          echo "$CERT_OUT" | grep -q "81:F3:AB:B9:A8:18:80:FD:09:90:26:49:35:B5:46:24:88:25:96:0A" || {
+            echo "::error::APK SHA1 does not match fixed keystore 81:F3:AB:B9..."
+            exit 1
+          }
+          GS_VALUES=$(find build/app/intermediates -name "values.xml" 2>/dev/null | grep -i "google" | head -n 1 || true)
+          if [ -n "$GS_VALUES" ]; then
+            echo "Found generated Google Services XML: $GS_VALUES"
+            grep -oE 'name="[^"]+"' "$GS_VALUES" || true
+          else
+            echo "::warning::No Google Services generated values.xml found under intermediates"
+          fi
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4

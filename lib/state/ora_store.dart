@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,8 +16,13 @@ class OraStore extends ChangeNotifier {
   static const String _kDark = 'ora_dark_v1';
   static const String _kBackConfirm = 'ora_back_confirm_v1';
 
+  static const String _googleWebClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+  );
+
   bool initialized = false;
   bool firebaseReady = false;
+  String? firebaseInitError;
   bool authBusy = false;
   bool isSignedIn = false;
   bool isDark = true;
@@ -161,8 +167,12 @@ class OraStore extends ChangeNotifier {
     ),
   ];
 
-  Future<void> init({bool firebaseReady = false}) async {
+  Future<void> init({
+    bool firebaseReady = false,
+    String? firebaseInitError,
+  }) async {
     this.firebaseReady = firebaseReady;
+    this.firebaseInitError = firebaseInitError;
     _seedInitialData();
     final prefs = await SharedPreferences.getInstance();
     isDark = prefs.getBool(_kDark) ?? true;
@@ -504,13 +514,34 @@ class OraStore extends ChangeNotifier {
         return 'Password kam se kam 6 akshar ka rakhein.';
       case 'user-disabled':
         return 'Yeh account abhi band hai.';
+      case 'operation-not-allowed':
+        return 'Firebase Console me yeh sign-in method enabled nahi hai.';
       case 'too-many-requests':
         return 'Bahut zyada koshish hui. Thodi der baad try karein.';
       case 'network-request-failed':
         return 'Internet connection check karein.';
+      case 'channel-error':
+        return 'Email aur password sahi se bharein.';
       default:
         return e.message ?? 'Login nahi ho saka (${e.code}).';
     }
+  }
+
+  String _mapGooglePlatformError(PlatformException e) {
+    final msg = '${e.code} ${e.message ?? ''} ${e.details ?? ''}';
+    if (msg.contains('ApiException: 10') || msg.contains('DEVELOPER_ERROR')) {
+      return 'Google Sign-In config error (Code 10): APK SHA-1 ya Firebase Web Client ID mismatch hai.';
+    }
+    if (msg.contains('ApiException: 12500')) {
+      return 'Google Sign-In failed (Code 12500): Firebase Console me Support Email aur Google Sign-In enable karein.';
+    }
+    if (msg.contains('ApiException: 7')) {
+      return 'Network error (Code 7): Internet check karke dobara try karein.';
+    }
+    if (msg.contains('ApiException: 12501') || msg.contains('canceled')) {
+      return 'Google sign-in cancel ho gaya.';
+    }
+    return 'Google Sign-In error (${e.code}): ${e.message ?? 'Dobara try karein.'}';
   }
 
   Future<String?> signInWithEmail({
@@ -542,8 +573,10 @@ class OraStore extends ChangeNotifier {
       return null;
     } on FirebaseAuthException catch (e) {
       return _mapAuthError(e);
-    } catch (_) {
-      return 'Login mein samasya aayi. Dobara try karein.';
+    } on PlatformException catch (e) {
+      return 'Login error (${e.code}): ${e.message ?? 'Dobara try karein.'}';
+    } catch (e) {
+      return 'Login error: $e';
     } finally {
       authBusy = false;
       notifyListeners();
@@ -579,8 +612,10 @@ class OraStore extends ChangeNotifier {
       return null;
     } on FirebaseAuthException catch (e) {
       return _mapAuthError(e);
-    } catch (_) {
-      return 'Sign Up nahi ho saka. Dobara try karein.';
+    } on PlatformException catch (e) {
+      return 'Sign Up error (${e.code}): ${e.message ?? 'Dobara try karein.'}';
+    } catch (e) {
+      return 'Sign Up error: $e';
     } finally {
       authBusy = false;
       notifyListeners();
@@ -600,8 +635,8 @@ class OraStore extends ChangeNotifier {
       return null;
     } on FirebaseAuthException catch (e) {
       return _mapAuthError(e);
-    } catch (_) {
-      return 'Reset email bhejne mein error aaya.';
+    } catch (e) {
+      return 'Reset email error: $e';
     }
   }
 
@@ -616,14 +651,18 @@ class OraStore extends ChangeNotifier {
     authBusy = true;
     notifyListeners();
     try {
-      final gSign = GoogleSignIn(scopes: ['email', 'profile']);
+      final gSign = GoogleSignIn(
+        scopes: const ['email', 'profile'],
+        serverClientId:
+            _googleWebClientId.isEmpty ? null : _googleWebClientId,
+      );
       final gUser = await gSign.signIn();
       if (gUser == null) {
         return 'Google sign-in cancel ho gaya.';
       }
       final gAuth = await gUser.authentication;
       if (gAuth.idToken == null && gAuth.accessToken == null) {
-        return 'Google token nahi mila. Firebase SHA-1 check karein.';
+        return 'Google token nahi mila. Firebase SHA-1 aur Web Client ID check karein.';
       }
       final cred = GoogleAuthProvider.credential(
         accessToken: gAuth.accessToken,
@@ -640,6 +679,8 @@ class OraStore extends ChangeNotifier {
       return null;
     } on FirebaseAuthException catch (e) {
       return _mapAuthError(e);
+    } on PlatformException catch (e) {
+      return _mapGooglePlatformError(e);
     } catch (e) {
       return 'Google login fail hua ($e).';
     } finally {

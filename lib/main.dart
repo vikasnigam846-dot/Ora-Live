@@ -8,14 +8,47 @@ import 'theme/ora_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   bool firebaseReady = false;
+  String? firebaseInitError;
   try {
     await Firebase.initializeApp();
     firebaseReady = Firebase.apps.isNotEmpty;
-  } catch (_) {
-    firebaseReady = false;
+  } catch (e) {
+    const apiKey = String.fromEnvironment('FIREBASE_API_KEY');
+    const appId = String.fromEnvironment('FIREBASE_APP_ID');
+    const senderId = String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID');
+    const projectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
+    const storageBucket = String.fromEnvironment('FIREBASE_STORAGE_BUCKET');
+    const databaseUrl = String.fromEnvironment('FIREBASE_DATABASE_URL');
+    if (apiKey.isNotEmpty &&
+        appId.isNotEmpty &&
+        senderId.isNotEmpty &&
+        projectId.isNotEmpty) {
+      try {
+        await Firebase.initializeApp(
+          options: FirebaseOptions(
+            apiKey: apiKey,
+            appId: appId,
+            messagingSenderId: senderId,
+            projectId: projectId,
+            storageBucket: storageBucket.isEmpty ? null : storageBucket,
+            databaseURL: databaseUrl.isEmpty ? null : databaseUrl,
+          ),
+        );
+        firebaseReady = Firebase.apps.isNotEmpty;
+      } catch (e2) {
+        firebaseReady = false;
+        firebaseInitError = e2.toString();
+      }
+    } else {
+      firebaseReady = false;
+      firebaseInitError = e.toString();
+    }
   }
   final store = OraStore();
-  await store.init(firebaseReady: firebaseReady);
+  await store.init(
+    firebaseReady: firebaseReady,
+    firebaseInitError: firebaseInitError,
+  );
   runApp(OraLiveApp(store: store));
 }
 
