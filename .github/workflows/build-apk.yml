@@ -79,7 +79,7 @@ jobs:
                   '        afterEvaluate {\n'
                   '            val lib = extensions.findByName("android") as? com.android.build.gradle.LibraryExtension\n'
                   '            val appSdk = (rootProject.project(":app").extensions.findByName("android") as? com.android.build.gradle.BaseExtension)?.compileSdkVersion\n'
-                  '            if (lib != null && appSdk != null) {\n'
+                  '            if (lib != null && appSdk != null && (lib.compileSdk ?: 0) < 35) {\n'
                   '                lib.compileSdkVersion(appSdk)\n'
                   '            }\n'
                   '        }\n'
