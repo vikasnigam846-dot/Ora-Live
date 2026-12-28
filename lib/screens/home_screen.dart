@@ -480,7 +480,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             SliverToBoxAdapter(
               child: SizedBox(
-                height: 148,
+                height: 158,
                 child: PageView(
                   controller: _bannerCtrl,
                   onPageChanged: (i) => setState(() => _bannerIndex = i),
@@ -647,7 +647,7 @@ class _HeroSlide extends StatelessWidget {
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 14),
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           gradient: OraColors.luxuryHeroGrad,
           borderRadius: BorderRadius.circular(24),
@@ -666,12 +666,15 @@ class _HeroSlide extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 19,
+                      fontSize: 17,
                       fontWeight: FontWeight.w900,
                       height: 1.15,
                     ),
