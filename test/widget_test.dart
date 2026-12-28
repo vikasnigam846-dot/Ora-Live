@@ -9,6 +9,11 @@ import 'package:ora_live/state/ora_store.dart';
 void main() {
   testWidgets('Ora Live full flow: Auth -> Home -> Voice Room -> Seat -> Gift -> Back',
       (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(430, 932);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     SharedPreferences.setMockInitialValues({});
     final store = OraStore();
     await store.init();
@@ -21,12 +26,14 @@ void main() {
     expect(find.byKey(const Key('google_signin_btn')), findsOneWidget);
 
     // 2. Sign in with Google -> navigates to Home
+    await tester.ensureVisible(find.byKey(const Key('google_signin_btn')));
     await tester.tap(find.byKey(const Key('google_signin_btn')));
     await tester.pumpAndSettle();
     expect(find.text('Voice Rooms'), findsOneWidget);
     expect(find.text('Ora Royal Mehfil'), findsOneWidget);
 
     // 3. Enter voice room -> seats & chat render
+    await tester.ensureVisible(find.text('Ora Royal Mehfil'));
     await tester.tap(find.text('Ora Royal Mehfil'));
     await tester.pumpAndSettle();
     expect(store.activeRoom, isNotNull);
