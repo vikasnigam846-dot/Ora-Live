@@ -221,13 +221,25 @@ jobs:
 
       - name: Verify APK signing & Google Services resources
         run: |
-          CERT_OUT=$(keytool -printcert -jarfile dist/ora-live-debug.apk)
-          echo "$CERT_OUT" | grep -E "Owner:|SHA1:|SHA256:"
-          echo "$CERT_OUT" | grep -q "81:F3:AB:B9:A8:18:80:FD:09:90:26:49:35:B5:46:24:88:25:96:0A" || {
-            echo "::error::APK SHA1 does not match fixed keystore 81:F3:AB:B9..."
-            exit 1
-          }
-          GS_VALUES=$(find build/app/intermediates -name "values.xml" 2>/dev/null | grep -i "google" | head -n 1 || true)
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APKSIGNER=$(find "$SDK_DIR/build-tools" -name "apksigner" 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$APKSIGNER" ]; then
+            echo "Using apksigner: $APKSIGNER"
+            CERT_OUT=$("$APKSIGNER" verify --print-certs dist/ora-live-debug.apk)
+            echo "$CERT_OUT"
+            echo "$CERT_OUT" | tr -d ':' | grep -qi "81f3abb9a81880fd0990264935b546248825960a" || {
+              echo "::error::APK SHA1 does not match fixed keystore 81f3abb9..."
+              exit 1
+            }
+          else
+            CERT_OUT=$(keytool -printcert -jarfile dist/ora-live-debug.apk || true)
+            echo "$CERT_OUT"
+            echo "$CERT_OUT" | tr -d ':' | grep -qi "81f3abb9a81880fd0990264935b546248825960a" || {
+              echo "::error::APK SHA1 does not match fixed keystore 81f3abb9..."
+              exit 1
+            }
+          fi
+          GS_VALUES=$(find build/app/intermediates build/app/generated -name "values.xml" 2>/dev/null | grep -i "google" | head -n 1 || true)
           if [ -n "$GS_VALUES" ]; then
             echo "Found generated Google Services XML: $GS_VALUES"
             grep -oE 'name="[^"]+"' "$GS_VALUES" || true
