@@ -287,92 +287,175 @@ class _MessagesScreenState extends State<MessagesScreen> {
             ),
             const SizedBox(height: 10),
             Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 90),
-                itemCount: list.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
-                itemBuilder: (_, i) {
-                  final chat = list[i];
-                  final last = chat.messages.isNotEmpty
-                      ? chat.messages.last.text
-                      : 'Nayi baat shuru karein';
-                  return GestureDetector(
-                    onTap: () => store.openDirectChat(chat.peerName),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: pal.card,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: pal.border),
+              child: list.isEmpty && store.directoryUsers.isEmpty
+                  ? Center(
+                      child: Text(
+                        'Abhi koi conversation nahi hai.',
+                        style: TextStyle(color: pal.muted),
                       ),
-                      child: Row(
-                        children: [
-                          AvatarWithFrame(name: chat.peerName, size: 46),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 90),
+                      children: [
+                        ...list.map((chat) {
+                          final last = chat.messages.isNotEmpty
+                              ? chat.messages.last.text
+                              : 'Nayi baat shuru karein';
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: GestureDetector(
+                              onTap: () => store.openDirectChat(
+                                chat.peerName,
+                                peerUid: chat.peerUid,
+                                peerPhotoUrl: chat.peerPhotoUrl,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: pal.card,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(color: pal.border),
+                                ),
+                                child: Row(
                                   children: [
+                                    AvatarWithFrame(
+                                      name: chat.peerName,
+                                      photoUrl: chat.peerPhotoUrl,
+                                      size: 46,
+                                    ),
+                                    const SizedBox(width: 12),
                                     Expanded(
-                                      child: Text(
-                                        chat.peerName,
-                                        style: TextStyle(
-                                          color: pal.ink,
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 15,
-                                        ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  chat.peerName,
+                                                  style: TextStyle(
+                                                    color: pal.ink,
+                                                    fontWeight: FontWeight.w800,
+                                                    fontSize: 15,
+                                                  ),
+                                                ),
+                                              ),
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                  vertical: 2,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: chat.isOnline
+                                                      ? ac(OraColors.gold, 0.16)
+                                                      : pal.cardAlt,
+                                                  borderRadius:
+                                                      BorderRadius.circular(99),
+                                                ),
+                                                child: Text(
+                                                  chat.isOnline
+                                                      ? 'Online'
+                                                      : 'Offline',
+                                                  style: TextStyle(
+                                                    color: chat.isOnline
+                                                        ? OraColors.gold
+                                                        : pal.muted,
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            last,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: pal.muted,
+                                              fontSize: 12.5,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: chat.isOnline
-                                            ? ac(OraColors.gold, 0.16)
-                                            : pal.cardAlt,
-                                        borderRadius: BorderRadius.circular(99),
-                                      ),
-                                      child: Text(
-                                        chat.isOnline ? 'Online' : 'Offline',
-                                        style: TextStyle(
-                                          color: chat.isOnline
-                                              ? OraColors.gold
-                                              : pal.muted,
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
+                                    const SizedBox(width: 6),
+                                    Icon(
+                                      Icons.chevron_right_rounded,
+                                      color: pal.muted,
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  last,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: pal.muted,
-                                    fontSize: 12.5,
-                                  ),
-                                ),
-                              ],
+                              ),
+                            ),
+                          );
+                        }),
+                        if (store.directoryUsers.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Text(
+                              'Registered Ora Users',
+                              style: TextStyle(
+                                color: pal.accent,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                              ),
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            color: pal.muted,
-                          ),
+                          ...store.directoryUsers
+                              .where((u) =>
+                                  store.messageQuery.trim().isEmpty ||
+                                  u.name.toLowerCase().contains(
+                                      store.messageQuery.trim().toLowerCase()) ||
+                                  u.uid.contains(store.messageQuery.trim()))
+                              .map(
+                                (u) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: ListTile(
+                                    onTap: () => store.openDirectChat(
+                                      u.name,
+                                      peerUid: u.uid,
+                                      peerPhotoUrl: u.photoUrl,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(18),
+                                      side: BorderSide(color: pal.border),
+                                    ),
+                                    tileColor: pal.card,
+                                    leading: AvatarWithFrame(
+                                      name: u.name,
+                                      photoUrl: u.photoUrl,
+                                      frameUrl: u.activeFrameUrl,
+                                      size: 42,
+                                    ),
+                                    title: Text(
+                                      u.name,
+                                      style: TextStyle(
+                                        color: pal.ink,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      'UID: ${u.uid}',
+                                      style: TextStyle(
+                                        color: pal.muted,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    trailing: Icon(
+                                      Icons.chat_rounded,
+                                      color: pal.accent,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ),
+                              ),
                         ],
-                      ),
+                      ],
                     ),
-                  );
-                },
-              ),
             ),
           ],
         ),

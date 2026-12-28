@@ -35,9 +35,12 @@ class RoomSeatTile extends StatelessWidget {
             children: [
               if (occupied)
                 AvatarWithFrame(
-                  name: seat.occupantName!,
+                  name: seat.occupantName ?? 'User',
                   photoB64: seat.occupantPhotoB64,
+                  photoUrl: seat.occupantPhotoUrl,
                   frameId: seat.frameId,
+                  frameUrl: seat.frameUrl,
+                  frameMediaType: seat.frameMediaType,
                   size: avatarSize,
                   showSpeakingPulse: seat.isSpeaking && !seat.isMuted,
                   showCrownTip: isHostSeat,
@@ -57,13 +60,6 @@ class RoomSeatTile extends StatelessWidget {
                           : ac(Colors.white, 0.2),
                       width: 1.5,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: ac(Colors.black, 0.28),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
                   ),
                   child: Icon(
                     seat.isLocked

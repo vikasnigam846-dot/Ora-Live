@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -9,16 +8,20 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/ora_models.dart';
+import '../services/ora_agora_service.dart';
+import '../services/ora_cloud_service.dart';
 
 class OraStore extends ChangeNotifier {
   static const String _kAuth = 'ora_auth_v1';
   static const String _kProfile = 'ora_profile_v1';
   static const String _kDark = 'ora_dark_v1';
   static const String _kBackConfirm = 'ora_back_confirm_v1';
-
   static const String _googleWebClientId = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_ID',
   );
+
+  final OraCloudService cloud = OraCloudService();
+  final OraAgoraService agora = OraAgoraService();
 
   bool initialized = false;
   bool firebaseReady = false;
@@ -27,6 +30,7 @@ class OraStore extends ChangeNotifier {
   bool isSignedIn = false;
   bool isDark = true;
   bool backExitEnabled = true;
+  bool syncBusy = false;
 
   NavTab currentTab = NavTab.home;
   final List<NavTab> tabHistory = [NavTab.home];
@@ -36,9 +40,13 @@ class OraStore extends ChangeNotifier {
   bool micMuted = false;
   bool speakerMuted = false;
   GiftBannerEvent? activeGiftBanner;
+  RoomEntryEvent? activeEntryEvent;
   Timer? _giftTimer;
-  Timer? _speakTimer;
+  Timer? _entryTimer;
+  Timer? _roomPollTimer;
   DateTime? _lastHomeBackAt;
+  dynamic _roomSocket;
+  String _lastHandledEventId = '';
 
   String homeCategory = 'All';
   String homeQuery = '';
@@ -51,129 +59,40 @@ class OraStore extends ChangeNotifier {
   final List<VoiceRoom> rooms = [];
   final List<MomentPost> moments = [];
   final List<DirectChat> chats = [];
-  final Set<String> followedUsers = {'Priya'};
+  final List<UserProfile> directoryUsers = [];
+  final Set<String> followedUsers = {};
   final Set<String> joinedRoomIds = {};
 
-  static const List<GiftSpec> gifts = [
-    GiftSpec(
-      id: 'rose',
-      name: 'Gulab',
-      price: 10,
-      emoji: '🌹',
-      accentValue: 0xFFEC4899,
-    ),
-    GiftSpec(
-      id: 'choco',
-      name: 'Chocolate',
-      price: 25,
-      emoji: '🍫',
-      accentValue: 0xFFD97706,
-    ),
-    GiftSpec(
-      id: 'ring',
-      name: 'Diamond Ring',
-      price: 50,
-      emoji: '💍',
-      accentValue: 0xFF38BDF8,
-    ),
-    GiftSpec(
-      id: 'car',
-      name: 'Royal Car',
-      price: 120,
-      emoji: '🏎️',
-      accentValue: 0xFF8B5CF6,
-    ),
-    GiftSpec(
-      id: 'crown',
-      name: 'Ora Crown',
-      price: 250,
-      emoji: '👑',
-      accentValue: 0xFFF59E0B,
-    ),
-  ];
+  /// Live dynamic items fetched from Cloudflare R2 (`ora-live-media`).
+  static List<StoreItem> storeItems = [];
+  static List<GiftSpec> gifts = [];
 
-  static const List<StoreItem> storeItems = [
-    StoreItem(
-      id: 'frame_royal_gold',
-      category: StoreCategory.frame,
-      name: 'Royal Gold Crown',
-      price: 0,
-      tag: 'Default',
-      primaryColorValue: 0xFFF59E0B,
-      secondaryColorValue: 0xFF8B5CF6,
-    ),
-    StoreItem(
-      id: 'frame_amethyst_wing',
-      category: StoreCategory.frame,
-      name: 'Amethyst Wings',
-      price: 150,
-      tag: 'VIP 1',
-      primaryColorValue: 0xFFA855F7,
-      secondaryColorValue: 0xFFEC4899,
-    ),
-    StoreItem(
-      id: 'frame_imperial_halo',
-      category: StoreCategory.frame,
-      name: 'Imperial Sun Halo',
-      price: 300,
-      tag: 'VIP 2',
-      primaryColorValue: 0xFFFBBF24,
-      secondaryColorValue: 0xFFF43F5E,
-    ),
-    StoreItem(
-      id: 'frame_sapphire_aura',
-      category: StoreCategory.frame,
-      name: 'Sapphire Aura',
-      price: 450,
-      tag: 'VIP 3',
-      primaryColorValue: 0xFF38BDF8,
-      secondaryColorValue: 0xFF6366F1,
-    ),
-    StoreItem(
-      id: 'entry_royal_pulse',
-      category: StoreCategory.entry,
-      name: 'Royal Crown Entry',
-      price: 280,
-      tag: 'Entry',
-      primaryColorValue: 0xFF9333EA,
-      secondaryColorValue: 0xFFF59E0B,
-    ),
-    StoreItem(
-      id: 'entry_starlight',
-      category: StoreCategory.entry,
-      name: 'Starlight Carpet',
-      price: 420,
-      tag: 'VIP 2',
-      primaryColorValue: 0xFFEC4899,
-      secondaryColorValue: 0xFF6366F1,
-    ),
-    StoreItem(
-      id: 'bubble_velvet',
-      category: StoreCategory.bubble,
-      name: 'Velvet Purple Bubble',
-      price: 120,
-      tag: 'Chat',
-      primaryColorValue: 0xFF7C3AED,
-      secondaryColorValue: 0xFFEC4899,
-    ),
-    StoreItem(
-      id: 'bubble_gold',
-      category: StoreCategory.bubble,
-      name: 'Golden VIP Bubble',
-      price: 220,
-      tag: 'VIP',
-      primaryColorValue: 0xFFD97706,
-      secondaryColorValue: 0xFFF59E0B,
-    ),
-  ];
+  static StoreItem? findCatalogItem(String? id) {
+    if (id == null || id.isEmpty) return null;
+    for (final it in storeItems) {
+      if (it.id == id) return it;
+    }
+    return null;
+  }
+
+  List<StoreItem> get wallpaperItems =>
+      storeItems.where((x) => x.category == StoreCategory.wallpaper).toList();
+
+  List<StoreItem> get vipBadgeItems =>
+      storeItems.where((x) => x.category == StoreCategory.vipBadge).toList();
+
+  List<StoreItem> get visibleStoreItems =>
+      storeItems.where((x) => !x.hidden || user.ownedItemIds.contains(x.id)).toList();
 
   Future<void> init({
     bool firebaseReady = false,
     String? firebaseInitError,
+    bool enableCloud = true,
   }) async {
     this.firebaseReady = firebaseReady;
     this.firebaseInitError = firebaseInitError;
-    _seedInitialData();
+    _bindAgoraCallbacks();
+
     final prefs = await SharedPreferences.getInstance();
     isDark = prefs.getBool(_kDark) ?? true;
     backExitEnabled = prefs.getBool(_kBackConfirm) ?? true;
@@ -192,18 +111,23 @@ class OraStore extends ChangeNotifier {
           photoB64: m['photoB64'] as String?,
           photoUrl: m['photoUrl'] as String?,
           coverB64: m['coverB64'] as String?,
+          coverUrl: m['coverUrl'] as String?,
           coins: (m['coins'] as int?) ?? 500,
           diamonds: (m['diamonds'] as int?) ?? 50,
           vipLevel: (m['vipLevel'] as int?) ?? 1,
           sendingXp: (m['sendingXp'] as int?) ?? 0,
           activeFrameId: m['activeFrameId'] as String?,
+          activeFrameUrl: m['activeFrameUrl'] as String?,
           activeEntryId: m['activeEntryId'] as String?,
+          activeEntryUrl: m['activeEntryUrl'] as String?,
           activeBubbleId: m['activeBubbleId'] as String?,
-          followers: (m['followers'] as int?) ?? 18,
-          following: (m['following'] as int?) ?? 12,
-          friends: (m['friends'] as int?) ?? 6,
-          ownedItemIds:
-              List<String>.from((m['ownedItemIds'] as List?) ?? ['frame_royal_gold']),
+          activeBubbleUrl: m['activeBubbleUrl'] as String?,
+          activeVipBadgeId: m['activeVipBadgeId'] as String?,
+          activeVipBadgeUrl: m['activeVipBadgeUrl'] as String?,
+          followers: (m['followers'] as int?) ?? 0,
+          following: (m['following'] as int?) ?? 0,
+          friends: (m['friends'] as int?) ?? 0,
+          ownedItemIds: List<String>.from((m['ownedItemIds'] as List?) ?? []),
           relationships:
               Map<String, String>.from((m['relationships'] as Map?) ?? {}),
         );
@@ -215,234 +139,177 @@ class OraStore extends ChangeNotifier {
         final fbUser = FirebaseAuth.instance.currentUser;
         if (fbUser != null) {
           isSignedIn = true;
-          if ((fbUser.displayName ?? '').trim().isNotEmpty) {
+          user.uid = _numericUidForFirebase(fbUser.uid);
+          if ((fbUser.displayName ?? '').trim().isNotEmpty &&
+              (user.name == 'Aap' || user.name.isEmpty)) {
             user.name = fbUser.displayName!.trim();
           }
           if ((fbUser.email ?? '').trim().isNotEmpty) {
             user.email = fbUser.email!.trim();
           }
-          if ((fbUser.photoURL ?? '').trim().isNotEmpty) {
+          if ((fbUser.photoURL ?? '').trim().isNotEmpty &&
+              (user.photoUrl == null || user.photoUrl!.isEmpty)) {
             user.photoUrl = fbUser.photoURL!.trim();
           }
         }
       } catch (_) {}
     }
 
-    _syncSpeakingSimulation();
     initialized = true;
     notifyListeners();
-  }
 
-  void _seedInitialData() {
-    List<RoomSeat> makeSeats(int count, List<String?> prefill) {
-      return List.generate(count, (i) {
-        final occ = i < prefill.length ? prefill[i] : null;
-        return RoomSeat(
-          index: i,
-          occupantName: occ,
-          frameId: i == 0 ? 'frame_royal_gold' : null,
-          isSpeaking: occ != null && i <= 1,
-        );
-      });
+    if (enableCloud) {
+      unawaited(refreshAllFromCloud());
     }
-
-    rooms
-      ..clear()
-      ..addAll([
-        VoiceRoom(
-          id: '100001',
-          title: 'Ora Royal Mehfil',
-          hostName: 'Priya',
-          category: 'Music',
-          language: 'Hindi',
-          announcement: 'Ora Live mein swagat hai! Pyar se baatein karein.',
-          seatCount: 8,
-          themeIndex: 1,
-          seats: makeSeats(9, ['Priya', 'Ravi', 'Neha', null, 'Aman']),
-          messages: [
-            RoomMessage(
-              id: 'm1',
-              senderName: 'System',
-              text: 'Ora Live voice room mein swagat hai ✨',
-              isSystem: true,
-            ),
-            RoomMessage(
-              id: 'm2',
-              senderName: 'Priya',
-              text: 'Sab log mic on karke join karein 🎙️',
-            ),
-            RoomMessage(
-              id: 'm3',
-              senderName: 'Ravi',
-              text: 'Namaste sabko!',
-            ),
-          ],
-          memberNames: ['Priya', 'Ravi', 'Neha', 'Aman'],
-        ),
-        VoiceRoom(
-          id: '100002',
-          title: 'Sham Ki Chai & Shayari',
-          hostName: 'Aarav',
-          category: 'Poetry',
-          language: 'Urdu',
-          announcement: 'Shaam ke alfaaz aur dil ki baatein.',
-          seatCount: 8,
-          themeIndex: 4,
-          seats: makeSeats(9, ['Aarav', 'Simran']),
-          messages: [
-            RoomMessage(
-              id: 'm4',
-              senderName: 'Aarav',
-              text: 'Aaj ki shayari kis ke naam?',
-            ),
-          ],
-          memberNames: ['Aarav', 'Simran'],
-        ),
-        VoiceRoom(
-          id: '100003',
-          title: 'Late Night Adda',
-          hostName: 'Zoya',
-          category: 'Dosti',
-          language: 'Hindi',
-          announcement: 'Naye dost banayein aur chill karein.',
-          seatCount: 12,
-          themeIndex: 2,
-          seats: makeSeats(13, ['Zoya', 'Kabir', null, 'Meera']),
-          messages: [
-            RoomMessage(
-              id: 'm5',
-              senderName: 'Zoya',
-              text: 'Kaise ho sab dost?',
-            ),
-          ],
-          memberNames: ['Zoya', 'Kabir', 'Meera'],
-        ),
-        VoiceRoom(
-          id: '100004',
-          title: 'VIP Lounge (PIN 1234)',
-          hostName: 'Kabir',
-          category: 'Gaming',
-          language: 'English',
-          announcement: 'Private lounge for squad.',
-          pin: '1234',
-          seatCount: 8,
-          themeIndex: 3,
-          seats: makeSeats(9, ['Kabir']),
-          messages: [],
-          memberNames: ['Kabir'],
-        ),
-      ]);
-
-    moments
-      ..clear()
-      ..addAll([
-        MomentPost(
-          id: 'p1',
-          authorName: 'Priya',
-          authorGender: 'f',
-          caption: 'Aaj raat 9 baje Ora Royal Mehfil mein live singing session 🎶✨',
-          likes: 24,
-          giftCount: 3,
-          comments: ['Zaroor aayenge!', 'Awesome voice 🔥'],
-          timeLabel: '12m pehle',
-        ),
-        MomentPost(
-          id: 'p2',
-          authorName: 'Ravi',
-          authorGender: 'm',
-          caption: 'Naya Royal Gold Crown frame liya Store se, kaisa lag raha hai? 👑',
-          likes: 19,
-          giftCount: 2,
-          comments: ['Ekdam royal look!'],
-          timeLabel: '45m pehle',
-        ),
-      ]);
-
-    chats
-      ..clear()
-      ..addAll([
-        DirectChat(
-          peerName: 'Ora Live Team',
-          gender: 'f',
-          isOnline: true,
-          messages: [
-            DirectMessage(
-              from: 'Ora Live Team',
-              text: 'Ora Live mein aapka swagat hai! Apna voice room banayein.',
-              time: 'Abhi',
-            ),
-          ],
-        ),
-        DirectChat(
-          peerName: 'Priya',
-          gender: 'f',
-          isOnline: true,
-          messages: [
-            DirectMessage(
-              from: 'Priya',
-              text: 'Namaste! Room mein seat par aao 😊',
-              time: '5m',
-            ),
-          ],
-        ),
-        DirectChat(
-          peerName: 'Ravi',
-          gender: 'm',
-          isOnline: false,
-          messages: [
-            DirectMessage(
-              from: 'Ravi',
-              text: 'Aaj shayari room mein milte hain!',
-              time: '1h',
-            ),
-          ],
-        ),
-        DirectChat(
-          peerName: 'Neha',
-          gender: 'f',
-          isOnline: true,
-          messages: [
-            DirectMessage(
-              from: 'Neha',
-              text: 'Hi! Voice chat par aayein.',
-              time: '2h',
-            ),
-          ],
-        ),
-      ]);
   }
 
-  void _syncSpeakingSimulation() {
-    _speakTimer?.cancel();
-    final rng = Random();
-    _speakTimer = Timer.periodic(const Duration(milliseconds: 1100), (_) {
+  void _bindAgoraCallbacks() {
+    agora.onSpeakersChanged = () {
       final r = activeRoom ?? minimizedRoom;
       if (r == null) return;
       bool changed = false;
       for (final s in r.seats) {
-        if (!s.isOccupied) {
+        if (!s.isOccupied || s.isMuted || r.isRoomMuted) {
           if (s.isSpeaking) {
             s.isSpeaking = false;
             changed = true;
           }
           continue;
         }
-        if (s.occupantName == user.name) {
-          final want = !micMuted && !r.isRoomMuted && rng.nextBool();
-          if (s.isSpeaking != want) {
-            s.isSpeaking = want;
-            changed = true;
-          }
-        } else {
-          final want = !s.isMuted && !r.isRoomMuted && rng.nextInt(10) < 6;
-          if (s.isSpeaking != want) {
-            s.isSpeaking = want;
-            changed = true;
-          }
+        final seatUid = s.occupantUid ?? '';
+        final rtcUid = seatUid.isNotEmpty
+            ? OraAgoraService.numericUidFromString(seatUid)
+            : 0;
+        final speaking = rtcUid != 0 && agora.activeSpeakerUids.contains(rtcUid);
+        if (s.isSpeaking != speaking) {
+          s.isSpeaking = speaking;
+          changed = true;
         }
       }
       if (changed) notifyListeners();
-    });
+    };
+    agora.onMusicChanged = () {
+      final r = activeRoom ?? minimizedRoom;
+      if (r != null && agora.currentSongTitle != null) {
+        unawaited(
+          cloud.postRoomAction(r.id, 'music', {
+            'title': agora.currentSongTitle ?? '',
+            'isPlaying': agora.isMusicPlaying && !agora.isMusicPaused,
+            'djUid': user.uid,
+            'djName': user.name,
+            'positionMs': agora.musicPositionMs,
+            'durationMs': agora.musicDurationMs,
+          }),
+        );
+      }
+      notifyListeners();
+    };
+  }
+
+  static String _numericUidForFirebase(String rawUid) {
+    var h = 2166136261;
+    for (final c in rawUid.codeUnits) {
+      h ^= c;
+      h = (h * 16777619) & 0x7FFFFFFF;
+    }
+    final numId = 1001 + (h % 899000);
+    return numId.toString();
+  }
+
+  Future<void> refreshAllFromCloud() async {
+    await refreshCatalog();
+    if (isSignedIn) {
+      await _syncProfileToCloud();
+      await Future.wait([
+        refreshRooms(),
+        refreshMoments(),
+        refreshUsers(),
+        refreshDms(),
+      ]);
+    }
+  }
+
+  Future<void> refreshCatalog() async {
+    final items = await cloud.fetchCatalog(unlockIds: user.ownedItemIds);
+    storeItems = items;
+    gifts = items
+        .where((x) => x.category == StoreCategory.gift && !x.hidden)
+        .map(
+          (g) => GiftSpec(
+            id: g.id,
+            name: g.name,
+            price: g.price,
+            mediaUrl: g.url,
+            mediaType: g.mediaType,
+            hidden: g.hidden,
+          ),
+        )
+        .toList();
+    notifyListeners();
+  }
+
+  Future<void> refreshRooms() async {
+    final list = await cloud.fetchRooms();
+    for (final r in list) {
+      r.isMine = r.hostUid == user.uid;
+    }
+    rooms
+      ..clear()
+      ..addAll(list);
+    notifyListeners();
+  }
+
+  Future<void> refreshMoments() async {
+    final list = await cloud.fetchMoments();
+    moments
+      ..clear()
+      ..addAll(list);
+    notifyListeners();
+  }
+
+  Future<void> refreshUsers({String query = ''}) async {
+    final list = await cloud.fetchUsers(query: query);
+    directoryUsers
+      ..clear()
+      ..addAll(list.where((u) => u.uid != user.uid));
+    notifyListeners();
+  }
+
+  Future<void> refreshDms() async {
+    final rawThreads = await cloud.fetchDmThreads(user.uid);
+    final updated = <DirectChat>[];
+    for (final t in rawThreads) {
+      final parts = List<String>.from((t['participants'] as List?) ?? []);
+      final peerUid = parts.firstWhere((p) => p != user.uid, orElse: () => '');
+      final msgs = ((t['messages'] as List?) ?? [])
+          .whereType<Map<String, dynamic>>()
+          .map(
+            (m) => DirectMessage(
+              from: (m['fromName'] as String?) ?? 'User',
+              text: (m['text'] as String?) ?? '',
+              time: '',
+            ),
+          )
+          .toList();
+      final peerObj = directoryUsers.cast<UserProfile?>().firstWhere(
+            (u) => u?.uid == peerUid,
+            orElse: () => null,
+          );
+      updated.add(
+        DirectChat(
+          peerUid: peerUid,
+          peerName: peerObj?.name ??
+              (msgs.isNotEmpty ? msgs.last.from : 'User $peerUid'),
+          peerPhotoUrl: peerObj?.photoUrl,
+          gender: peerObj?.gender ?? 'm',
+          messages: msgs,
+        ),
+      );
+    }
+    chats
+      ..clear()
+      ..addAll(updated);
+    notifyListeners();
   }
 
   Future<void> _saveProfile() async {
@@ -458,13 +325,19 @@ class OraStore extends ChangeNotifier {
         'photoB64': user.photoB64,
         'photoUrl': user.photoUrl,
         'coverB64': user.coverB64,
+        'coverUrl': user.coverUrl,
         'coins': user.coins,
         'diamonds': user.diamonds,
         'vipLevel': user.vipLevel,
         'sendingXp': user.sendingXp,
         'activeFrameId': user.activeFrameId,
+        'activeFrameUrl': user.activeFrameUrl,
         'activeEntryId': user.activeEntryId,
+        'activeEntryUrl': user.activeEntryUrl,
         'activeBubbleId': user.activeBubbleId,
+        'activeBubbleUrl': user.activeBubbleUrl,
+        'activeVipBadgeId': user.activeVipBadgeId,
+        'activeVipBadgeUrl': user.activeVipBadgeUrl,
         'followers': user.followers,
         'following': user.following,
         'friends': user.friends,
@@ -474,11 +347,20 @@ class OraStore extends ChangeNotifier {
     );
   }
 
+  Future<void> _syncProfileToCloud() async {
+    if (user.uid.isEmpty) return;
+    await cloud.syncUser(user);
+  }
+
   Future<void> signIn({
+    String? uid,
     required String name,
     String email = '',
     String? photoUrl,
   }) async {
+    if (uid != null && uid.trim().isNotEmpty) {
+      user.uid = uid.trim();
+    }
     final trimmed = name.trim();
     if (trimmed.isNotEmpty) {
       user.name = trimmed;
@@ -496,8 +378,31 @@ class OraStore extends ChangeNotifier {
       ..add(NavTab.home);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kAuth, true);
+
+    final cloudUser = await cloud.fetchUser(user.uid);
+    if (cloudUser != null) {
+      if ((cloudUser.photoUrl ?? '').isNotEmpty && user.photoUrl == null) {
+        user.photoUrl = cloudUser.photoUrl;
+      }
+      if ((cloudUser.coverUrl ?? '').isNotEmpty) {
+        user.coverUrl = cloudUser.coverUrl;
+      }
+      if (cloudUser.bio.isNotEmpty) user.bio = cloudUser.bio;
+      user.coins = cloudUser.coins;
+      user.vipLevel = cloudUser.vipLevel;
+      user.activeFrameId = cloudUser.activeFrameId ?? user.activeFrameId;
+      user.activeFrameUrl = cloudUser.activeFrameUrl ?? user.activeFrameUrl;
+      user.activeEntryId = cloudUser.activeEntryId ?? user.activeEntryId;
+      user.activeEntryUrl = cloudUser.activeEntryUrl ?? user.activeEntryUrl;
+      user.activeBubbleId = cloudUser.activeBubbleId ?? user.activeBubbleId;
+      user.activeBubbleUrl = cloudUser.activeBubbleUrl ?? user.activeBubbleUrl;
+      user.ownedItemIds = cloudUser.ownedItemIds;
+    }
+
     await _saveProfile();
+    await _syncProfileToCloud();
     notifyListeners();
+    unawaited(refreshAllFromCloud());
   }
 
   String _mapAuthError(FirebaseAuthException e) {
@@ -566,6 +471,7 @@ class OraStore extends ChangeNotifier {
           ? u!.displayName!.trim()
           : cleanEmail.split('@').first.replaceAll('.', ' ');
       await signIn(
+        uid: u != null ? _numericUidForFirebase(u.uid) : null,
         name: derived,
         email: u?.email ?? cleanEmail,
         photoUrl: u?.photoURL,
@@ -604,10 +510,12 @@ class OraStore extends ChangeNotifier {
       if (cleanName.isNotEmpty) {
         await cred.user?.updateDisplayName(cleanName);
       }
+      final u = cred.user;
       await signIn(
+        uid: u != null ? _numericUidForFirebase(u.uid) : null,
         name: cleanName,
-        email: cred.user?.email ?? cleanEmail,
-        photoUrl: cred.user?.photoURL,
+        email: u?.email ?? cleanEmail,
+        photoUrl: u?.photoURL,
       );
       return null;
     } on FirebaseAuthException catch (e) {
@@ -628,7 +536,7 @@ class OraStore extends ChangeNotifier {
       return 'Pehle sahi email address likhein.';
     }
     if (!firebaseReady) {
-      return 'Firebase config (google-services.json) link hone par password reset email jayega.';
+      return 'Firebase config link hone par password reset email jayega.';
     }
     try {
       await FirebaseAuth.instance.sendPasswordResetEmail(email: cleanEmail);
@@ -672,6 +580,7 @@ class OraStore extends ChangeNotifier {
       final u = res.user;
       final name = (u?.displayName ?? gUser.displayName ?? 'Ora User').trim();
       await signIn(
+        uid: u != null ? _numericUidForFirebase(u.uid) : null,
         name: name.isEmpty ? 'Ora User' : name,
         email: u?.email ?? gUser.email,
         photoUrl: u?.photoURL ?? gUser.photoUrl,
@@ -690,7 +599,7 @@ class OraStore extends ChangeNotifier {
   }
 
   Future<void> logout() async {
-    leaveActiveRoom();
+    await leaveActiveRoom();
     minimizedRoom = null;
     isSignedIn = false;
     activeDmPeer = null;
@@ -773,15 +682,139 @@ class OraStore extends ChangeNotifier {
     if (!room.memberNames.contains(user.name)) {
       room.memberNames.add(user.name);
     }
-    _appendRoomMsg(
-      room,
-      RoomMessage(
-        id: 'sys_${DateTime.now().microsecondsSinceEpoch}',
-        senderName: 'System',
-        text: '${user.name} room mein join hue',
-        isSystem: true,
-      ),
+    if (!room.memberUids.contains(user.uid)) {
+      room.memberUids.add(user.uid);
+    }
+    room.memberProfiles[user.uid] = user;
+    notifyListeners();
+
+    unawaited(_joinRoomRealtimeAndVoice(room));
+  }
+
+  Future<void> _joinRoomRealtimeAndVoice(VoiceRoom room) async {
+    final entryItem = findCatalogItem(user.activeEntryId);
+    final updated = await cloud.postRoomAction(room.id, 'join', {
+      'uid': user.uid,
+      'name': user.name,
+      'entryUrl': user.activeEntryUrl ?? entryItem?.url,
+      'entryMediaType': entryItem?.mediaType,
+    });
+    if (updated != null && activeRoom?.id == room.id) {
+      _applyCloudRoomState(room, updated);
+    }
+    _connectRoomRealtime(room);
+
+    final onSeat = room.seats.any((s) => s.occupantUid == user.uid);
+    await agora.joinRoom(
+      cloud: cloud,
+      channelId: room.id,
+      userUid: user.uid,
+      asBroadcaster: onSeat || room.isMine,
+      micMuted: micMuted,
+      speakerMuted: speakerMuted,
     );
+  }
+
+  void _connectRoomRealtime(VoiceRoom room) {
+    _disconnectRoomRealtime();
+    unawaited(() async {
+      final ws = await cloud.connectRoomSocket(room.id, user.uid);
+      if (ws != null) {
+        _roomSocket = ws;
+        ws.listen(
+          (raw) {
+            try {
+              final d = jsonDecode(raw.toString()) as Map<String, dynamic>;
+              if (d['type'] == 'room_state' &&
+                  d['room'] is Map<String, dynamic>) {
+                final remote = OraCloudService.roomFromCloud(
+                  d['room'] as Map<String, dynamic>,
+                );
+                final latestEvt =
+                    (d['room'] as Map<String, dynamic>)['latestEvent'];
+                _handleLatestRoomEvent(latestEvt);
+                _applyCloudRoomState(room, remote);
+              }
+            } catch (_) {}
+          },
+          onDone: () {
+            _roomSocket = null;
+          },
+          onError: (_) {
+            _roomSocket = null;
+          },
+        );
+      }
+    }());
+
+    _roomPollTimer = Timer.periodic(const Duration(seconds: 4), (_) async {
+      final target = activeRoom ?? minimizedRoom;
+      if (target == null || _roomSocket != null) return;
+      final remote = await cloud.fetchRoomState(target.id);
+      if (remote != null) {
+        _applyCloudRoomState(target, remote);
+      }
+    });
+  }
+
+  void _disconnectRoomRealtime() {
+    _roomPollTimer?.cancel();
+    _roomPollTimer = null;
+    try {
+      _roomSocket?.close();
+    } catch (_) {}
+    _roomSocket = null;
+  }
+
+  void _handleLatestRoomEvent(dynamic evt) {
+    if (evt is! Map<String, dynamic>) return;
+    final eid = (evt['id'] as String?) ?? '';
+    if (eid.isEmpty || eid == _lastHandledEventId) return;
+    _lastHandledEventId = eid;
+
+    if (evt['type'] == 'gift') {
+      final g = GiftSpec(
+        id: (evt['giftId'] as String?) ?? 'gift',
+        name: (evt['giftName'] as String?) ?? 'Gift',
+        price: (evt['price'] as num?)?.toInt() ?? 0,
+        mediaUrl: evt['mediaUrl'] as String?,
+        mediaType: (evt['mediaType'] as String?) ?? 'image',
+      );
+      _showGiftBanner(
+        GiftBannerEvent(
+          fromName: (evt['senderName'] as String?) ?? 'User',
+          toName: (evt['recipientName'] as String?) ?? 'Host',
+          gift: g,
+        ),
+      );
+      notifyListeners();
+    } else if (evt['type'] == 'entry') {
+      _showEntryBanner(
+        RoomEntryEvent(
+          id: eid,
+          userName: (evt['name'] as String?) ?? 'User',
+          mediaUrl: evt['mediaUrl'] as String?,
+          mediaType: (evt['mediaType'] as String?) ?? 'image',
+        ),
+      );
+      notifyListeners();
+    }
+  }
+
+  void _applyCloudRoomState(VoiceRoom local, VoiceRoom remote) {
+    local.title = remote.title;
+    local.announcement = remote.announcement;
+    local.themeIndex = remote.themeIndex;
+    local.wallpaperUrl = remote.wallpaperUrl;
+    local.wallpaperMediaType = remote.wallpaperMediaType;
+    local.photoUrl = remote.photoUrl ?? local.photoUrl;
+    local.seats = remote.seats;
+    local.messages = remote.messages;
+    local.memberUids = remote.memberUids;
+    local.memberNames = remote.memberNames;
+    local.adminNames = remote.adminNames;
+    local.memberProfiles = remote.memberProfiles;
+    local.music = remote.music;
     notifyListeners();
   }
 
@@ -799,31 +832,41 @@ class OraStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void leaveActiveRoom() {
+  Future<void> leaveActiveRoom() async {
     final r = activeRoom;
     if (r != null) {
       _removeUserFromSeats(r);
+      unawaited(cloud.postRoomAction(r.id, 'leave', {'uid': user.uid}));
       activeRoom = null;
     }
+    _disconnectRoomRealtime();
+    await agora.leaveRoom();
     activeGiftBanner = null;
+    activeEntryEvent = null;
     notifyListeners();
   }
 
-  void closeMinimizedRoom() {
+  Future<void> closeMinimizedRoom() async {
     final r = minimizedRoom;
     if (r != null) {
       _removeUserFromSeats(r);
+      unawaited(cloud.postRoomAction(r.id, 'leave', {'uid': user.uid}));
       minimizedRoom = null;
     }
+    _disconnectRoomRealtime();
+    await agora.leaveRoom();
     notifyListeners();
   }
 
   void _removeUserFromSeats(VoiceRoom room) {
     for (final s in room.seats) {
-      if (s.occupantName == user.name) {
+      if (s.occupantName == user.name || s.occupantUid == user.uid) {
+        s.occupantUid = null;
         s.occupantName = null;
         s.occupantPhotoB64 = null;
+        s.occupantPhotoUrl = null;
         s.frameId = null;
+        s.frameUrl = null;
         s.isSpeaking = false;
       }
     }
@@ -836,20 +879,26 @@ class OraStore extends ChangeNotifier {
     String pin = '',
     String? coverB64,
   }) {
-    final id = (100005 + rooms.length).toString();
-    final total = seatCount + 1; // index 0 = Host seat + 8 or 12 guest seats
+    final id = (100001 + DateTime.now().millisecondsSinceEpoch % 890000).toString();
+    final total = seatCount + 1;
+    final frameItem = findCatalogItem(user.activeFrameId);
     final seats = List.generate(
       total,
       (i) => RoomSeat(
         index: i,
+        occupantUid: i == 0 ? user.uid : null,
         occupantName: i == 0 ? user.name : null,
         occupantPhotoB64: i == 0 ? user.photoB64 : null,
+        occupantPhotoUrl: i == 0 ? user.photoUrl : null,
         frameId: i == 0 ? user.activeFrameId : null,
+        frameUrl: i == 0 ? (user.activeFrameUrl ?? frameItem?.url) : null,
+        frameMediaType: i == 0 ? frameItem?.mediaType : null,
       ),
     );
     final room = VoiceRoom(
       id: id,
       title: title.trim(),
+      hostUid: user.uid,
       hostName: user.name,
       category: category,
       language: 'Hindi',
@@ -857,7 +906,7 @@ class OraStore extends ChangeNotifier {
       pin: pin.trim(),
       seatCount: seatCount,
       themeIndex: 0,
-      coverB64: coverB64,
+      coverB64: coverB64, // Room card & avatar ONLY (never room wallpaper)
       isMine: true,
       seats: seats,
       messages: [
@@ -868,17 +917,51 @@ class OraStore extends ChangeNotifier {
           isSystem: true,
         ),
       ],
+      memberUids: [user.uid],
       memberNames: [user.name],
+      memberProfiles: {user.uid: user},
     );
     rooms.insert(0, room);
     enterRoom(room);
+
+    unawaited(() async {
+      String? roomPhotoUrl = room.photoUrl;
+      if (coverB64 != null && coverB64.isNotEmpty) {
+        try {
+          final raw = coverB64.contains(',') ? coverB64.split(',').last : coverB64;
+          final uploaded = await cloud.uploadMedia(
+            key: 'users/${user.uid}/rooms/$id/photo.jpg',
+            bytes: base64Decode(raw),
+          );
+          if (uploaded != null) {
+            roomPhotoUrl = uploaded;
+            room.photoUrl = uploaded;
+          }
+        } catch (_) {}
+      }
+      await cloud.createOrUpdateRoom({
+        'id': id,
+        'title': room.title,
+        'hostUid': user.uid,
+        'hostName': user.name,
+        'hostPhotoUrl': user.photoUrl,
+        'hostFrameId': user.activeFrameId,
+        'hostFrameUrl': user.activeFrameUrl ?? frameItem?.url,
+        'category': category,
+        'seatCount': seatCount,
+        'photoUrl': roomPhotoUrl,
+      });
+    }());
+
     return room;
   }
 
   bool canModerate(VoiceRoom room) =>
       room.isMine ||
+      room.hostUid == user.uid ||
       room.hostName == user.name ||
-      room.adminNames.contains(user.name);
+      room.adminNames.contains(user.name) ||
+      room.adminNames.contains(user.uid);
 
   String? tapSeat(VoiceRoom room, int seatIndex) {
     final seat = room.seats[seatIndex];
@@ -889,13 +972,19 @@ class OraStore extends ChangeNotifier {
       return 'Yeh seat sirf Host ke liye hai.';
     }
     if (seat.isOccupied) {
-      return null; // Caller opens user profile popup
+      return null;
     }
     _removeUserFromSeats(room);
+    final frameItem = findCatalogItem(user.activeFrameId);
+    seat.occupantUid = user.uid;
     seat.occupantName = user.name;
     seat.occupantPhotoB64 = user.photoB64;
+    seat.occupantPhotoUrl = user.photoUrl;
     seat.frameId = user.activeFrameId;
+    seat.frameUrl = user.activeFrameUrl ?? frameItem?.url;
+    seat.frameMediaType = frameItem?.mediaType;
     seat.isMuted = micMuted;
+
     _appendRoomMsg(
       room,
       RoomMessage(
@@ -908,6 +997,19 @@ class OraStore extends ChangeNotifier {
       ),
     );
     notifyListeners();
+
+    unawaited(
+      cloud.postRoomAction(room.id, 'seat', {
+        'op': 'take',
+        'seatIndex': seatIndex,
+        'uid': user.uid,
+        'name': user.name,
+        'photoUrl': user.photoUrl,
+        'frameId': user.activeFrameId,
+        'frameUrl': user.activeFrameUrl ?? frameItem?.url,
+      }),
+    );
+    unawaited(agora.setBroadcasterRole(asBroadcaster: true, micMuted: micMuted));
     return null;
   }
 
@@ -923,24 +1025,44 @@ class OraStore extends ChangeNotifier {
       ),
     );
     notifyListeners();
+    unawaited(
+      cloud.postRoomAction(room.id, 'seat', {'op': 'leave', 'uid': user.uid}),
+    );
+    unawaited(agora.setBroadcasterRole(asBroadcaster: false, micMuted: true));
   }
 
   void toggleMic() {
     micMuted = !micMuted;
     final r = activeRoom ?? minimizedRoom;
+    bool onSeat = false;
+    int seatIndex = -1;
     if (r != null) {
       for (final s in r.seats) {
-        if (s.occupantName == user.name) {
+        if (s.occupantName == user.name || s.occupantUid == user.uid) {
+          onSeat = true;
+          seatIndex = s.index;
           s.isMuted = micMuted;
           if (micMuted) s.isSpeaking = false;
         }
       }
+      if (seatIndex >= 0) {
+        unawaited(
+          cloud.postRoomAction(r.id, 'seat', {
+            'op': 'mute',
+            'seatIndex': seatIndex,
+            'uid': user.uid,
+            'muted': micMuted,
+          }),
+        );
+      }
     }
+    unawaited(agora.setMicMuted(micMuted, onSeat: onSeat));
     notifyListeners();
   }
 
   void toggleSpeaker() {
     speakerMuted = !speakerMuted;
+    unawaited(agora.setSpeakerMuted(speakerMuted));
     notifyListeners();
   }
 
@@ -971,16 +1093,31 @@ class OraStore extends ChangeNotifier {
     if (room.bannedUsers.contains(user.name)) {
       return 'Aap is room chat se banned hain.';
     }
-    _appendRoomMsg(
-      room,
-      RoomMessage(
-        id: 'msg_${DateTime.now().microsecondsSinceEpoch}',
-        senderName: user.name,
-        text: t,
-        bubbleId: user.activeBubbleId,
-      ),
+    final bubbleItem = findCatalogItem(user.activeBubbleId);
+    final msg = RoomMessage(
+      id: 'msg_${DateTime.now().microsecondsSinceEpoch}',
+      senderUid: user.uid,
+      senderName: user.name,
+      senderPhotoUrl: user.photoUrl,
+      text: t,
+      bubbleId: user.activeBubbleId,
+      bubbleUrl: user.activeBubbleUrl ?? bubbleItem?.url,
+      bubbleNineSlice: bubbleItem?.nineSlice,
     );
+    _appendRoomMsg(room, msg);
     notifyListeners();
+
+    unawaited(
+      cloud.postRoomAction(room.id, 'message', {
+        'senderUid': user.uid,
+        'senderName': user.name,
+        'senderPhotoUrl': user.photoUrl,
+        'text': t,
+        'bubbleId': user.activeBubbleId,
+        'bubbleUrl': user.activeBubbleUrl ?? bubbleItem?.url,
+        'bubbleNineSlice': bubbleItem?.nineSlice?.toJson(),
+      }),
+    );
     return null;
   }
 
@@ -997,11 +1134,12 @@ class OraStore extends ChangeNotifier {
     }
     user.coins -= gift.price;
     user.sendingXp += gift.price;
-    user.diamonds += max(1, gift.price ~/ 5);
+    user.diamonds += gift.price > 5 ? gift.price ~/ 5 : 1;
     _appendRoomMsg(
       room,
       RoomMessage(
         id: 'gf_${DateTime.now().microsecondsSinceEpoch}',
+        senderUid: user.uid,
         senderName: user.name,
         text: '${gift.emoji} ${gift.name} bheja -> $recipient (${gift.price} coins)',
         isGift: true,
@@ -1013,9 +1151,23 @@ class OraStore extends ChangeNotifier {
         toName: recipient,
         gift: gift,
         senderPhotoB64: user.photoB64,
+        senderPhotoUrl: user.photoUrl,
       ),
     );
-    _saveProfile();
+    unawaited(_saveProfile());
+    unawaited(_syncProfileToCloud());
+    unawaited(
+      cloud.postRoomAction(room.id, 'gift', {
+        'senderUid': user.uid,
+        'senderName': user.name,
+        'recipientName': recipient,
+        'giftId': gift.id,
+        'giftName': gift.name,
+        'mediaUrl': gift.mediaUrl,
+        'mediaType': gift.mediaType,
+        'price': gift.price,
+      }),
+    );
     notifyListeners();
     return null;
   }
@@ -1029,16 +1181,31 @@ class OraStore extends ChangeNotifier {
     });
   }
 
+  void _showEntryBanner(RoomEntryEvent event) {
+    _entryTimer?.cancel();
+    activeEntryEvent = event;
+    _entryTimer = Timer(const Duration(seconds: 4), () {
+      activeEntryEvent = null;
+      notifyListeners();
+    });
+  }
+
   void toggleSeatLock(VoiceRoom room, int index) {
     if (!canModerate(room) || index < 0 || index >= room.seats.length) return;
     final seat = room.seats[index];
     seat.isLocked = !seat.isLocked;
     if (seat.isLocked) {
+      seat.occupantUid = null;
       seat.occupantName = null;
       seat.occupantPhotoB64 = null;
+      seat.occupantPhotoUrl = null;
       seat.frameId = null;
+      seat.frameUrl = null;
       seat.isSpeaking = false;
     }
+    unawaited(
+      cloud.postRoomAction(room.id, 'seat', {'op': 'lock', 'seatIndex': index}),
+    );
     notifyListeners();
   }
 
@@ -1054,6 +1221,13 @@ class OraStore extends ChangeNotifier {
       if (s.occupantName == target) {
         s.isMuted = muteNow;
         if (muteNow) s.isSpeaking = false;
+        unawaited(
+          cloud.postRoomAction(room.id, 'seat', {
+            'op': 'mute',
+            'seatIndex': s.index,
+            'muted': muteNow,
+          }),
+        );
       }
     }
     _appendRoomMsg(
@@ -1072,10 +1246,16 @@ class OraStore extends ChangeNotifier {
     if (!canModerate(room) || target == room.hostName) return;
     for (final s in room.seats) {
       if (s.occupantName == target) {
+        s.occupantUid = null;
         s.occupantName = null;
         s.occupantPhotoB64 = null;
+        s.occupantPhotoUrl = null;
         s.frameId = null;
+        s.frameUrl = null;
         s.isSpeaking = false;
+        unawaited(
+          cloud.postRoomAction(room.id, 'seat', {'op': 'kick', 'seatIndex': s.index}),
+        );
       }
     }
     if (fullKick) {
@@ -1114,6 +1294,9 @@ class OraStore extends ChangeNotifier {
     String? announcement,
     String? pin,
     int? themeIndex,
+    String? wallpaperUrl,
+    String? wallpaperMediaType,
+    bool clearWallpaper = false,
     int? seatCount,
     String? coverB64,
     bool clearCover = false,
@@ -1124,6 +1307,13 @@ class OraStore extends ChangeNotifier {
     if (announcement != null) room.announcement = announcement.trim();
     if (pin != null) room.pin = pin.trim();
     if (themeIndex != null) room.themeIndex = themeIndex;
+    if (clearWallpaper) {
+      room.wallpaperUrl = null;
+      room.wallpaperMediaType = null;
+    } else if (wallpaperUrl != null) {
+      room.wallpaperUrl = wallpaperUrl;
+      room.wallpaperMediaType = wallpaperMediaType;
+    }
     if (clearCover) {
       room.coverB64 = null;
     } else if (coverB64 != null) {
@@ -1140,6 +1330,27 @@ class OraStore extends ChangeNotifier {
         room.seats = room.seats.sublist(0, needed);
       }
     }
+
+    unawaited(() async {
+      if (coverB64 != null && coverB64.isNotEmpty) {
+        try {
+          final raw = coverB64.contains(',') ? coverB64.split(',').last : coverB64;
+          final uploaded = await cloud.uploadMedia(
+            key: 'users/${user.uid}/rooms/${room.id}/photo.jpg',
+            bytes: base64Decode(raw),
+          );
+          if (uploaded != null) room.photoUrl = uploaded;
+        } catch (_) {}
+      }
+      await cloud.postRoomAction(room.id, 'wallpaper', {
+        'themeIndex': room.themeIndex,
+        'wallpaperUrl': room.wallpaperUrl,
+        'wallpaperMediaType': room.wallpaperMediaType,
+        'title': room.title,
+        'announcement': room.announcement,
+        'photoUrl': room.photoUrl,
+      });
+    }());
     notifyListeners();
   }
 
@@ -1158,6 +1369,7 @@ class OraStore extends ChangeNotifier {
   Future<void> addCoins(int amount) async {
     user.coins += amount;
     await _saveProfile();
+    unawaited(_syncProfileToCloud());
     notifyListeners();
   }
 
@@ -1172,33 +1384,56 @@ class OraStore extends ChangeNotifier {
     }
     switch (item.category) {
       case StoreCategory.frame:
-        user.activeFrameId =
-            user.activeFrameId == item.id && owned ? null : item.id;
+        final unequip = user.activeFrameId == item.id && owned;
+        user.activeFrameId = unequip ? null : item.id;
+        user.activeFrameUrl = unequip ? null : item.url;
         _syncUserAvatarAcrossRooms();
         break;
       case StoreCategory.entry:
-        user.activeEntryId =
-            user.activeEntryId == item.id && owned ? null : item.id;
+        final unequip = user.activeEntryId == item.id && owned;
+        user.activeEntryId = unequip ? null : item.id;
+        user.activeEntryUrl = unequip ? null : item.url;
         break;
       case StoreCategory.bubble:
-        user.activeBubbleId =
-            user.activeBubbleId == item.id && owned ? null : item.id;
+        final unequip = user.activeBubbleId == item.id && owned;
+        user.activeBubbleId = unequip ? null : item.id;
+        user.activeBubbleUrl = unequip ? null : item.url;
+        break;
+      case StoreCategory.vipBadge:
+        final unequip = user.activeVipBadgeId == item.id && owned;
+        user.activeVipBadgeId = unequip ? null : item.id;
+        user.activeVipBadgeUrl = unequip ? null : item.url;
+        break;
+      case StoreCategory.wallpaper:
+        if (activeRoom != null && canModerate(activeRoom!)) {
+          updateRoomSettings(
+            activeRoom!,
+            wallpaperUrl: item.url,
+            wallpaperMediaType: item.mediaType,
+          );
+        }
+        break;
+      case StoreCategory.gift:
         break;
     }
     await _saveProfile();
+    unawaited(_syncProfileToCloud());
     notifyListeners();
     return null;
   }
 
   void _syncUserAvatarAcrossRooms() {
     for (final r in rooms) {
-      if (r.hostName == user.name && r.isMine) {
+      r.memberProfiles[user.uid] = user;
+      if (r.hostUid == user.uid && r.isMine) {
         r.hostName = user.name;
       }
       for (final s in r.seats) {
-        if (s.occupantName == user.name) {
+        if (s.occupantName == user.name || s.occupantUid == user.uid) {
           s.occupantPhotoB64 = user.photoB64;
+          s.occupantPhotoUrl = user.photoUrl;
           s.frameId = user.activeFrameId;
+          s.frameUrl = user.activeFrameUrl;
         }
       }
     }
@@ -1219,15 +1454,35 @@ class OraStore extends ChangeNotifier {
     }
     if (bio != null) user.bio = bio.trim();
     if (gender != null) user.gender = gender;
+
     if (clearPhoto) {
       user.photoB64 = null;
-    } else if (photoB64 != null) {
+      user.photoUrl = null;
+    } else if (photoB64 != null && photoB64.isNotEmpty) {
       user.photoB64 = photoB64;
+      try {
+        final raw = photoB64.contains(',') ? photoB64.split(',').last : photoB64;
+        final uploaded = await cloud.uploadMedia(
+          key: 'users/${user.uid}/profile/avatar_${DateTime.now().millisecondsSinceEpoch}.jpg',
+          bytes: base64Decode(raw),
+        );
+        if (uploaded != null) user.photoUrl = uploaded;
+      } catch (_) {}
     }
+
     if (clearCover) {
       user.coverB64 = null;
-    } else if (coverB64 != null) {
+      user.coverUrl = null;
+    } else if (coverB64 != null && coverB64.isNotEmpty) {
       user.coverB64 = coverB64;
+      try {
+        final raw = coverB64.contains(',') ? coverB64.split(',').last : coverB64;
+        final uploaded = await cloud.uploadMedia(
+          key: 'users/${user.uid}/profile/cover_${DateTime.now().millisecondsSinceEpoch}.jpg',
+          bytes: base64Decode(raw),
+        );
+        if (uploaded != null) user.coverUrl = uploaded;
+      } catch (_) {}
     }
 
     if (oldName != user.name) {
@@ -1244,6 +1499,7 @@ class OraStore extends ChangeNotifier {
     }
     _syncUserAvatarAcrossRooms();
     await _saveProfile();
+    unawaited(_syncProfileToCloud());
     notifyListeners();
   }
 
@@ -1255,7 +1511,8 @@ class OraStore extends ChangeNotifier {
       followedUsers.add(name);
       user.following++;
     }
-    _saveProfile();
+    unawaited(_saveProfile());
+    unawaited(_syncProfileToCloud());
     notifyListeners();
   }
 
@@ -1265,29 +1522,56 @@ class OraStore extends ChangeNotifier {
     } else {
       user.relationships[slot] = partner.trim();
     }
-    _saveProfile();
+    unawaited(_saveProfile());
+    unawaited(_syncProfileToCloud());
     notifyListeners();
   }
 
-  void createMoment({required String caption, String? imageB64}) {
+  Future<void> createMoment({required String caption, String? imageB64}) async {
     if (caption.trim().isEmpty && imageB64 == null) return;
+    final id = 'p_${DateTime.now().microsecondsSinceEpoch}';
+    String? mediaUrl;
+    if (imageB64 != null && imageB64.isNotEmpty) {
+      try {
+        final raw = imageB64.contains(',') ? imageB64.split(',').last : imageB64;
+        mediaUrl = await cloud.uploadMedia(
+          key: 'moments/${user.uid}_$id.jpg',
+          bytes: base64Decode(raw),
+        );
+      } catch (_) {}
+    }
     moments.insert(
       0,
       MomentPost(
-        id: 'p_${DateTime.now().microsecondsSinceEpoch}',
+        id: id,
+        authorUid: user.uid,
         authorName: user.name,
         authorGender: user.gender,
+        authorPhotoUrl: user.photoUrl,
+        authorFrameUrl: user.activeFrameUrl,
         caption: caption.trim(),
         imageB64: imageB64,
+        mediaUrl: mediaUrl,
         timeLabel: 'Abhi',
       ),
     );
     notifyListeners();
+
+    await cloud.createMoment({
+      'id': id,
+      'authorUid': user.uid,
+      'authorName': user.name,
+      'authorPhotoUrl': user.photoUrl,
+      'authorFrameId': user.activeFrameId,
+      'caption': caption.trim(),
+      'mediaUrl': mediaUrl,
+    });
   }
 
   void toggleLikeMoment(MomentPost post) {
     post.likedByMe = !post.likedByMe;
     post.likes += post.likedByMe ? 1 : -1;
+    unawaited(cloud.toggleLikeMoment(post.id, user.uid));
     notifyListeners();
   }
 
@@ -1303,18 +1587,19 @@ class OraStore extends ChangeNotifier {
     user.coins -= cost;
     user.sendingXp += cost;
     post.giftCount++;
-    _saveProfile();
+    unawaited(_saveProfile());
+    unawaited(_syncProfileToCloud());
     notifyListeners();
     return null;
   }
 
-  DirectChat openDirectChat(String peerName) {
+  DirectChat openDirectChat(String peerName, {String peerUid = '', String? peerPhotoUrl}) {
     var existing = chats.where((c) => c.peerName == peerName).toList();
     if (existing.isEmpty) {
       final created = DirectChat(
+        peerUid: peerUid,
         peerName: peerName,
-        gender: 'f',
-        isOnline: true,
+        peerPhotoUrl: peerPhotoUrl,
         messages: [],
       );
       chats.insert(0, created);
@@ -1338,59 +1623,67 @@ class OraStore extends ChangeNotifier {
     final chat = chats.firstWhere(
       (c) => c.peerName == peerName,
       orElse: () {
-        final created = DirectChat(peerName: peerName, gender: 'f', messages: []);
+        final created = DirectChat(peerName: peerName, messages: []);
         chats.insert(0, created);
         return created;
       },
     );
     chat.messages.add(DirectMessage(from: user.name, text: t, time: 'Abhi'));
+    if (chat.peerUid.isNotEmpty) {
+      unawaited(
+        cloud.sendDm(
+          fromUid: user.uid,
+          fromName: user.name,
+          toUid: chat.peerUid,
+          text: t,
+        ),
+      );
+    }
     notifyListeners();
   }
 
-  /// Centralized back button handler across Room, DM, Tabs, and Home double-tap exit.
-  /// Returns `true` if back press should exit the app.
   bool handleHardwareBack(void Function(String msg) showToast) {
     if (activeRoom != null) {
-      leaveActiveRoom();
+      unawaited(leaveActiveRoom());
       return false;
     }
-    if (currentTab == NavTab.messages && activeDmPeer != null) {
-      activeDmPeer = null;
-      notifyListeners();
+    if (activeDmPeer != null) {
+      closeDirectChat();
       return false;
     }
-    if (tabHistory.length > 1) {
-      tabHistory.removeLast();
-      currentTab = tabHistory.last;
-      notifyListeners();
-      return false;
-    }
-    if (currentTab != NavTab.home) {
-      currentTab = NavTab.home;
-      tabHistory
-        ..clear()
-        ..add(NavTab.home);
+    if (isSignedIn && currentTab != NavTab.home) {
+      if (tabHistory.length > 1) {
+        tabHistory.removeLast();
+        currentTab = tabHistory.last;
+      } else {
+        currentTab = NavTab.home;
+        tabHistory
+          ..clear()
+          ..add(NavTab.home);
+      }
       notifyListeners();
       return false;
     }
     if (!backExitEnabled) {
-      return true;
+      return false;
     }
     final now = DateTime.now();
     if (_lastHomeBackAt != null &&
-        now.difference(_lastHomeBackAt!).inMilliseconds <= 2000) {
+        now.difference(_lastHomeBackAt!) <= const Duration(milliseconds: 2000)) {
       _lastHomeBackAt = null;
       return true;
     }
     _lastHomeBackAt = now;
-    showToast('App band karne ke liye dobara Back dabayein');
+    showToast('Bahar jaane ke liye dubara Back dabayein');
     return false;
   }
 
   @override
   void dispose() {
     _giftTimer?.cancel();
-    _speakTimer?.cancel();
+    _entryTimer?.cancel();
+    _disconnectRoomRealtime();
+    unawaited(agora.dispose());
     super.dispose();
   }
 }

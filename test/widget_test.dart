@@ -7,7 +7,7 @@ import 'package:ora_live/models/ora_models.dart';
 import 'package:ora_live/state/ora_store.dart';
 
 void main() {
-  testWidgets('Ora Live full flow: Auth -> Home -> Voice Room -> Seat -> Gift -> Back',
+  testWidgets('Ora Live full flow: Auth -> Home -> Create Room -> Seat -> Gift -> Back',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(430, 932);
     tester.view.devicePixelRatio = 1.0;
@@ -16,7 +16,7 @@ void main() {
 
     SharedPreferences.setMockInitialValues({});
     final store = OraStore();
-    await store.init();
+    await store.init(enableCloud: false);
 
     await tester.pumpWidget(OraLiveApp(store: store));
     await tester.pumpAndSettle();
@@ -25,16 +25,18 @@ void main() {
     expect(find.text('Ora Live'), findsWidgets);
     expect(find.byKey(const Key('google_signin_btn')), findsOneWidget);
 
-    // 2. Sign in with Google -> navigates to Home
+    // 2. Sign in with Google fallback -> navigates to Home
     await tester.ensureVisible(find.byKey(const Key('google_signin_btn')));
     await tester.tap(find.byKey(const Key('google_signin_btn')));
     await tester.pumpAndSettle();
     expect(find.text('Voice Rooms'), findsOneWidget);
-    expect(find.text('Ora Royal Mehfil'), findsOneWidget);
 
-    // 3. Enter voice room -> seats & chat render
-    await tester.ensureVisible(find.text('Ora Royal Mehfil'));
-    await tester.tap(find.text('Ora Royal Mehfil'));
+    // 3. Create real room (no dummy seed) -> seats & chat render
+    store.createRoom(
+      title: 'Ora Real Mehfil',
+      category: 'Music',
+      seatCount: 8,
+    );
     await tester.pumpAndSettle();
     expect(store.activeRoom, isNotNull);
     expect(find.text('Seat 3'), findsOneWidget);
@@ -44,14 +46,15 @@ void main() {
     expect(err, isNull);
     await tester.pump();
 
+    const testGift = GiftSpec(id: 'rose', name: 'Gulab', price: 10, emoji: '🌹');
     final coinsBefore = store.user.coins;
     final gErr = store.sendGiftInRoom(
       store.activeRoom!,
-      OraStore.gifts.first,
-      'Priya',
+      testGift,
+      store.user.name,
     );
     expect(gErr, isNull);
-    expect(store.user.coins, coinsBefore - OraStore.gifts.first.price);
+    expect(store.user.coins, coinsBefore - testGift.price);
     await tester.pump();
     expect(store.activeGiftBanner, isNotNull);
 

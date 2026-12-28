@@ -361,6 +361,18 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                               fit: BoxFit.cover,
                             ),
                           ),
+                        ] else if (post.mediaUrl != null &&
+                            post.mediaUrl!.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: Image.network(
+                              post.mediaUrl!,
+                              width: double.infinity,
+                              height: 190,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
                         ],
                         const SizedBox(height: 12),
                         Row(

@@ -8,6 +8,7 @@ import '../models/ora_models.dart';
 import '../state/ora_store.dart';
 import '../theme/ora_theme.dart';
 import '../widgets/avatar_with_frame.dart';
+import '../widgets/ora_media_view.dart';
 
 class ProfileScreen extends StatefulWidget {
   final OraStore store;
@@ -238,7 +239,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _pickPartner(String slot) {
     final pal = OraPalette(widget.store.isDark);
-    final candidates = ['Priya', 'Ravi', 'Neha', 'Aman', 'Simran'];
+    final candidates = widget.store.directoryUsers.map((u) => u.name).toList();
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: pal.card,
@@ -259,19 +260,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            ...candidates.map(
-              (c) => ListTile(
-                onTap: () {
-                  widget.store.setRelationship(slot, c);
-                  Navigator.pop(ctx);
-                },
-                leading: AvatarWithFrame(name: c, size: 36),
-                title: Text(
-                  c,
-                  style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700),
+            if (candidates.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Text(
+                  'Abhi koi aur registered user nahi mila.',
+                  style: TextStyle(color: pal.muted),
                 ),
-              ),
-            ),
+              )
+            else
+              ...candidates.take(6).map(
+                    (c) => ListTile(
+                      onTap: () {
+                        widget.store.setRelationship(slot, c);
+                        Navigator.pop(ctx);
+                      },
+                      leading: AvatarWithFrame(name: c, size: 36),
+                      title: Text(
+                        c,
+                        style: TextStyle(color: pal.ink, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
             if (widget.store.user.relationships.containsKey(slot))
               TextButton(
                 onPressed: () {
@@ -381,13 +391,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   height: 184,
                   width: double.infinity,
                   decoration: BoxDecoration(
-                    gradient: cov == null ? OraColors.luxuryHeroGrad : null,
+                    gradient: (cov == null && (user.coverUrl == null || user.coverUrl!.isEmpty))
+                        ? OraColors.luxuryHeroGrad
+                        : null,
                     image: cov != null
                         ? DecorationImage(
                             image: MemoryImage(cov),
                             fit: BoxFit.cover,
                           )
-                        : null,
+                        : ((user.coverUrl != null && user.coverUrl!.isNotEmpty)
+                            ? DecorationImage(
+                                image: NetworkImage(user.coverUrl!),
+                                fit: BoxFit.cover,
+                              )
+                            : null),
                   ),
                 ),
                 Positioned(
@@ -476,24 +493,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: OraColors.goldGrad,
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Text(
-                            'VIP ${user.vipLevel}',
-                            style: const TextStyle(
-                              color: Color(0xFF281500),
-                              fontWeight: FontWeight.w900,
-                              fontSize: 11.5,
+                        if ((user.activeVipBadgeUrl ?? '').isNotEmpty)
+                          OraMediaView(
+                            url: user.activeVipBadgeUrl!,
+                            width: 54,
+                            height: 24,
+                          )
+                        else
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: OraColors.goldGrad,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              'VIP ${user.vipLevel}',
+                              style: const TextStyle(
+                                color: Color(0xFF281500),
+                                fontWeight: FontWeight.w900,
+                                fontSize: 11.5,
+                              ),
                             ),
                           ),
-                        ),
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
@@ -1164,6 +1188,7 @@ class _StoreSubPageState extends State<_StoreSubPage> {
   void initState() {
     super.initState();
     _cat = widget.initialCategory;
+    widget.store.refreshCatalog();
   }
 
   @override
@@ -1173,7 +1198,8 @@ class _StoreSubPageState extends State<_StoreSubPage> {
       animation: widget.store,
       builder: (_, __) {
         final user = widget.store.user;
-        final items = OraStore.storeItems.where((it) {
+        final source = widget.store.visibleStoreItems;
+        final items = source.where((it) {
           if (widget.bagOnly && !user.ownedItemIds.contains(it.id)) return false;
           return it.category == _cat;
         }).toList();
@@ -1189,6 +1215,10 @@ class _StoreSubPageState extends State<_StoreSubPage> {
               style: const TextStyle(fontWeight: FontWeight.w900),
             ),
             actions: [
+              IconButton(
+                onPressed: widget.store.refreshCatalog,
+                icon: const Icon(Icons.refresh_rounded),
+              ),
               Center(
                 child: Padding(
                   padding: const EdgeInsets.only(right: 16),
@@ -1205,36 +1235,39 @@ class _StoreSubPageState extends State<_StoreSubPage> {
           ),
           body: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-                child: Row(
+              SizedBox(
+                height: 54,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
                   children: [
                     (StoreCategory.frame, 'Frames'),
                     (StoreCategory.entry, 'Entry'),
                     (StoreCategory.bubble, 'Chat Bubble'),
+                    (StoreCategory.wallpaper, 'Wallpaper'),
+                    (StoreCategory.gift, 'Gifts'),
+                    (StoreCategory.vipBadge, 'VIP Patti'),
                   ].map((entry) {
                     final sel = _cat == entry.$1;
-                    return Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: GestureDetector(
-                          onTap: () => setState(() => _cat = entry.$1),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            decoration: BoxDecoration(
-                              gradient: sel ? OraColors.brandGrad : null,
-                              color: sel ? null : pal.card,
-                              borderRadius: BorderRadius.circular(99),
-                              border: sel ? null : Border.all(color: pal.border),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              entry.$2,
-                              style: TextStyle(
-                                color: sel ? Colors.white : pal.muted,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 12.5,
-                              ),
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: GestureDetector(
+                        onTap: () => setState(() => _cat = entry.$1),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(
+                            gradient: sel ? OraColors.brandGrad : null,
+                            color: sel ? null : pal.card,
+                            borderRadius: BorderRadius.circular(99),
+                            border: sel ? null : Border.all(color: pal.border),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            entry.$2,
+                            style: TextStyle(
+                              color: sel ? Colors.white : pal.muted,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12.5,
                             ),
                           ),
                         ),
@@ -1246,9 +1279,15 @@ class _StoreSubPageState extends State<_StoreSubPage> {
               Expanded(
                 child: items.isEmpty
                     ? Center(
-                        child: Text(
-                          'Is category mein abhi koi item nahi hai.',
-                          style: TextStyle(color: pal.muted),
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            widget.bagOnly
+                                ? 'Aapke bag mein abhi koi item nahi hai.'
+                                : 'Cloudflare R2 bucket mein is folder mein files (.png/.mp4/.svga/.webm/.json) upload karein — yahan apne aap dikhega.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: pal.muted),
+                          ),
                         ),
                       )
                     : GridView.builder(
@@ -1266,7 +1305,52 @@ class _StoreSubPageState extends State<_StoreSubPage> {
                           final owned = user.ownedItemIds.contains(it.id);
                           final equipped = user.activeFrameId == it.id ||
                               user.activeEntryId == it.id ||
-                              user.activeBubbleId == it.id;
+                              user.activeBubbleId == it.id ||
+                              user.activeVipBadgeId == it.id;
+
+                          Widget preview;
+                          if (it.category == StoreCategory.frame) {
+                            preview = AvatarWithFrame(
+                              name: user.name,
+                              photoB64: user.photoB64,
+                              photoUrl: user.photoUrl,
+                              frameId: it.id,
+                              frameUrl: it.url,
+                              frameMediaType: it.mediaType,
+                              size: 62,
+                            );
+                          } else if (it.category == StoreCategory.bubble &&
+                              (it.url ?? '').isNotEmpty) {
+                            preview = NineSliceBubbleContainer(
+                              imageUrl: it.url,
+                              nineSlice: it.nineSlice,
+                              child: const Text(
+                                'Ora Chat',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            );
+                          } else if ((it.url ?? '').isNotEmpty) {
+                            preview = ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: OraMediaView(
+                                url: it.url!,
+                                mediaType: it.mediaType,
+                                width: 84,
+                                height: 74,
+                                fit: BoxFit.contain,
+                              ),
+                            );
+                          } else {
+                            preview = const Icon(
+                              Icons.auto_awesome_rounded,
+                              color: OraColors.gold,
+                              size: 36,
+                            );
+                          }
 
                           return Container(
                             padding: const EdgeInsets.all(12),
@@ -1305,39 +1389,7 @@ class _StoreSubPageState extends State<_StoreSubPage> {
                                     ),
                                   ),
                                 Expanded(
-                                  child: Center(
-                                    child: it.category == StoreCategory.frame
-                                        ? AvatarWithFrame(
-                                            name: user.name,
-                                            photoB64: user.photoB64,
-                                            photoUrl: user.photoUrl,
-                                            frameId: it.id,
-                                            size: 62,
-                                          )
-                                        : Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 14,
-                                              vertical: 10,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              gradient: LinearGradient(
-                                                colors: [
-                                                  Color(it.primaryColorValue),
-                                                  Color(it.secondaryColorValue),
-                                                ],
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(16),
-                                            ),
-                                            child: Icon(
-                                              it.category == StoreCategory.entry
-                                                  ? Icons.auto_awesome_rounded
-                                                  : Icons.chat_bubble_rounded,
-                                              color: Colors.white,
-                                              size: 28,
-                                            ),
-                                          ),
-                                  ),
+                                  child: Center(child: preview),
                                 ),
                                 Text(
                                   it.name,

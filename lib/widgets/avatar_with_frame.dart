@@ -4,15 +4,17 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import '../models/ora_models.dart';
 import '../state/ora_store.dart';
 import '../theme/ora_theme.dart';
+import 'ora_media_view.dart';
 
-class AvatarWithFrame extends StatelessWidget {
+class AvatarWithFrame extends StatefulWidget {
   final String name;
   final String? photoB64;
   final String? photoUrl;
   final String? frameId;
+  final String? frameUrl;
+  final String? frameMediaType;
   final double size;
   final bool showSpeakingPulse;
   final bool showCrownTip;
@@ -23,44 +25,71 @@ class AvatarWithFrame extends StatelessWidget {
     this.photoB64,
     this.photoUrl,
     this.frameId,
+    this.frameUrl,
+    this.frameMediaType,
     this.size = 64,
     this.showSpeakingPulse = false,
     this.showCrownTip = false,
   });
 
-  Uint8List? _decodePhoto() {
-    if (photoB64 == null ||
-        photoB64!.isEmpty ||
-        photoB64!.startsWith('http://') ||
-        photoB64!.startsWith('https://')) {
-      return null;
+  @override
+  State<AvatarWithFrame> createState() => _AvatarWithFrameState();
+}
+
+class _AvatarWithFrameState extends State<AvatarWithFrame> {
+  Uint8List? _cachedBytes;
+  ImageProvider? _cachedProvider;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncProvider();
+  }
+
+  @override
+  void didUpdateWidget(covariant AvatarWithFrame oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.photoB64 != widget.photoB64 ||
+        oldWidget.photoUrl != widget.photoUrl) {
+      _syncProvider();
     }
-    try {
-      final raw = photoB64!.contains(',') ? photoB64!.split(',').last : photoB64!;
-      return base64Decode(raw);
-    } catch (_) {
-      return null;
+  }
+
+  void _syncProvider() {
+    _cachedBytes = null;
+    _cachedProvider = null;
+
+    final b64 = widget.photoB64;
+    if (b64 != null &&
+        b64.isNotEmpty &&
+        !b64.startsWith('http://') &&
+        !b64.startsWith('https://')) {
+      try {
+        final raw = b64.contains(',') ? b64.split(',').last : b64;
+        _cachedBytes = base64Decode(raw);
+        _cachedProvider = MemoryImage(_cachedBytes!);
+        return;
+      } catch (_) {}
+    }
+
+    final url = widget.photoUrl ??
+        ((b64 != null && (b64.startsWith('http://') || b64.startsWith('https://')))
+            ? b64
+            : null);
+    if (url != null && url.isNotEmpty) {
+      _cachedProvider = NetworkImage(url);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final bytes = _decodePhoto();
-    final netCandidate = photoUrl ??
-        ((photoB64 != null &&
-                (photoB64!.startsWith('http://') ||
-                    photoB64!.startsWith('https://')))
-            ? photoB64
-            : null);
-    final hasNet = bytes == null && netCandidate != null && netCandidate.isNotEmpty;
-    final ImageProvider? provider = bytes != null
-        ? MemoryImage(bytes)
-        : (hasNet ? NetworkImage(netCandidate) : null);
-    final frameItem = frameId == null
-        ? null
-        : OraStore.storeItems
-            .cast<StoreItem?>()
-            .firstWhere((x) => x?.id == frameId, orElse: () => null);
+    final frameItem = OraStore.findCatalogItem(widget.frameId);
+    final resolvedFrameUrl = widget.frameUrl ?? frameItem?.url;
+    final resolvedFrameType =
+        widget.frameMediaType ?? frameItem?.mediaType;
+    final hasAnyFrame =
+        (resolvedFrameUrl != null && resolvedFrameUrl.isNotEmpty) ||
+            frameItem != null;
 
     final primary = frameItem != null
         ? Color(frameItem.primaryColorValue)
@@ -69,23 +98,26 @@ class AvatarWithFrame extends StatelessWidget {
         ? Color(frameItem.secondaryColorValue)
         : OraColors.pink;
 
-    final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'O';
+    final initial = widget.name.trim().isNotEmpty
+        ? widget.name.trim()[0].toUpperCase()
+        : 'O';
+    final size = widget.size;
 
     return SizedBox(
-      width: size + (frameItem != null ? 16 : 6),
-      height: size + (frameItem != null ? 16 : 6),
+      width: size + (hasAnyFrame ? 22 : 6),
+      height: size + (hasAnyFrame ? 22 : 6),
       child: Stack(
         alignment: Alignment.center,
         clipBehavior: Clip.none,
         children: [
-          if (showSpeakingPulse)
+          if (widget.showSpeakingPulse)
             Container(
               width: size + 12,
               height: size + 12,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: ac(OraColors.goldLight, 0.85),
+                  color: ac(OraColors.goldLight, 0.9),
                   width: 2.2,
                 ),
                 boxShadow: [
@@ -102,15 +134,15 @@ class AvatarWithFrame extends StatelessWidget {
             height: size,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: provider == null ? OraColors.brandGrad : null,
-              color: provider != null ? const Color(0xFF2B1C4C) : null,
+              gradient: _cachedProvider == null ? OraColors.brandGrad : null,
+              color: _cachedProvider != null ? const Color(0xFF2B1C4C) : null,
               border: Border.all(
-                color: frameItem != null ? primary : Colors.white,
-                width: frameItem != null ? 2.4 : 2.0,
+                color: hasAnyFrame ? primary : Colors.white,
+                width: hasAnyFrame ? 2.2 : 2.0,
               ),
-              image: provider != null
+              image: _cachedProvider != null
                   ? DecorationImage(
-                      image: provider,
+                      image: _cachedProvider!,
                       fit: BoxFit.cover,
                     )
                   : null,
@@ -123,26 +155,50 @@ class AvatarWithFrame extends StatelessWidget {
               ],
             ),
             alignment: Alignment.center,
-            child: provider == null
+            child: _cachedProvider == null
                 ? Text(
                     initial,
                     style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w900,
-                      fontSize: size * 0.38,
+                      fontSize: size * 0.4,
                     ),
                   )
                 : null,
           ),
-          if (frameItem != null)
+          // Cloudflare R2 Frame (PNG/WebP/MP4/WebM/SVGA/Lottie) overlaid cleanly
+          if (resolvedFrameUrl != null && resolvedFrameUrl.isNotEmpty)
             IgnorePointer(
-              child: CustomPaint(
-                size: Size(size + 16, size + 16),
-                painter: _LuxuryFramePainter(
-                  primary: primary,
-                  secondary: secondary,
-                  showCrown: frameItem.id == 'frame_royal_gold' || showCrownTip,
+              child: OraMediaView(
+                url: resolvedFrameUrl,
+                mediaType: resolvedFrameType,
+                width: size + 22,
+                height: size + 22,
+                fit: BoxFit.contain,
+              ),
+            )
+          else if (frameItem != null)
+            IgnorePointer(
+              child: SizedBox(
+                width: size + 16,
+                height: size + 16,
+                child: CustomPaint(
+                  painter: _RoyalFramePainter(
+                    primary: primary,
+                    secondary: secondary,
+                    isGold: frameItem.id.contains('gold') ||
+                        frameItem.id.contains('imperial'),
+                  ),
                 ),
+              ),
+            ),
+          if (widget.showCrownTip && !hasAnyFrame)
+            Positioned(
+              top: -6,
+              child: Icon(
+                Icons.workspace_premium_rounded,
+                color: OraColors.goldLight,
+                size: size * 0.3,
               ),
             ),
         ],
@@ -151,72 +207,45 @@ class AvatarWithFrame extends StatelessWidget {
   }
 }
 
-class _LuxuryFramePainter extends CustomPainter {
+class _RoyalFramePainter extends CustomPainter {
   final Color primary;
   final Color secondary;
-  final bool showCrown;
+  final bool isGold;
 
-  const _LuxuryFramePainter({
+  _RoyalFramePainter({
     required this.primary,
     required this.secondary,
-    required this.showCrown,
+    required this.isGold,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - 3;
+    final r = size.width / 2 - 2.5;
+    final rect = Rect.fromCircle(center: center, radius: r);
 
     final ringPaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.0
+      ..strokeWidth = 3.2
       ..shader = SweepGradient(
         colors: [primary, secondary, OraColors.goldLight, primary],
-      ).createShader(Rect.fromCircle(center: center, radius: radius));
+      ).createShader(rect);
+    canvas.drawCircle(center, r, ringPaint);
 
-    canvas.drawCircle(center, radius, ringPaint);
-
-    // Subtle sparkle gems on left/right edges
-    final gemPaint = Paint()..color = OraColors.goldLight;
-    for (final angle in [-math.pi * 0.12, math.pi * 1.12]) {
-      final p = Offset(
-        center.dx + radius * math.cos(angle),
-        center.dy + radius * math.sin(angle),
+    final gemPaint = Paint()
+      ..color = isGold ? OraColors.goldLight : secondary
+      ..style = PaintingStyle.fill;
+    for (int i = 0; i < 6; i++) {
+      final a = (i * math.pi) / 3 - math.pi / 2;
+      final pt = Offset(
+        center.dx + (r + 1) * math.cos(a),
+        center.dy + (r + 1) * math.sin(a),
       );
-      canvas.drawCircle(p, 2.8, gemPaint);
-    }
-
-    if (showCrown) {
-      final crownTop = center.dy - radius - 7;
-      final crownW = size.width * 0.34;
-      final left = center.dx - crownW / 2;
-      final right = center.dx + crownW / 2;
-      final base = crownTop + 10;
-
-      final crownPath = Path()
-        ..moveTo(left + 2, base)
-        ..lineTo(left, crownTop + 3)
-        ..lineTo(left + crownW * 0.28, crownTop + 6)
-        ..lineTo(center.dx, crownTop - 2)
-        ..lineTo(right - crownW * 0.28, crownTop + 6)
-        ..lineTo(right, crownTop + 3)
-        ..lineTo(right - 2, base)
-        ..close();
-
-      final crownPaint = Paint()
-        ..shader = LinearGradient(
-          colors: [OraColors.goldLight, primary],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ).createShader(Rect.fromLTWH(left, crownTop - 2, crownW, 14));
-
-      canvas.drawPath(crownPath, crownPaint);
+      canvas.drawCircle(pt, i == 0 ? 3.4 : 2.1, gemPaint);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _LuxuryFramePainter oldDelegate) =>
-      oldDelegate.primary != primary ||
-      oldDelegate.secondary != secondary ||
-      oldDelegate.showCrown != showCrown;
+  bool shouldRepaint(covariant _RoyalFramePainter old) =>
+      old.primary != primary || old.secondary != secondary;
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/ora_models.dart';
 import '../theme/ora_theme.dart';
 import 'avatar_with_frame.dart';
+import 'ora_media_view.dart';
 
 class GiftBannerOverlay extends StatelessWidget {
   final GiftBannerEvent event;
@@ -47,6 +48,7 @@ class GiftBannerOverlay extends StatelessWidget {
             AvatarWithFrame(
               name: event.fromName,
               photoB64: event.senderPhotoB64,
+              photoUrl: event.senderPhotoUrl,
               size: 32,
             ),
             const SizedBox(width: 8),
@@ -79,7 +81,15 @@ class GiftBannerOverlay extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            Text(event.gift.emoji, style: const TextStyle(fontSize: 26)),
+            if (event.gift.mediaUrl != null && event.gift.mediaUrl!.isNotEmpty)
+              OraMediaView(
+                url: event.gift.mediaUrl!,
+                mediaType: event.gift.mediaType,
+                width: 34,
+                height: 34,
+              )
+            else
+              Text(event.gift.emoji, style: const TextStyle(fontSize: 26)),
           ],
         ),
       ),

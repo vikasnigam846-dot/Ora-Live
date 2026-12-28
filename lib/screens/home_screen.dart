@@ -593,11 +593,20 @@ class _HomeScreenState extends State<HomeScreen> {
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.all(28),
-                  child: Center(
-                    child: Text(
-                      'Is search se koi room nahi mila.',
-                      style: TextStyle(color: pal.muted, fontWeight: FontWeight.w600),
-                    ),
+                  child: Column(
+                    children: [
+                      Text(
+                        'Abhi koi live room nahi hai — + Create se apna room banayein.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: pal.muted, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 10),
+                      TextButton.icon(
+                        onPressed: store.refreshRooms,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Refresh Rooms'),
+                      ),
+                    ],
                   ),
                 ),
               )
@@ -734,6 +743,8 @@ class _RoomCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cov = _cover();
+    final hasNetPhoto =
+        cov == null && room.photoUrl != null && room.photoUrl!.isNotEmpty;
     final themeCols =
         OraColors.roomThemes[room.themeIndex % OraColors.roomThemes.length];
 
@@ -759,7 +770,7 @@ class _RoomCard extends StatelessWidget {
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
-                  gradient: cov == null
+                  gradient: (!hasNetPhoto && cov == null)
                       ? LinearGradient(
                           colors: [themeCols[1], OraColors.deepPurple],
                           begin: Alignment.topLeft,
@@ -771,12 +782,17 @@ class _RoomCard extends StatelessWidget {
                           image: MemoryImage(cov),
                           fit: BoxFit.cover,
                         )
-                      : null,
+                      : (hasNetPhoto
+                          ? DecorationImage(
+                              image: NetworkImage(room.photoUrl!),
+                              fit: BoxFit.cover,
+                            )
+                          : null),
                 ),
                 padding: const EdgeInsets.all(10),
                 child: Stack(
                   children: [
-                    if (cov == null)
+                    if (cov == null && !hasNetPhoto)
                       Center(
                         child: Icon(
                           Icons.music_note_rounded,

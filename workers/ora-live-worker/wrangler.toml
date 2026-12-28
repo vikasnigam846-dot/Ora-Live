@@ -1,0 +1,15 @@
+name = "ora-live-worker"
+main = "worker.js"
+compatibility_date = "2025-12-01"
+
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "ora-live-media"
+
+[[durable_objects.bindings]]
+name = "ORA_HUB"
+class_name = "OraLiveHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["OraLiveHub"]
