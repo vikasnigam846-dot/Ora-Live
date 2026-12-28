@@ -26,6 +26,8 @@ class OraStore extends ChangeNotifier {
   bool initialized = false;
   bool firebaseReady = false;
   String? firebaseInitError;
+  bool cloudEnabled = true;
+  bool _disposed = false;
   bool authBusy = false;
   bool isSignedIn = false;
   bool isDark = true;
@@ -91,6 +93,7 @@ class OraStore extends ChangeNotifier {
   }) async {
     this.firebaseReady = firebaseReady;
     this.firebaseInitError = firebaseInitError;
+    cloudEnabled = enableCloud;
     _bindAgoraCallbacks();
 
     final prefs = await SharedPreferences.getInstance();
@@ -217,6 +220,7 @@ class OraStore extends ChangeNotifier {
   }
 
   Future<void> refreshAllFromCloud() async {
+    if (!cloudEnabled) return;
     await refreshCatalog();
     if (isSignedIn) {
       await _syncProfileToCloud();
@@ -230,6 +234,7 @@ class OraStore extends ChangeNotifier {
   }
 
   Future<void> refreshCatalog() async {
+    if (!cloudEnabled) return;
     final items = await cloud.fetchCatalog(unlockIds: user.ownedItemIds);
     storeItems = items;
     gifts = items
@@ -348,7 +353,7 @@ class OraStore extends ChangeNotifier {
   }
 
   Future<void> _syncProfileToCloud() async {
-    if (user.uid.isEmpty) return;
+    if (!cloudEnabled || user.uid.isEmpty) return;
     await cloud.syncUser(user);
   }
 
@@ -379,7 +384,7 @@ class OraStore extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kAuth, true);
 
-    final cloudUser = await cloud.fetchUser(user.uid);
+    final cloudUser = cloudEnabled ? await cloud.fetchUser(user.uid) : null;
     if (cloudUser != null) {
       if ((cloudUser.photoUrl ?? '').isNotEmpty && user.photoUrl == null) {
         user.photoUrl = cloudUser.photoUrl;
@@ -400,9 +405,13 @@ class OraStore extends ChangeNotifier {
     }
 
     await _saveProfile();
-    await _syncProfileToCloud();
+    if (cloudEnabled) {
+      await _syncProfileToCloud();
+    }
     notifyListeners();
-    unawaited(refreshAllFromCloud());
+    if (cloudEnabled) {
+      unawaited(refreshAllFromCloud());
+    }
   }
 
   String _mapAuthError(FirebaseAuthException e) {
@@ -688,7 +697,9 @@ class OraStore extends ChangeNotifier {
     room.memberProfiles[user.uid] = user;
     notifyListeners();
 
-    unawaited(_joinRoomRealtimeAndVoice(room));
+    if (cloudEnabled) {
+      unawaited(_joinRoomRealtimeAndVoice(room));
+    }
   }
 
   Future<void> _joinRoomRealtimeAndVoice(VoiceRoom room) async {
@@ -836,11 +847,13 @@ class OraStore extends ChangeNotifier {
     final r = activeRoom;
     if (r != null) {
       _removeUserFromSeats(r);
-      unawaited(cloud.postRoomAction(r.id, 'leave', {'uid': user.uid}));
+      if (cloudEnabled) {
+        unawaited(cloud.postRoomAction(r.id, 'leave', {'uid': user.uid}));
+      }
       activeRoom = null;
     }
     _disconnectRoomRealtime();
-    await agora.leaveRoom();
+    if (cloudEnabled) await agora.leaveRoom();
     activeGiftBanner = null;
     activeEntryEvent = null;
     notifyListeners();
@@ -850,11 +863,13 @@ class OraStore extends ChangeNotifier {
     final r = minimizedRoom;
     if (r != null) {
       _removeUserFromSeats(r);
-      unawaited(cloud.postRoomAction(r.id, 'leave', {'uid': user.uid}));
+      if (cloudEnabled) {
+        unawaited(cloud.postRoomAction(r.id, 'leave', {'uid': user.uid}));
+      }
       minimizedRoom = null;
     }
     _disconnectRoomRealtime();
-    await agora.leaveRoom();
+    if (cloudEnabled) await agora.leaveRoom();
     notifyListeners();
   }
 
@@ -924,34 +939,36 @@ class OraStore extends ChangeNotifier {
     rooms.insert(0, room);
     enterRoom(room);
 
-    unawaited(() async {
-      String? roomPhotoUrl = room.photoUrl;
-      if (coverB64 != null && coverB64.isNotEmpty) {
-        try {
-          final raw = coverB64.contains(',') ? coverB64.split(',').last : coverB64;
-          final uploaded = await cloud.uploadMedia(
-            key: 'users/${user.uid}/rooms/$id/photo.jpg',
-            bytes: base64Decode(raw),
-          );
-          if (uploaded != null) {
-            roomPhotoUrl = uploaded;
-            room.photoUrl = uploaded;
-          }
-        } catch (_) {}
-      }
-      await cloud.createOrUpdateRoom({
-        'id': id,
-        'title': room.title,
-        'hostUid': user.uid,
-        'hostName': user.name,
-        'hostPhotoUrl': user.photoUrl,
-        'hostFrameId': user.activeFrameId,
-        'hostFrameUrl': user.activeFrameUrl ?? frameItem?.url,
-        'category': category,
-        'seatCount': seatCount,
-        'photoUrl': roomPhotoUrl,
-      });
-    }());
+    if (cloudEnabled) {
+      unawaited(() async {
+        String? roomPhotoUrl = room.photoUrl;
+        if (coverB64 != null && coverB64.isNotEmpty) {
+          try {
+            final raw = coverB64.contains(',') ? coverB64.split(',').last : coverB64;
+            final uploaded = await cloud.uploadMedia(
+              key: 'users/${user.uid}/rooms/$id/photo.jpg',
+              bytes: base64Decode(raw),
+            );
+            if (uploaded != null) {
+              roomPhotoUrl = uploaded;
+              room.photoUrl = uploaded;
+            }
+          } catch (_) {}
+        }
+        await cloud.createOrUpdateRoom({
+          'id': id,
+          'title': room.title,
+          'hostUid': user.uid,
+          'hostName': user.name,
+          'hostPhotoUrl': user.photoUrl,
+          'hostFrameId': user.activeFrameId,
+          'hostFrameUrl': user.activeFrameUrl ?? frameItem?.url,
+          'category': category,
+          'seatCount': seatCount,
+          'photoUrl': roomPhotoUrl,
+        });
+      }());
+    }
 
     return room;
   }
@@ -998,18 +1015,20 @@ class OraStore extends ChangeNotifier {
     );
     notifyListeners();
 
-    unawaited(
-      cloud.postRoomAction(room.id, 'seat', {
-        'op': 'take',
-        'seatIndex': seatIndex,
-        'uid': user.uid,
-        'name': user.name,
-        'photoUrl': user.photoUrl,
-        'frameId': user.activeFrameId,
-        'frameUrl': user.activeFrameUrl ?? frameItem?.url,
-      }),
-    );
-    unawaited(agora.setBroadcasterRole(asBroadcaster: true, micMuted: micMuted));
+    if (cloudEnabled) {
+      unawaited(
+        cloud.postRoomAction(room.id, 'seat', {
+          'op': 'take',
+          'seatIndex': seatIndex,
+          'uid': user.uid,
+          'name': user.name,
+          'photoUrl': user.photoUrl,
+          'frameId': user.activeFrameId,
+          'frameUrl': user.activeFrameUrl ?? frameItem?.url,
+        }),
+      );
+      unawaited(agora.setBroadcasterRole(asBroadcaster: true, micMuted: micMuted));
+    }
     return null;
   }
 
@@ -1025,10 +1044,12 @@ class OraStore extends ChangeNotifier {
       ),
     );
     notifyListeners();
-    unawaited(
-      cloud.postRoomAction(room.id, 'seat', {'op': 'leave', 'uid': user.uid}),
-    );
-    unawaited(agora.setBroadcasterRole(asBroadcaster: false, micMuted: true));
+    if (cloudEnabled) {
+      unawaited(
+        cloud.postRoomAction(room.id, 'seat', {'op': 'leave', 'uid': user.uid}),
+      );
+      unawaited(agora.setBroadcasterRole(asBroadcaster: false, micMuted: true));
+    }
   }
 
   void toggleMic() {
@@ -1107,17 +1128,19 @@ class OraStore extends ChangeNotifier {
     _appendRoomMsg(room, msg);
     notifyListeners();
 
-    unawaited(
-      cloud.postRoomAction(room.id, 'message', {
-        'senderUid': user.uid,
-        'senderName': user.name,
-        'senderPhotoUrl': user.photoUrl,
-        'text': t,
-        'bubbleId': user.activeBubbleId,
-        'bubbleUrl': user.activeBubbleUrl ?? bubbleItem?.url,
-        'bubbleNineSlice': bubbleItem?.nineSlice?.toJson(),
-      }),
-    );
+    if (cloudEnabled) {
+      unawaited(
+        cloud.postRoomAction(room.id, 'message', {
+          'senderUid': user.uid,
+          'senderName': user.name,
+          'senderPhotoUrl': user.photoUrl,
+          'text': t,
+          'bubbleId': user.activeBubbleId,
+          'bubbleUrl': user.activeBubbleUrl ?? bubbleItem?.url,
+          'bubbleNineSlice': bubbleItem?.nineSlice?.toJson(),
+        }),
+      );
+    }
     return null;
   }
 
@@ -1155,19 +1178,21 @@ class OraStore extends ChangeNotifier {
       ),
     );
     unawaited(_saveProfile());
-    unawaited(_syncProfileToCloud());
-    unawaited(
-      cloud.postRoomAction(room.id, 'gift', {
-        'senderUid': user.uid,
-        'senderName': user.name,
-        'recipientName': recipient,
-        'giftId': gift.id,
-        'giftName': gift.name,
-        'mediaUrl': gift.mediaUrl,
-        'mediaType': gift.mediaType,
-        'price': gift.price,
-      }),
-    );
+    if (cloudEnabled) {
+      unawaited(_syncProfileToCloud());
+      unawaited(
+        cloud.postRoomAction(room.id, 'gift', {
+          'senderUid': user.uid,
+          'senderName': user.name,
+          'recipientName': recipient,
+          'giftId': gift.id,
+          'giftName': gift.name,
+          'mediaUrl': gift.mediaUrl,
+          'mediaType': gift.mediaType,
+          'price': gift.price,
+        }),
+      );
+    }
     notifyListeners();
     return null;
   }
@@ -1679,7 +1704,14 @@ class OraStore extends ChangeNotifier {
   }
 
   @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
+  @override
   void dispose() {
+    _disposed = true;
     _giftTimer?.cancel();
     _entryTimer?.cancel();
     _disconnectRoomRealtime();
