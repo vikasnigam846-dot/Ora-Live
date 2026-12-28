@@ -1,0 +1,15 @@
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+dist/
+android/
+ios/
+linux/
+macos/
+windows/
+web/
+*.iml
+*.log
+.DS_Store
