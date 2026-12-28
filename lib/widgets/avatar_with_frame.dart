@@ -11,6 +11,7 @@ import '../theme/ora_theme.dart';
 class AvatarWithFrame extends StatelessWidget {
   final String name;
   final String? photoB64;
+  final String? photoUrl;
   final String? frameId;
   final double size;
   final bool showSpeakingPulse;
@@ -20,6 +21,7 @@ class AvatarWithFrame extends StatelessWidget {
     super.key,
     required this.name,
     this.photoB64,
+    this.photoUrl,
     this.frameId,
     this.size = 64,
     this.showSpeakingPulse = false,
@@ -27,7 +29,12 @@ class AvatarWithFrame extends StatelessWidget {
   });
 
   Uint8List? _decodePhoto() {
-    if (photoB64 == null || photoB64!.isEmpty) return null;
+    if (photoB64 == null ||
+        photoB64!.isEmpty ||
+        photoB64!.startsWith('http://') ||
+        photoB64!.startsWith('https://')) {
+      return null;
+    }
     try {
       final raw = photoB64!.contains(',') ? photoB64!.split(',').last : photoB64!;
       return base64Decode(raw);
@@ -39,6 +46,16 @@ class AvatarWithFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bytes = _decodePhoto();
+    final netCandidate = photoUrl ??
+        ((photoB64 != null &&
+                (photoB64!.startsWith('http://') ||
+                    photoB64!.startsWith('https://')))
+            ? photoB64
+            : null);
+    final hasNet = bytes == null && netCandidate != null && netCandidate.isNotEmpty;
+    final ImageProvider? provider = bytes != null
+        ? MemoryImage(bytes)
+        : (hasNet ? NetworkImage(netCandidate) : null);
     final frameItem = frameId == null
         ? null
         : OraStore.storeItems
@@ -85,15 +102,15 @@ class AvatarWithFrame extends StatelessWidget {
             height: size,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: bytes == null ? OraColors.brandGrad : null,
-              color: bytes != null ? const Color(0xFF2B1C4C) : null,
+              gradient: provider == null ? OraColors.brandGrad : null,
+              color: provider != null ? const Color(0xFF2B1C4C) : null,
               border: Border.all(
                 color: frameItem != null ? primary : Colors.white,
                 width: frameItem != null ? 2.4 : 2.0,
               ),
-              image: bytes != null
+              image: provider != null
                   ? DecorationImage(
-                      image: MemoryImage(bytes),
+                      image: provider,
                       fit: BoxFit.cover,
                     )
                   : null,
@@ -106,7 +123,7 @@ class AvatarWithFrame extends StatelessWidget {
               ],
             ),
             alignment: Alignment.center,
-            child: bytes == null
+            child: provider == null
                 ? Text(
                     initial,
                     style: TextStyle(

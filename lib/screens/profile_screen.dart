@@ -76,6 +76,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: AvatarWithFrame(
                     name: user.name,
                     photoB64: user.photoB64,
+                    photoUrl: user.photoUrl,
                     frameId: user.activeFrameId,
                     size: 86,
                   ),
@@ -409,6 +410,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     AvatarWithFrame(
                       name: user.name,
                       photoB64: user.photoB64,
+                      photoUrl: user.photoUrl,
                       frameId: user.activeFrameId,
                       size: 94,
                     ),
@@ -1215,6 +1217,7 @@ class _StoreSubPageState extends State<_StoreSubPage> {
                                         ? AvatarWithFrame(
                                             name: user.name,
                                             photoB64: user.photoB64,
+                                            photoUrl: user.photoUrl,
                                             frameId: it.id,
                                             size: 62,
                                           )

@@ -1,13 +1,21 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import 'screens/main_shell.dart';
 import 'state/ora_store.dart';
 import 'theme/ora_theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  bool firebaseReady = false;
+  try {
+    await Firebase.initializeApp();
+    firebaseReady = Firebase.apps.isNotEmpty;
+  } catch (_) {
+    firebaseReady = false;
+  }
   final store = OraStore();
-  store.init();
+  await store.init(firebaseReady: firebaseReady);
   runApp(OraLiveApp(store: store));
 }
 

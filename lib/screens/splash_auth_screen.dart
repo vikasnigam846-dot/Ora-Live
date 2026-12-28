@@ -29,6 +29,7 @@ class _SplashAuthScreenState extends State<SplashAuthScreen> {
   }
 
   Future<void> _submitEmail() async {
+    if (widget.store.authBusy) return;
     final email = _emailCtrl.text.trim();
     final pass = _passCtrl.text;
     final name = _nameCtrl.text.trim();
@@ -36,8 +37,8 @@ class _SplashAuthScreenState extends State<SplashAuthScreen> {
       setState(() => _error = 'Sahi email address daalein.');
       return;
     }
-    if (pass.length < 4) {
-      setState(() => _error = 'Password kam se kam 4 akshar ka ho.');
+    if (pass.length < 6) {
+      setState(() => _error = 'Password kam se kam 6 akshar ka ho.');
       return;
     }
     if (_isSignUp && name.isEmpty) {
@@ -45,16 +46,105 @@ class _SplashAuthScreenState extends State<SplashAuthScreen> {
       return;
     }
     setState(() => _error = '');
-    final derivedName = name.isNotEmpty
-        ? name
-        : email.split('@').first.replaceAll('.', ' ');
-    await widget.store.signIn(name: derivedName, email: email);
+    final err = _isSignUp
+        ? await widget.store.signUpWithEmail(
+            name: name,
+            email: email,
+            password: pass,
+          )
+        : await widget.store.signInWithEmail(
+            email: email,
+            password: pass,
+          );
+    if (err != null && mounted) {
+      setState(() => _error = err);
+    }
   }
 
   Future<void> _googleSignIn() async {
-    await widget.store.signIn(
-      name: widget.store.user.name == 'Aap' ? 'Ora Star' : widget.store.user.name,
-      email: 'oralive.user@gmail.com',
+    if (widget.store.authBusy) return;
+    setState(() => _error = '');
+    final err = await widget.store.signInWithGoogle();
+    if (err != null && mounted) {
+      setState(() => _error = err);
+    }
+  }
+
+  void _forgotPassword() {
+    final pal = OraPalette(widget.store.isDark);
+    final resetCtrl = TextEditingController(text: _emailCtrl.text.trim());
+    String msg = '';
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          backgroundColor: pal.card,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          title: Text(
+            'Password Reset',
+            style: TextStyle(color: pal.ink, fontWeight: FontWeight.w900),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Apna registered email daalein — reset link bhej diya jayega.',
+                style: TextStyle(color: pal.muted, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: resetCtrl,
+                keyboardType: TextInputType.emailAddress,
+                style: TextStyle(color: pal.ink),
+                decoration: InputDecoration(
+                  hintText: 'you@example.com',
+                  hintStyle: TextStyle(color: pal.muted),
+                  filled: true,
+                  fillColor: pal.cardAlt,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+              if (msg.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  msg,
+                  style: const TextStyle(color: OraColors.rose, fontSize: 12),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('Cancel', style: TextStyle(color: pal.muted)),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final err = await widget.store.sendPasswordReset(resetCtrl.text);
+                if (err == null) {
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Password reset email bhej diya gaya!'),
+                      ),
+                    );
+                  }
+                } else {
+                  setS(() => msg = err);
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: OraColors.purple,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Send Link'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -183,7 +273,32 @@ class _SplashAuthScreenState extends State<SplashAuthScreen> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: ac(Colors.white, 0.08),
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(
+                      color: widget.store.firebaseReady
+                          ? ac(OraColors.goldLight, 0.55)
+                          : ac(Colors.white, 0.18),
+                    ),
+                  ),
+                  child: Text(
+                    widget.store.firebaseReady
+                        ? 'Firebase Auth Active'
+                        : 'Firebase Setup Pending (Preview Auth)',
+                    style: TextStyle(
+                      color: widget.store.firebaseReady
+                          ? OraColors.goldLight
+                          : ac(Colors.white, 0.72),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
@@ -269,8 +384,23 @@ class _SplashAuthScreenState extends State<SplashAuthScreen> {
                           ),
                         ),
                       ),
+                      if (!_isSignUp)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _forgotPassword,
+                            child: Text(
+                              'Forgot password?',
+                              style: TextStyle(
+                                color: pal.accent,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
                       if (_error.isNotEmpty) ...[
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 6),
                         Text(
                           _error,
                           textAlign: TextAlign.center,
@@ -281,9 +411,9 @@ class _SplashAuthScreenState extends State<SplashAuthScreen> {
                           ),
                         ),
                       ],
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
                       GestureDetector(
-                        onTap: _submitEmail,
+                        onTap: widget.store.authBusy ? null : _submitEmail,
                         child: Container(
                           height: 50,
                           decoration: BoxDecoration(
@@ -298,14 +428,23 @@ class _SplashAuthScreenState extends State<SplashAuthScreen> {
                             ],
                           ),
                           alignment: Alignment.center,
-                          child: Text(
-                            _isSignUp ? 'Create Account' : 'Log In',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15.5,
-                            ),
-                          ),
+                          child: widget.store.authBusy
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2.5,
+                                  ),
+                                )
+                              : Text(
+                                  _isSignUp ? 'Create Account' : 'Log In',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15.5,
+                                  ),
+                                ),
                         ),
                       ),
                       const SizedBox(height: 14),

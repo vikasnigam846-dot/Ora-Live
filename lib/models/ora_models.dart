@@ -198,6 +198,7 @@ class UserProfile {
   String bio;
   String gender;
   String? photoB64;
+  String? photoUrl;
   String? coverB64;
   int coins;
   int diamonds;
@@ -219,6 +220,7 @@ class UserProfile {
     this.bio = 'Music, dosti aur Ora Live mehfil ✨',
     this.gender = 'm',
     this.photoB64,
+    this.photoUrl,
     this.coverB64,
     this.coins = 500,
     this.diamonds = 50,

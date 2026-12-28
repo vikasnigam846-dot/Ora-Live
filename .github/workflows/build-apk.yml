@@ -29,10 +29,25 @@ jobs:
           cache: true
 
       - name: Generate Android wrapper & manifest config
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GS_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           flutter create --platforms=android --org com.oralive --project-name ora_live .
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf "%s" "$KEYSTORE_B64" | base64 -d > android/app/oralive-debug.jks
+            echo "Decoded fixed debug keystore:"
+            keytool -list -v -keystore android/app/oralive-debug.jks -storepass "$KEYSTORE_PASS" | grep -E "Alias name:|SHA1:|SHA256:" || true
+          fi
+          if [ -n "$GS_JSON_B64" ]; then
+            printf "%s" "$GS_JSON_B64" | base64 -d > android/app/google-services.json
+            echo "Decoded google-services.json from secret."
+          fi
           python3 - <<'PY'
-          import pathlib, re
+          import os, pathlib, re
 
           manifest_path = pathlib.Path("android/app/src/main/AndroidManifest.xml")
           xml = manifest_path.read_text(encoding="utf-8")
@@ -49,6 +64,76 @@ jobs:
           xml = re.sub(r'android:label="[^"]+"', 'android:label="Ora Live"', xml, count=1)
           manifest_path.write_text(xml, encoding="utf-8")
           print("Updated AndroidManifest.xml")
+
+          # Add Google Services plugin declaration in settings.gradle(.kts)
+          for sp in [pathlib.Path("android/settings.gradle.kts"), pathlib.Path("android/settings.gradle")]:
+              if sp.exists():
+                  st = sp.read_text(encoding="utf-8")
+                  if "com.google.gms.google-services" not in st and "plugins {" in st:
+                      line = '    id("com.google.gms.google-services") version "4.4.2" apply false\n' if sp.name.endswith(".kts") else '    id "com.google.gms.google-services" version "4.4.2" apply false\n'
+                      st = st.replace("plugins {\n", "plugins {\n" + line, 1)
+                      sp.write_text(st, encoding="utf-8")
+                      print(f"Updated {sp}")
+
+          has_ks = pathlib.Path("android/app/oralive-debug.jks").exists()
+          has_gs = pathlib.Path("android/app/google-services.json").exists()
+          ks_pass = os.environ.get("KEYSTORE_PASS", "")
+          key_alias = os.environ.get("KEY_ALIAS", "")
+          key_pass = os.environ.get("KEY_PASS", "")
+
+          app_kts = pathlib.Path("android/app/build.gradle.kts")
+          app_grv = pathlib.Path("android/app/build.gradle")
+          if app_kts.exists():
+              g = app_kts.read_text(encoding="utf-8")
+              g = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 23", g)
+              if has_ks:
+                  ks_entry = (
+                      '        getByName("debug") {\n'
+                      '            storeFile = file("oralive-debug.jks")\n'
+                      f'            storePassword = "{ks_pass}"\n'
+                      f'            keyAlias = "{key_alias}"\n'
+                      f'            keyPassword = "{key_pass}"\n'
+                      '        }\n'
+                  )
+                  if re.search(r"signingConfigs\s*\{", g):
+                      g = re.sub(r"signingConfigs\s*\{", "signingConfigs {\n" + ks_entry, g, count=1)
+                  elif re.search(r"buildTypes\s*\{", g):
+                      g = re.sub(
+                          r"buildTypes\s*\{",
+                          "signingConfigs {\n" + ks_entry + "    }\n\n    buildTypes {",
+                          g,
+                          count=1,
+                      )
+              if has_gs and "com.google.gms.google-services" not in g:
+                  g += '\napply(plugin = "com.google.gms.google-services")\n'
+              app_kts.write_text(g, encoding="utf-8")
+              print(f"Updated {app_kts} (minSdk=23, keystore={has_ks}, googleServices={has_gs})")
+          elif app_grv.exists():
+              g = app_grv.read_text(encoding="utf-8")
+              g = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 23", g)
+              g = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 23", g)
+              if has_ks:
+                  ks_entry = (
+                      '        debug {\n'
+                      '            storeFile file("oralive-debug.jks")\n'
+                      f'            storePassword "{ks_pass}"\n'
+                      f'            keyAlias "{key_alias}"\n'
+                      f'            keyPassword "{key_pass}"\n'
+                      '        }\n'
+                  )
+                  if re.search(r"signingConfigs\s*\{", g):
+                      g = re.sub(r"signingConfigs\s*\{", "signingConfigs {\n" + ks_entry, g, count=1)
+                  elif re.search(r"buildTypes\s*\{", g):
+                      g = re.sub(
+                          r"buildTypes\s*\{",
+                          "signingConfigs {\n" + ks_entry + "    }\n\n    buildTypes {",
+                          g,
+                          count=1,
+                      )
+              if has_gs and "com.google.gms.google-services" not in g:
+                  g += "\napply plugin: 'com.google.gms.google-services'\n"
+              app_grv.write_text(g, encoding="utf-8")
+              print(f"Updated {app_grv} (minSdk=23, keystore={has_ks}, googleServices={has_gs})")
           PY
 
       - name: Generate Ora Live launcher icons

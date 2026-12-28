@@ -71,6 +71,17 @@ void main() {
     expect(toast, isNotNull);
     expect(store.handleHardwareBack((m) => toast = m), isTrue);
 
+    // 8. Logout & email sign-up fallback check
+    await store.logout();
+    expect(store.isSignedIn, isFalse);
+    await store.signUpWithEmail(
+      name: 'Vikas',
+      email: 'vikas@example.com',
+      password: 'password123',
+    );
+    expect(store.isSignedIn, isTrue);
+    expect(store.user.name, 'Vikas');
+
     store.dispose();
   });
 }

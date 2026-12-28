@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/ora_models.dart';
@@ -14,6 +16,8 @@ class OraStore extends ChangeNotifier {
   static const String _kBackConfirm = 'ora_back_confirm_v1';
 
   bool initialized = false;
+  bool firebaseReady = false;
+  bool authBusy = false;
   bool isSignedIn = false;
   bool isDark = true;
   bool backExitEnabled = true;
@@ -157,7 +161,8 @@ class OraStore extends ChangeNotifier {
     ),
   ];
 
-  Future<void> init() async {
+  Future<void> init({bool firebaseReady = false}) async {
+    this.firebaseReady = firebaseReady;
     _seedInitialData();
     final prefs = await SharedPreferences.getInstance();
     isDark = prefs.getBool(_kDark) ?? true;
@@ -175,6 +180,7 @@ class OraStore extends ChangeNotifier {
           bio: (m['bio'] as String?) ?? 'Music, dosti aur Ora Live mehfil ✨',
           gender: (m['gender'] as String?) ?? 'm',
           photoB64: m['photoB64'] as String?,
+          photoUrl: m['photoUrl'] as String?,
           coverB64: m['coverB64'] as String?,
           coins: (m['coins'] as int?) ?? 500,
           diamonds: (m['diamonds'] as int?) ?? 50,
@@ -191,6 +197,24 @@ class OraStore extends ChangeNotifier {
           relationships:
               Map<String, String>.from((m['relationships'] as Map?) ?? {}),
         );
+      } catch (_) {}
+    }
+
+    if (firebaseReady) {
+      try {
+        final fbUser = FirebaseAuth.instance.currentUser;
+        if (fbUser != null) {
+          isSignedIn = true;
+          if ((fbUser.displayName ?? '').trim().isNotEmpty) {
+            user.name = fbUser.displayName!.trim();
+          }
+          if ((fbUser.email ?? '').trim().isNotEmpty) {
+            user.email = fbUser.email!.trim();
+          }
+          if ((fbUser.photoURL ?? '').trim().isNotEmpty) {
+            user.photoUrl = fbUser.photoURL!.trim();
+          }
+        }
       } catch (_) {}
     }
 
@@ -422,6 +446,7 @@ class OraStore extends ChangeNotifier {
         'bio': user.bio,
         'gender': user.gender,
         'photoB64': user.photoB64,
+        'photoUrl': user.photoUrl,
         'coverB64': user.coverB64,
         'coins': user.coins,
         'diamonds': user.diamonds,
@@ -442,6 +467,7 @@ class OraStore extends ChangeNotifier {
   Future<void> signIn({
     required String name,
     String email = '',
+    String? photoUrl,
   }) async {
     final trimmed = name.trim();
     if (trimmed.isNotEmpty) {
@@ -449,6 +475,9 @@ class OraStore extends ChangeNotifier {
     }
     if (email.trim().isNotEmpty) {
       user.email = email.trim();
+    }
+    if (photoUrl != null && photoUrl.trim().isNotEmpty) {
+      user.photoUrl = photoUrl.trim();
     }
     isSignedIn = true;
     currentTab = NavTab.home;
@@ -461,11 +490,177 @@ class OraStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  String _mapAuthError(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'invalid-email':
+        return 'Email address sahi format mein nahi hai.';
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'Email ya password galat hai.';
+      case 'email-already-in-use':
+        return 'Yeh email pehle se registered hai. Log In karein.';
+      case 'weak-password':
+        return 'Password kam se kam 6 akshar ka rakhein.';
+      case 'user-disabled':
+        return 'Yeh account abhi band hai.';
+      case 'too-many-requests':
+        return 'Bahut zyada koshish hui. Thodi der baad try karein.';
+      case 'network-request-failed':
+        return 'Internet connection check karein.';
+      default:
+        return e.message ?? 'Login nahi ho saka (${e.code}).';
+    }
+  }
+
+  Future<String?> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    final cleanEmail = email.trim();
+    if (!firebaseReady) {
+      final derived = cleanEmail.split('@').first.replaceAll('.', ' ');
+      await signIn(name: derived, email: cleanEmail);
+      return null;
+    }
+    authBusy = true;
+    notifyListeners();
+    try {
+      final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: cleanEmail,
+        password: password,
+      );
+      final u = cred.user;
+      final derived = (u?.displayName ?? '').trim().isNotEmpty
+          ? u!.displayName!.trim()
+          : cleanEmail.split('@').first.replaceAll('.', ' ');
+      await signIn(
+        name: derived,
+        email: u?.email ?? cleanEmail,
+        photoUrl: u?.photoURL,
+      );
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _mapAuthError(e);
+    } catch (_) {
+      return 'Login mein samasya aayi. Dobara try karein.';
+    } finally {
+      authBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<String?> signUpWithEmail({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    final cleanName = name.trim();
+    final cleanEmail = email.trim();
+    if (!firebaseReady) {
+      await signIn(name: cleanName, email: cleanEmail);
+      return null;
+    }
+    authBusy = true;
+    notifyListeners();
+    try {
+      final cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        email: cleanEmail,
+        password: password,
+      );
+      if (cleanName.isNotEmpty) {
+        await cred.user?.updateDisplayName(cleanName);
+      }
+      await signIn(
+        name: cleanName,
+        email: cred.user?.email ?? cleanEmail,
+        photoUrl: cred.user?.photoURL,
+      );
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _mapAuthError(e);
+    } catch (_) {
+      return 'Sign Up nahi ho saka. Dobara try karein.';
+    } finally {
+      authBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<String?> sendPasswordReset(String email) async {
+    final cleanEmail = email.trim();
+    if (cleanEmail.isEmpty || !cleanEmail.contains('@')) {
+      return 'Pehle sahi email address likhein.';
+    }
+    if (!firebaseReady) {
+      return 'Firebase config (google-services.json) link hone par password reset email jayega.';
+    }
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: cleanEmail);
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _mapAuthError(e);
+    } catch (_) {
+      return 'Reset email bhejne mein error aaya.';
+    }
+  }
+
+  Future<String?> signInWithGoogle() async {
+    if (!firebaseReady) {
+      await signIn(
+        name: user.name == 'Aap' ? 'Ora Star' : user.name,
+        email: 'oralive.user@gmail.com',
+      );
+      return null;
+    }
+    authBusy = true;
+    notifyListeners();
+    try {
+      final gSign = GoogleSignIn(scopes: ['email', 'profile']);
+      final gUser = await gSign.signIn();
+      if (gUser == null) {
+        return 'Google sign-in cancel ho gaya.';
+      }
+      final gAuth = await gUser.authentication;
+      if (gAuth.idToken == null && gAuth.accessToken == null) {
+        return 'Google token nahi mila. Firebase SHA-1 check karein.';
+      }
+      final cred = GoogleAuthProvider.credential(
+        accessToken: gAuth.accessToken,
+        idToken: gAuth.idToken,
+      );
+      final res = await FirebaseAuth.instance.signInWithCredential(cred);
+      final u = res.user;
+      final name = (u?.displayName ?? gUser.displayName ?? 'Ora User').trim();
+      await signIn(
+        name: name.isEmpty ? 'Ora User' : name,
+        email: u?.email ?? gUser.email,
+        photoUrl: u?.photoURL ?? gUser.photoUrl,
+      );
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _mapAuthError(e);
+    } catch (e) {
+      return 'Google login fail hua ($e).';
+    } finally {
+      authBusy = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> logout() async {
     leaveActiveRoom();
     minimizedRoom = null;
     isSignedIn = false;
     activeDmPeer = null;
+    if (firebaseReady) {
+      try {
+        await FirebaseAuth.instance.signOut();
+      } catch (_) {}
+      try {
+        await GoogleSignIn().signOut();
+      } catch (_) {}
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kAuth, false);
     notifyListeners();

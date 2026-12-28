@@ -122,6 +122,9 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
                       photoB64: name == widget.store.user.name
                           ? widget.store.user.photoB64
                           : null,
+                      photoUrl: name == widget.store.user.name
+                          ? widget.store.user.photoUrl
+                          : null,
                       size: 38,
                     ),
                     title: Text(
@@ -961,6 +964,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
                     AvatarWithFrame(
                       name: targetName,
                       photoB64: isSelf ? store.user.photoB64 : null,
+                      photoUrl: isSelf ? store.user.photoUrl : null,
                       frameId: isSelf ? store.user.activeFrameId : 'frame_royal_gold',
                       size: 88,
                     ),
