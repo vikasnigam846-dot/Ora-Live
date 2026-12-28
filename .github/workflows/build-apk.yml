@@ -69,6 +69,31 @@ jobs:
           manifest_path.write_text(xml, encoding="utf-8")
           print("Updated AndroidManifest.xml")
 
+          # Ensure Android library plugins (e.g. agora_rtc_engine) match :app compileSdk
+          root_kts = pathlib.Path("android/build.gradle.kts")
+          if root_kts.exists():
+              rk = root_kts.read_text(encoding="utf-8")
+              hook = (
+                  '\nsubprojects {\n'
+                  '    if (name != "app" && !state.executed) {\n'
+                  '        afterEvaluate {\n'
+                  '            val lib = extensions.findByName("android") as? com.android.build.gradle.LibraryExtension\n'
+                  '            val appSdk = (rootProject.project(":app").extensions.findByName("android") as? com.android.build.gradle.BaseExtension)?.compileSdkVersion\n'
+                  '            if (lib != null && appSdk != null) {\n'
+                  '                lib.compileSdkVersion(appSdk)\n'
+                  '            }\n'
+                  '        }\n'
+                  '    }\n'
+                  '}\n'
+              )
+              if "LibraryExtension" not in rk:
+                  if "evaluationDependsOn" in rk:
+                      rk = rk.replace("subprojects {\n    project.evaluationDependsOn", hook + "\nsubprojects {\n    project.evaluationDependsOn", 1)
+                  else:
+                      rk += hook
+                  root_kts.write_text(rk, encoding="utf-8")
+                  print("Updated android/build.gradle.kts with plugin compileSdk sync")
+
           # Add Google Services plugin declaration in settings.gradle(.kts)
           for sp in [pathlib.Path("android/settings.gradle.kts"), pathlib.Path("android/settings.gradle")]:
               if sp.exists():
