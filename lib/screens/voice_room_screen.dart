@@ -754,11 +754,10 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
                 const SizedBox(height: 10),
                 ElevatedButton.icon(
                   onPressed: () async {
-                    final picked = await FilePicker.platform.pickFiles(
+                    final f = await FilePicker.pickFile(
                       type: FileType.audio,
                     );
-                    if (picked != null && picked.files.single.path != null) {
-                      final f = picked.files.single;
+                    if (f != null && f.path != null) {
                       final err = await agora.playDeviceSong(
                         filePath: f.path!,
                         title: f.name,
