@@ -28,6 +28,7 @@ class VoiceRoomScreen extends StatefulWidget {
 class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
   final _msgCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
+  final _powerButtonKey = GlobalKey();
 
   @override
   void dispose() {
@@ -162,56 +163,58 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
     );
   }
 
-  void _openPowerMenu() {
-    final pal = OraPalette(widget.store.isDark);
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: pal.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 26),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Room Options',
-              style: TextStyle(
-                color: pal.ink,
-                fontSize: 17,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 12),
-            _PowerOptionTile(
-              icon: Icons.minimize_rounded,
-              title: 'Minimize Room',
-              sub: 'Floating mini player mein chalayein',
-              grad: const [OraColors.deepPurple, OraColors.purple],
-              pal: pal,
-              onTap: () {
-                Navigator.pop(ctx);
-                widget.store.minimizeRoom();
-              },
-            ),
-            const SizedBox(height: 10),
-            _PowerOptionTile(
-              icon: Icons.power_settings_new_rounded,
-              title: 'Room se Bahar',
-              sub: 'Room chhod kar Home jaayein',
-              grad: const [OraColors.pink, OraColors.rose],
-              pal: pal,
-              onTap: () {
-                Navigator.pop(ctx);
-                widget.store.leaveActiveRoom();
-              },
-            ),
-          ],
-        ),
-      ),
+  Future<void> _openPowerMenu() async {
+    final buttonContext = _powerButtonKey.currentContext;
+    if (buttonContext == null) return;
+    final button = buttonContext.findRenderObject() as RenderBox;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final topLeft = button.localToGlobal(Offset.zero, ancestor: overlay);
+    final menuRect = Rect.fromLTWH(
+      topLeft.dx,
+      topLeft.dy + button.size.height + 6,
+      button.size.width,
+      1,
     );
+    final pal = OraPalette(widget.store.isDark);
+    final choice = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(menuRect, Offset.zero & overlay.size),
+      color: pal.card,
+      elevation: 14,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: pal.border),
+      ),
+      constraints: const BoxConstraints(minWidth: 188, maxWidth: 188),
+      items: [
+        PopupMenuItem<String>(
+          value: 'minimize',
+          height: 48,
+          child: _CompactPowerOption(
+            icon: Icons.minimize_rounded,
+            title: 'Minimize Room',
+            color: OraColors.purple,
+            pal: pal,
+          ),
+        ),
+        PopupMenuItem<String>(
+          value: 'leave',
+          height: 48,
+          child: _CompactPowerOption(
+            icon: Icons.power_settings_new_rounded,
+            title: 'Room se Bahar',
+            color: OraColors.rose,
+            pal: pal,
+          ),
+        ),
+      ],
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'minimize') {
+      widget.store.minimizeRoom();
+    } else {
+      widget.store.leaveActiveRoom();
+    }
   }
 
   void _openRoomMenuGrid() {
@@ -1318,6 +1321,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
                         ),
                         const SizedBox(width: 8),
                         GestureDetector(
+                          key: _powerButtonKey,
                           onTap: _openPowerMenu,
                           child: Container(
                             width: 38,
@@ -1619,68 +1623,40 @@ class _CircleRoomBtn extends StatelessWidget {
   }
 }
 
-class _PowerOptionTile extends StatelessWidget {
+class _CompactPowerOption extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String sub;
-  final List<Color> grad;
+  final Color color;
   final OraPalette pal;
-  final VoidCallback onTap;
 
-  const _PowerOptionTile({
+  const _CompactPowerOption({
     required this.icon,
     required this.title,
-    required this.sub,
-    required this.grad,
+    required this.color,
     required this.pal,
-    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: pal.cardAlt,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: pal.border),
+    return Row(
+      children: [
+        Container(
+          width: 29,
+          height: 29,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Icon(icon, color: color, size: 17),
         ),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                gradient: LinearGradient(colors: grad),
-              ),
-              child: Icon(icon, color: Colors.white, size: 20),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: pal.ink,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 14,
-                    ),
-                  ),
-                  Text(
-                    sub,
-                    style: TextStyle(color: pal.muted, fontSize: 11.5),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        const SizedBox(width: 9),
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(color: pal.ink, fontSize: 12.5, fontWeight: FontWeight.w800),
+          ),
         ),
-      ),
+      ],
     );
   }
 }

@@ -295,6 +295,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final user = store.user;
     final pal = OraPalette(store.isDark);
     final cov = _decodeCover();
+    String? photoForPartner(String? name) {
+      if (name == null || name.isEmpty) return null;
+      for (final room in store.rooms) {
+        for (final seat in room.seats) {
+          if (seat.occupantName == name &&
+              (seat.occupantPhotoB64?.isNotEmpty ?? false)) {
+            return seat.occupantPhotoB64;
+          }
+        }
+      }
+      return null;
+    }
 
     final gridItems = [
       _ProfileGridItem(
@@ -662,6 +674,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 partner: user.relationships['Couple'],
                                 grad: const [OraColors.purple, OraColors.pink],
                                 pal: pal,
+                                ownPhotoB64: user.photoB64,
+                                ownPhotoUrl: user.photoUrl,
+                                ownFrameId: user.activeFrameId,
+                                partnerPhotoB64:
+                                    photoForPartner(user.relationships['Couple']),
                                 onTap: () => _pickPartner('Couple'),
                               ),
                               _RelSlot(
@@ -835,6 +852,10 @@ class _RelSlot extends StatelessWidget {
   final List<Color> grad;
   final OraPalette pal;
   final VoidCallback onTap;
+  final String? ownPhotoB64;
+  final String? ownPhotoUrl;
+  final String? ownFrameId;
+  final String? partnerPhotoB64;
 
   const _RelSlot({
     required this.label,
@@ -842,34 +863,106 @@ class _RelSlot extends StatelessWidget {
     required this.grad,
     required this.pal,
     required this.onTap,
+    this.ownPhotoB64,
+    this.ownPhotoUrl,
+    this.ownFrameId,
+    this.partnerPhotoB64,
   });
 
   @override
   Widget build(BuildContext context) {
+    final isCouple = label == 'Couple';
+    Widget avatar;
+    if (isCouple) {
+      avatar = SizedBox(
+        width: 62,
+        height: 48,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: 0,
+              top: 2,
+              child: AvatarWithFrame(
+                name: 'Aap',
+                photoB64: ownPhotoB64,
+                photoUrl: ownPhotoUrl,
+                frameId: ownFrameId,
+                size: 30,
+              ),
+            ),
+            if (partner != null)
+              Positioned(
+                right: 0,
+                top: 2,
+                child: AvatarWithFrame(
+                  name: partner!,
+                  photoB64: partnerPhotoB64,
+                  size: 30,
+                ),
+              )
+            else
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  width: 21,
+                  height: 21,
+                  decoration: BoxDecoration(
+                    color: pal.card,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: grad.last, width: 1.5),
+                  ),
+                  child: Icon(Icons.add_rounded, color: grad.last, size: 16),
+                ),
+              ),
+            if (partner != null)
+              Positioned(
+                left: 22,
+                bottom: -1,
+                child: Container(
+                  width: 19,
+                  height: 19,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: grad),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: pal.card, width: 1.5),
+                  ),
+                  child: const Icon(Icons.favorite_rounded,
+                      color: Colors.white, size: 10),
+                ),
+              ),
+          ],
+        ),
+      );
+    } else {
+      avatar = Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: pal.cardAlt,
+          border: Border.all(color: grad.first, width: 1.8),
+        ),
+        alignment: Alignment.center,
+        child: partner != null
+            ? Text(
+                partner![0].toUpperCase(),
+                style: TextStyle(
+                  color: pal.ink,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 18,
+                ),
+              )
+            : Icon(Icons.add_rounded, color: grad.first, size: 22),
+      );
+    }
+
     return GestureDetector(
       onTap: onTap,
       child: Column(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: pal.cardAlt,
-              border: Border.all(color: grad.first, width: 1.8),
-            ),
-            alignment: Alignment.center,
-            child: partner != null
-                ? Text(
-                    partner![0].toUpperCase(),
-                    style: TextStyle(
-                      color: pal.ink,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 18,
-                    ),
-                  )
-                : Icon(Icons.add_rounded, color: grad.first, size: 22),
-          ),
+          avatar,
           const SizedBox(height: 5),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
