@@ -184,7 +184,6 @@ jobs:
                   '                "**/libagora_video_encoder_extension.so",\n'
                   '                "**/libagora_screen_capture_extension.so",\n'
                   '                "**/libagora_video_decoder_extension.so",\n'
-                  '                "**/libvideo_dec.so",\n'
                   '                "**/libiris_rendering_android.so"\n'
                   '            )\n'
                   '        }\n'
@@ -331,12 +330,14 @@ jobs:
 
           mkdir -p dist/_so_check
           unzip -p dist/ora-live-release.apk lib/arm64-v8a/libagora-rtc-sdk.so > dist/_so_check/libagora-rtc-sdk.so
-          echo "=== Dynamic NEEDED libs of libagora-rtc-sdk.so ==="
+          unzip -p dist/ora-live-release.apk lib/arm64-v8a/libAgoraRtcWrapper.so > dist/_so_check/libAgoraRtcWrapper.so
+          echo "=== Dynamic NEEDED libs ==="
           readelf -d dist/_so_check/libagora-rtc-sdk.so | grep NEEDED || true
+          readelf -d dist/_so_check/libAgoraRtcWrapper.so | grep NEEDED || true
           rm -rf dist/_so_check
 
-          DBG_MB=$(python3 -c 'import os; print(f"{os.path.getsize(\"dist/ora-live-debug.apk\")/1048576:.1f} MB")')
-          REL_MB=$(python3 -c 'import os; print(f"{os.path.getsize(\"dist/ora-live-release.apk\")/1048576:.1f} MB")')
+          DBG_MB=$(awk "BEGIN {printf \"%.1f MB\", $(stat -c%s dist/ora-live-debug.apk)/1048576}")
+          REL_MB=$(awk "BEGIN {printf \"%.1f MB\", $(stat -c%s dist/ora-live-release.apk)/1048576}")
           {
             echo "### Ora Live Build Summary"
             echo "| Build Type | File | Size | Signer SHA-1 |"
