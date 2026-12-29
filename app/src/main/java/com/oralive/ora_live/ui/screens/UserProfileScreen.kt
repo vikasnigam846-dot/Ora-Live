@@ -513,45 +513,7 @@ fun UserProfileScreen(
                         }
                     }
 
-                    // CP Partner (moved from CP Wall section)
-                    val cpPartnerName = wallData?.cpPartnerName.orEmpty()
-                    if (cpPartnerName.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        AvatarWithFrame(
-                            name = cpPartnerName,
-                            avatarIndex = 0,
-                            svgaSource = null,
-                            size = 48.dp,
-                            avatarUrl = wallData?.cpPartnerAvatarUrl.orEmpty()
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = cpPartnerName,
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        // Relationship strip: sister / brother
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "sister",
-                                color = Color.White,
-                                fontSize = 10.sp,
-                                maxLines = 1
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "brother",
-                                color = Color.White,
-                                fontSize = 10.sp,
-                                maxLines = 1
-                            )
-                        }
-                    }
-
+                    // CP partner is shown in the Relationship card below (Couple slot).
                     Spacer(modifier = Modifier.height(6.dp))
 
                     // Wealth Level Badge + UID + Copy icon
@@ -675,6 +637,16 @@ fun UserProfileScreen(
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Relationship card (fixed below VIP + Wealth stats): Couple | Friend | Bro | Bro
+                    RelationshipCard(
+                        cpPartnerName = wallData?.cpPartnerName.orEmpty(),
+                        cpPartnerAvatarUrl = wallData?.cpPartnerAvatarUrl.orEmpty(),
+                        cpPartnerUid = wallData?.cpPartnerUid.orEmpty(),
+                        onOpenProfile = onOpenGifterProfile
+                    )
 
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -1171,6 +1143,164 @@ private fun WallStatColumn(
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium
         )
+    }
+}
+
+@Composable
+private fun RelationshipCard(
+    cpPartnerName: String,
+    cpPartnerAvatarUrl: String,
+    cpPartnerUid: String,
+    onOpenProfile: (String) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, Color(0xFFB9A7F2).copy(alpha = 0.7f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            Color(0xFFE6E0FF),
+                            Color(0xFFD3E6FF),
+                            Color(0xFFE2D8FF)
+                        )
+                    )
+                )
+                .padding(horizontal = 14.dp, vertical = 14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Relationship",
+                    color = Color(0xFF1E1B2E),
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = "Relationship",
+                    tint = Color(0xFF1E1B2E),
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                // Couple slot = CP partner (real data when set)
+                RelationshipSlot(
+                    label = "Lv. 1 Couple",
+                    pillColors = listOf(Color(0xFFEC4899), Color(0xFFA855F7)),
+                    modifier = Modifier.weight(1f),
+                    avatar = {
+                        if (cpPartnerName.isNotBlank()) {
+                            AvatarWithFrame(
+                                name = cpPartnerName,
+                                avatarIndex = 0,
+                                svgaSource = null,
+                                size = 54.dp,
+                                avatarUrl = cpPartnerAvatarUrl,
+                                photoBorderWidth = 2.dp,
+                                photoBorderColor = Color.White,
+                                photoScale = 1f,
+                                onClick = if (cpPartnerUid.isNotBlank()) {
+                                    { onOpenProfile(cpPartnerUid) }
+                                } else {
+                                    null
+                                }
+                            )
+                        } else {
+                            RelationshipEmptyAvatar()
+                        }
+                    }
+                )
+
+                RelationshipSlot(
+                    label = "Lv. 1 Friend",
+                    pillColors = listOf(Color(0xFF38BDF8), Color(0xFF818CF8)),
+                    modifier = Modifier.weight(1f),
+                    avatar = { RelationshipEmptyAvatar() }
+                )
+
+                RelationshipSlot(
+                    label = "Lv. 1 Bro",
+                    pillColors = listOf(Color(0xFF2DD4BF), Color(0xFF4ADE80)),
+                    modifier = Modifier.weight(1f),
+                    avatar = { RelationshipEmptyAvatar() }
+                )
+
+                RelationshipSlot(
+                    label = "Lv. 1 Bro",
+                    pillColors = listOf(Color(0xFF2DD4BF), Color(0xFF4ADE80)),
+                    modifier = Modifier.weight(1f),
+                    avatar = { RelationshipEmptyAvatar() }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RelationshipEmptyAvatar() {
+    Box(
+        modifier = Modifier
+            .size(54.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.75f))
+            .border(2.dp, Color.White, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.PersonAddAlt1,
+            contentDescription = "Add relationship",
+            tint = Color(0xFF7C6BB0),
+            modifier = Modifier.size(24.dp)
+        )
+    }
+}
+
+@Composable
+private fun RelationshipSlot(
+    label: String,
+    pillColors: List<Color>,
+    modifier: Modifier = Modifier,
+    avatar: @Composable () -> Unit
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        avatar()
+        Spacer(modifier = Modifier.height(3.dp))
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = Color.Transparent,
+            border = BorderStroke(1.2.dp, Color.White)
+        ) {
+            Text(
+                text = label,
+                color = Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .background(Brush.horizontalGradient(pillColors))
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            )
+        }
     }
 }
 
