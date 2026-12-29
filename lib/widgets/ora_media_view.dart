@@ -28,6 +28,7 @@ class OraMediaView extends StatelessWidget {
   final BoxFit fit;
   final double? width;
   final double? height;
+  final bool muted;
   final Widget? placeholder;
 
   const OraMediaView({
@@ -37,6 +38,7 @@ class OraMediaView extends StatelessWidget {
     this.fit = BoxFit.contain,
     this.width,
     this.height,
+    this.muted = true,
     this.placeholder,
   });
 
@@ -52,7 +54,7 @@ class OraMediaView extends StatelessWidget {
     switch (kind) {
       case 'mp4':
       case 'webm':
-        inner = _OraVideoLayer(url: cleanUrl, fit: fit);
+        inner = _OraVideoLayer(url: cleanUrl, fit: fit, muted: muted);
         break;
       case 'svga':
         inner = SVGAEasyPlayer(resUrl: cleanUrl, fit: fit);
@@ -89,8 +91,13 @@ class OraMediaView extends StatelessWidget {
 class _OraVideoLayer extends StatefulWidget {
   final String url;
   final BoxFit fit;
+  final bool muted;
 
-  const _OraVideoLayer({required this.url, required this.fit});
+  const _OraVideoLayer({
+    required this.url,
+    required this.fit,
+    this.muted = true,
+  });
 
   @override
   State<_OraVideoLayer> createState() => _OraVideoLayerState();
@@ -111,24 +118,39 @@ class _OraVideoLayerState extends State<_OraVideoLayer> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.url != widget.url) {
       _init(widget.url);
+    } else if (oldWidget.muted != widget.muted && _ctrl != null) {
+      unawaited(_ctrl!.setVolume(widget.muted ? 0.0 : 1.0));
+    }
+  }
+
+  void _enforceMute() {
+    final c = _ctrl;
+    if (c != null && widget.muted && c.value.volume != 0.0) {
+      unawaited(c.setVolume(0.0));
     }
   }
 
   Future<void> _init(String url) async {
     final old = _ctrl;
+    old?.removeListener(_enforceMute);
     _ctrl = null;
     if (mounted) setState(() => _ready = false);
     await old?.dispose();
     try {
       final c = VideoPlayerController.networkUrl(
         Uri.parse(url),
-        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+        videoPlayerOptions: VideoPlayerOptions(
+          mixWithOthers: true,
+          allowBackgroundPlayback: false,
+        ),
       );
       _ctrl = c;
       await c.initialize();
       await c.setLooping(true);
-      await c.setVolume(0.0);
+      await c.setVolume(widget.muted ? 0.0 : 1.0);
+      c.addListener(_enforceMute);
       await c.play();
+      await c.setVolume(widget.muted ? 0.0 : 1.0);
       if (mounted && _ctrl == c) {
         setState(() => _ready = true);
       }
@@ -137,6 +159,7 @@ class _OraVideoLayerState extends State<_OraVideoLayer> {
 
   @override
   void dispose() {
+    _ctrl?.removeListener(_enforceMute);
     _ctrl?.dispose();
     super.dispose();
   }

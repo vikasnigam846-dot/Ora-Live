@@ -107,6 +107,7 @@ void main() {
     expect(store.user.receivedGifts['rose'], 1);
     await tester.pump();
     expect(store.activeGiftBanner, isNotNull);
+    expect(find.text('Gulab ✨'), findsOneWidget);
 
     // 5. Back from Room -> Home now shows My Room instead of Create Room
     String? toast;

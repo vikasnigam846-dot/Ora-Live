@@ -1413,6 +1413,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
                           url: room.wallpaperUrl!,
                           mediaType: room.wallpaperMediaType,
                           fit: BoxFit.cover,
+                          muted: true,
                         ),
                         Container(color: ac(Colors.black, 0.44)),
                       ],
@@ -1916,13 +1917,17 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
                   ),
                 ],
               ),
-              if (store.activeGiftBanner != null)
+              if (store.activeGiftBanner != null) ...[
+                Positioned.fill(
+                  child: GiftEffectOverlay(event: store.activeGiftBanner!),
+                ),
                 Positioned(
                   top: 62,
                   left: 0,
                   right: 0,
                   child: GiftBannerOverlay(event: store.activeGiftBanner!),
                 ),
+              ],
               if (store.activeEntryEvent != null &&
                   store.activeEntryEvent!.mediaUrl != null &&
                   store.activeEntryEvent!.mediaUrl!.isNotEmpty)

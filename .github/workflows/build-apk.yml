@@ -22,6 +22,9 @@ jobs:
           distribution: "temurin"
           java-version: "21"
 
+      - name: Setup Gradle Cache
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -160,10 +163,40 @@ jobs:
               )
               if re.search(r"release\s*\{[^}]*\}", g, flags=re.S):
                   g = re.sub(r"release\s*\{[^}]*\}", release_cfg.strip(), g, count=1, flags=re.S)
+              pkg_cfg = (
+                  '\nandroid {\n'
+                  '    packaging {\n'
+                  '        jniLibs {\n'
+                  '            useLegacyPackaging = true\n'
+                  '            excludes += listOf(\n'
+                  '                "**/libagora_lip_sync_extension.so",\n'
+                  '                "**/libagora_clear_vision_extension.so",\n'
+                  '                "**/libagora_spatial_audio_extension.so",\n'
+                  '                "**/libagora_face_capture_extension.so",\n'
+                  '                "**/libagora_segmentation_extension.so",\n'
+                  '                "**/libagora_audio_beauty_extension.so",\n'
+                  '                "**/libagora_ai_echo_cancellation_extension.so",\n'
+                  '                "**/libagora_ai_noise_suppression_extension.so",\n'
+                  '                "**/libagora_content_inspect_extension.so",\n'
+                  '                "**/libagora_video_quality_analyzer_extension.so",\n'
+                  '                "**/libagora_video_av1_encoder_extension.so",\n'
+                  '                "**/libagora_face_detection_extension.so",\n'
+                  '                "**/libagora_video_encoder_extension.so",\n'
+                  '                "**/libagora_screen_capture_extension.so",\n'
+                  '                "**/libagora_video_decoder_extension.so",\n'
+                  '                "**/libvideo_dec.so",\n'
+                  '                "**/libiris_rendering_android.so"\n'
+                  '            )\n'
+                  '        }\n'
+                  '    }\n'
+                  '}\n'
+              )
+              if "useLegacyPackaging" not in g:
+                  g += pkg_cfg
               if has_gs and "com.google.gms.google-services" not in g:
                   g += '\napply(plugin = "com.google.gms.google-services")\n'
               app_kts.write_text(g, encoding="utf-8")
-              print(f"Updated {app_kts} (minSdk=23, keystore={has_ks}, googleServices={has_gs}, releaseR8=True)")
+              print(f"Updated {app_kts} (minSdk=23, keystore={has_ks}, googleServices={has_gs}, slimVoice=True)")
           elif app_grv.exists():
               g = app_grv.read_text(encoding="utf-8")
               g = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 23", g)
@@ -239,7 +272,7 @@ jobs:
       - name: Run Flutter tests
         run: flutter test
 
-      - name: Build Release APKs
+      - name: Build Debug and Release APKs
         run: |
           DART_DEFINES_ARGS=()
           if [ -f android/app/google-services.json ]; then
@@ -271,22 +304,20 @@ jobs:
           )"
             echo "Loaded ${#DART_DEFINES_ARGS[@]} Firebase dart-define entries from google-services.json"
           fi
-          flutter build apk --release --split-per-abi "${DART_DEFINES_ARGS[@]}"
+          flutter build apk --debug --target-platform android-arm64 "${DART_DEFINES_ARGS[@]}"
+          flutter build apk --release --target-platform android-arm64 "${DART_DEFINES_ARGS[@]}"
           mkdir -p dist
-          for apk in build/app/outputs/apk/release/app-*-release.apk; do
-            abi=$(basename "$apk" | sed -E 's/^app-(.+)-release\.apk$/\1/')
-            cp "$apk" "dist/ora-live-${abi}-release.apk"
-          done
+          cp build/app/outputs/apk/debug/app-debug.apk dist/ora-live-debug.apk
+          cp build/app/outputs/apk/release/app-release.apk dist/ora-live-release.apk
           ls -lh dist/
 
-      - name: Verify APK signing & Google Services resources
+      - name: Verify APK Signing, Native Deps & Write Summary
         run: |
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           APKSIGNER=$(find "$SDK_DIR/build-tools" -name "apksigner" 2>/dev/null | sort -V | tail -n 1 || true)
-          for apk in dist/*.apk; do
+          for apk in dist/ora-live-debug.apk dist/ora-live-release.apk; do
             echo "Verifying $apk..."
             if [ -n "$APKSIGNER" ]; then
-              echo "Using apksigner: $APKSIGNER"
               CERT_OUT=$("$APKSIGNER" verify --print-certs "$apk")
             else
               CERT_OUT=$(keytool -printcert -jarfile "$apk" || true)
@@ -297,27 +328,54 @@ jobs:
               exit 1
             }
           done
-          GS_VALUES=$(find build/app/intermediates build/app/generated -name "values.xml" 2>/dev/null | grep -i "google" | head -n 1 || true)
-          if [ -n "$GS_VALUES" ]; then
-            echo "Found generated Google Services XML: $GS_VALUES"
-            grep -oE 'name="[^"]+"' "$GS_VALUES" || true
-          else
-            echo "::warning::No Google Services generated values.xml found under intermediates"
-          fi
 
-      - name: Upload Release APK artifacts
+          mkdir -p dist/_so_check
+          unzip -p dist/ora-live-release.apk lib/arm64-v8a/libagora-rtc-sdk.so > dist/_so_check/libagora-rtc-sdk.so
+          echo "=== Dynamic NEEDED libs of libagora-rtc-sdk.so ==="
+          readelf -d dist/_so_check/libagora-rtc-sdk.so | grep NEEDED || true
+          rm -rf dist/_so_check
+
+          DBG_MB=$(python3 -c 'import os; print(f"{os.path.getsize(\"dist/ora-live-debug.apk\")/1048576:.1f} MB")')
+          REL_MB=$(python3 -c 'import os; print(f"{os.path.getsize(\"dist/ora-live-release.apk\")/1048576:.1f} MB")')
+          {
+            echo "### Ora Live Build Summary"
+            echo "| Build Type | File | Size | Signer SHA-1 |"
+            echo "| --- | --- | --- | --- |"
+            echo "| Debug APK | \`ora-live-debug.apk\` | $DBG_MB | \`81f3abb9...\` |"
+            echo "| Release APK | \`ora-live-release.apk\` | $REL_MB | \`81f3abb9...\` |"
+            echo ""
+            echo "Direct non-zip APK downloads: https://github.com/vikasnigam846-dot/Ora-Live/releases/tag/latest-release"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ora-live-release-apks
-          path: dist/*.apk
+          name: ora-live-debug-apk
+          path: dist/ora-live-debug.apk
 
-      - name: Publish Release APKs
+      - name: Upload Release APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ora-live-release-apk
+          path: dist/ora-live-release.apk
+
+      - name: Clean old multi-ABI assets on latest-release
+        run: |
+          for old in ora-live-arm64-v8a-release.apk ora-live-armeabi-v7a-release.apk ora-live-x86_64-release.apk; do
+            gh release delete-asset latest-release "$old" -y || true
+          done
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish Direct Non-Zip Release APKs
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-release
-          name: "Ora Live Release APK (Latest)"
-          body: "Automated per-ABI release APKs from main branch (use arm64-v8a for most phones)."
+          name: "Ora Live APK (Latest)"
+          body: "Direct APK downloads (no zip). Install ora-live-release.apk (~30-40 MB, arm64-v8a) on your Android phone."
           prerelease: true
-          files: dist/*.apk
+          files: |
+            dist/ora-live-release.apk
+            dist/ora-live-debug.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

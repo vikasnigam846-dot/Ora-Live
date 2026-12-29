@@ -14,6 +14,7 @@ class OraAgoraService {
   int _localRtcUid = 0;
 
   bool isConnected = false;
+  bool _speakerMuted = false;
   bool isMusicPlaying = false;
   bool isMusicPaused = false;
   String? currentSongTitle;
@@ -72,10 +73,12 @@ class OraAgoraService {
         }
       }
       _localRtcUid = numericUidFromString(userUid);
+      _speakerMuted = speakerMuted;
+      // Always request publisher token so guests can unmute & talk immediately upon taking any seat
       final bundle = await cloud.fetchAgoraToken(
         channel: channelId,
         uid: _localRtcUid,
-        publisher: asBroadcaster,
+        publisher: true,
       );
       if (bundle == null) {
         return 'Agora voice token server se nahi mila. Internet check karein.';
@@ -92,14 +95,25 @@ class OraAgoraService {
         );
         eng.registerEventHandler(
           RtcEngineEventHandler(
-            onJoinChannelSuccess: (_, __) {
+            onJoinChannelSuccess: (_, __) async {
               isConnected = true;
+              try {
+                await eng.setEnableSpeakerphone(true);
+                await eng.muteAllRemoteAudioStreams(_speakerMuted);
+              } catch (_) {}
               onMusicChanged?.call();
+            },
+            onUserJoined: (_, remoteUid, __) async {
+              if (!_speakerMuted) {
+                try {
+                  await eng.muteRemoteAudioStream(uid: remoteUid, muted: false);
+                } catch (_) {}
+              }
             },
             onAudioVolumeIndication: (conn, speakers, count, total) {
               activeSpeakerUids.clear();
               for (final s in speakers) {
-                if ((s.volume ?? 0) > 12 || s.vad == 1) {
+                if ((s.volume ?? 0) > 8 || s.vad == 1) {
                   final u = (s.uid ?? 0) == 0 ? _localRtcUid : s.uid!;
                   activeSpeakerUids.add(u);
                 }
@@ -143,6 +157,14 @@ class OraAgoraService {
           ),
         );
         await eng.enableAudio();
+        await eng.setAudioProfile(
+          profile: AudioProfileType.audioProfileDefault,
+          scenario: AudioScenarioType.audioScenarioChatroom,
+        );
+        await eng.setDefaultAudioRouteToSpeakerphone(true);
+        await eng.enableLocalAudio(true);
+        await eng.adjustPlaybackSignalVolume(100);
+        await eng.adjustRecordingSignalVolume(100);
         await eng.enableAudioVolumeIndication(
           interval: 350,
           smooth: 3,
@@ -157,6 +179,7 @@ class OraAgoraService {
       }
       _currentChannel = channelId;
 
+      await _engine!.setDefaultAudioRouteToSpeakerphone(true);
       await _engine!.setClientRole(
         role: asBroadcaster
             ? ClientRoleType.clientRoleBroadcaster
@@ -175,8 +198,10 @@ class OraAgoraService {
           autoSubscribeAudio: true,
         ),
       );
+      await _engine!.enableLocalAudio(asBroadcaster && !micMuted);
       await _engine!.muteLocalAudioStream(!asBroadcaster || micMuted);
       await _engine!.muteAllRemoteAudioStreams(speakerMuted);
+      await _engine!.setEnableSpeakerphone(true);
       isConnected = true;
       return null;
     } catch (e) {
@@ -200,26 +225,50 @@ class OraAgoraService {
       if (asBroadcaster) {
         await _ensureMicPermission();
       }
-      await _engine!.setClientRole(
-        role: asBroadcaster
-            ? ClientRoleType.clientRoleBroadcaster
-            : ClientRoleType.clientRoleAudience,
+      final role = asBroadcaster
+          ? ClientRoleType.clientRoleBroadcaster
+          : ClientRoleType.clientRoleAudience;
+      await _engine!.setClientRole(role: role);
+      await _engine!.enableLocalAudio(asBroadcaster && !micMuted);
+      await _engine!.updateChannelMediaOptions(
+        ChannelMediaOptions(
+          channelProfile: ChannelProfileType.channelProfileLiveBroadcasting,
+          clientRoleType: role,
+          publishMicrophoneTrack: asBroadcaster && !micMuted,
+          autoSubscribeAudio: true,
+        ),
       );
       await _engine!.muteLocalAudioStream(!asBroadcaster || micMuted);
+      await _engine!.muteAllRemoteAudioStreams(_speakerMuted);
+      await _engine!.setEnableSpeakerphone(true);
     } catch (_) {}
   }
 
   Future<void> setMicMuted(bool muted, {required bool onSeat}) async {
     if (_engine == null || !isConnected) return;
     try {
+      if (onSeat && !muted) {
+        await _ensureMicPermission();
+      }
+      await _engine!.enableLocalAudio(onSeat && !muted);
+      await _engine!.updateChannelMediaOptions(
+        ChannelMediaOptions(
+          publishMicrophoneTrack: onSeat && !muted,
+          autoSubscribeAudio: true,
+        ),
+      );
       await _engine!.muteLocalAudioStream(!onSeat || muted);
     } catch (_) {}
   }
 
   Future<void> setSpeakerMuted(bool muted) async {
+    _speakerMuted = muted;
     if (_engine == null || !isConnected) return;
     try {
       await _engine!.muteAllRemoteAudioStreams(muted);
+      if (!muted) {
+        await _engine!.setEnableSpeakerphone(true);
+      }
     } catch (_) {}
   }
 

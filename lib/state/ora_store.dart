@@ -1212,18 +1212,30 @@ class OraStore extends ChangeNotifier {
     _lastHandledEventId = eid;
 
     if (evt['type'] == 'gift') {
+      final giftId = (evt['giftId'] as String?) ?? 'gift';
+      final catItem = findCatalogItem(giftId);
+      final mediaUrl = (evt['mediaUrl'] as String?) ?? catItem?.url;
+      final mediaType = (evt['mediaType'] as String?) ?? catItem?.mediaType ?? 'image';
+      final matchedGift = gifts.cast<GiftSpec?>().firstWhere(
+            (x) => x?.id == giftId,
+            orElse: () => null,
+          );
       final g = GiftSpec(
-        id: (evt['giftId'] as String?) ?? 'gift',
-        name: (evt['giftName'] as String?) ?? 'Gift',
-        price: (evt['price'] as num?)?.toInt() ?? 0,
-        mediaUrl: evt['mediaUrl'] as String?,
-        mediaType: (evt['mediaType'] as String?) ?? 'image',
+        id: giftId,
+        name: (evt['giftName'] as String?) ?? matchedGift?.name ?? 'Gift',
+        price: (evt['price'] as num?)?.toInt() ?? matchedGift?.price ?? 0,
+        emoji: matchedGift?.emoji ?? '🎁',
+        accentValue: matchedGift?.accentValue ?? 0xFFEC4899,
+        mediaUrl: mediaUrl,
+        mediaType: mediaType,
       );
       _showGiftBanner(
         GiftBannerEvent(
+          id: eid,
           fromName: (evt['senderName'] as String?) ?? 'User',
           toName: (evt['recipientName'] as String?) ?? 'Host',
           gift: g,
+          senderPhotoUrl: evt['senderPhotoUrl'] as String?,
         ),
       );
       notifyListeners();
@@ -1706,6 +1718,7 @@ class OraStore extends ChangeNotifier {
     );
     _showGiftBanner(
       GiftBannerEvent(
+        id: 'loc_gf_${DateTime.now().microsecondsSinceEpoch}',
         fromName: user.name,
         toName: recipient,
         gift: gift,

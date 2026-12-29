@@ -236,6 +236,7 @@ class GiftSpec {
 }
 
 class GiftBannerEvent {
+  final String id;
   final String fromName;
   final String toName;
   final GiftSpec gift;
@@ -243,6 +244,7 @@ class GiftBannerEvent {
   final String? senderPhotoUrl;
 
   const GiftBannerEvent({
+    this.id = '',
     required this.fromName,
     required this.toName,
     required this.gift,
