@@ -513,6 +513,45 @@ fun UserProfileScreen(
                         }
                     }
 
+                    // CP Partner (moved from CP Wall section)
+                    val cpPartnerName = wallData?.cpPartnerName.orEmpty()
+                    if (cpPartnerName.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        AvatarWithFrame(
+                            name = cpPartnerName,
+                            avatarIndex = 0,
+                            svgaSource = null,
+                            size = 48.dp,
+                            avatarUrl = wallData?.cpPartnerAvatarUrl.orEmpty()
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = cpPartnerName,
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        // Relationship strip: sister / brother
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "sister",
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                maxLines = 1
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "brother",
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(6.dp))
 
                     // Wealth Level Badge + UID + Copy icon
@@ -948,47 +987,6 @@ fun UserProfileScreen(
                                         color = WallBrightGold,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    val cpName = wallData?.cpPartnerName.orEmpty()
-                                    if (cpName.isNotBlank()) {
-                                        AvatarWithFrame(
-                                            name = cpName,
-                                            avatarIndex = 0,
-                                            svgaSource = null,
-                                            size = 48.dp,
-                                            avatarUrl = wallData?.cpPartnerAvatarUrl.orEmpty()
-                                        )
-                                    } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .clip(CircleShape)
-                                                .background(Color.White.copy(alpha = 0.08f))
-                                                .border(1.dp, AuraPink.copy(alpha = 0.45f), CircleShape),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Favorite,
-                                                contentDescription = null,
-                                                tint = Color.White.copy(alpha = 0.35f),
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = cpName.ifBlank { appStr("No CP Yet", "अभी कोई सीपी नहीं") },
-                                        color = Color.White.copy(alpha = if (cpName.isNotBlank()) 1f else 0.65f),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
