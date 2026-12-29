@@ -1510,6 +1510,10 @@ private fun RelationshipApplySheetContent(
                                     "Cannot send request to this user.",
                                     "इस यूज़र को रिक्वेस्ट नहीं भेज सकते।"
                                 )
+                                "PERMISSION_DENIED" -> appStr(
+                                    "Firestore rules need to be published (firestore.rules). Use the DEMO button to test now.",
+                                    "Firestore rules publish करना ज़रूरी है (firestore.rules). अभी DEMO बटन से टेस्ट करें।"
+                                )
                                 else -> appStr(
                                     "Could not send request. Try again.",
                                     "रिक्वेस्ट नहीं भेजी जा सकी। फिर कोशिश करें।"

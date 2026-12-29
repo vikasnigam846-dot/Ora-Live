@@ -186,7 +186,6 @@ import com.oralive.ora_live.data.RoomEmojiCatalog
 import com.oralive.ora_live.data.RoomGift
 import com.oralive.ora_live.data.RoomGiftCatalog
 import com.oralive.ora_live.data.RoomWallpaper
-import com.oralive.ora_live.data.appStr
 import com.oralive.ora_live.data.runtimeStr
 import com.oralive.ora_live.room.RoomChatMessage
 import com.oralive.ora_live.room.RoomController

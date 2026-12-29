@@ -4044,6 +4044,11 @@ fun AuraNavGraph(
                             toUid = currentProfile.uid,
                             toName = currentProfile.name
                         )
+                        Toast.makeText(
+                            context,
+                            "Demo request created — tap Confirm / Decline on profile",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     },
                     onResolveUser = { query ->
                         FirebaseRoomRepository.fetchPartnerChatMeta(context, query)

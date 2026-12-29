@@ -1633,7 +1633,7 @@ object FirebaseRoomRepository {
 
     /**
      * Creates a pending relationship request and deducts coins (diamond balance) from the sender.
-     * Returns: OK / LOW_BALANCE / DUPLICATE / SELF / TARGET_NOT_FOUND / BLOCKED / ERROR.
+     * Returns: OK / LOW_BALANCE / DUPLICATE / SELF / TARGET_NOT_FOUND / BLOCKED / PERMISSION_DENIED / ERROR.
      * On success also sends a confirm DM message to the other user.
      */
     suspend fun createRelationshipRequestInFirestore(
@@ -1737,6 +1737,7 @@ object FirebaseRoomRepository {
             when {
                 msg.contains("LOW_BALANCE") -> "LOW_BALANCE"
                 msg.contains("DUPLICATE") -> "DUPLICATE"
+                msg.contains("PERMISSION_DENIED", ignoreCase = true) -> "PERMISSION_DENIED"
                 else -> "ERROR"
             }
         }
@@ -1865,7 +1866,12 @@ object FirebaseRoomRepository {
                 }
                 true
             }.await()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            android.util.Log.w(
+                "RelationshipRespond",
+                "Failed requestId=$requestId accept=$accept",
+                e
+            )
             false
         }
     }

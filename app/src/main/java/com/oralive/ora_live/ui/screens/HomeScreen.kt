@@ -82,8 +82,6 @@ import com.oralive.ora_live.data.appStr
 import com.oralive.ora_live.data.runtimeStr
 import com.oralive.ora_live.room.RoomController
 import com.oralive.ora_live.ui.components.AuraBackground
-import com.oralive.ora_live.data.appStr
-import com.oralive.ora_live.data.runtimeStr
 import com.oralive.ora_live.ui.components.AuraBottomNavBar
 import com.oralive.ora_live.ui.components.AuraLogo
 import com.oralive.ora_live.ui.components.BottomNavTab
