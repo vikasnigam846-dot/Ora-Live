@@ -43,6 +43,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.activeRoom, isNotNull);
     expect(int.parse(store.activeRoom!.id) >= 100000, isTrue);
+    final firstRoomId = store.activeRoom!.id;
+    // Creating again must reuse same permanent Room ID (1 user = 1 room ID)
+    final secondAttempt = store.createRoom(
+      title: 'Duplicate Try',
+      category: 'Music',
+      seatCount: 8,
+    );
+    expect(secondAttempt.id, firstRoomId);
     expect(find.text('Seat 3'), findsOneWidget);
 
     // Bottom room bar has no standalone music note button (size 20); Menu grid opens Music Player

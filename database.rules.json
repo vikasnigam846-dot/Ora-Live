@@ -1,0 +1,42 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "counters": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "authUsers": {
+      "$fbUid": {
+        ".read": "auth != null && auth.uid == $fbUid",
+        ".write": "auth != null && auth.uid == $fbUid"
+      }
+    },
+    "users": {
+      ".read": "auth != null",
+      ".indexOn": ["fbUid", "roomId"],
+      "$uid": {
+        ".write": "auth != null"
+      }
+    },
+    "rooms": {
+      ".read": "auth != null",
+      ".indexOn": ["hostUid", "hostFbUid", "updatedAt"],
+      "$roomId": {
+        ".write": "auth != null"
+      }
+    },
+    "moments": {
+      ".read": "auth != null",
+      "$momentId": {
+        ".write": "auth != null"
+      }
+    },
+    "dms": {
+      ".read": "auth != null",
+      "$pairId": {
+        ".write": "auth != null"
+      }
+    }
+  }
+}

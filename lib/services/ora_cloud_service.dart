@@ -320,11 +320,14 @@ class OraCloudService {
         .whereType<Map<String, dynamic>>()
         .map(RoomMessage.fromJson)
         .toList();
+    final rawNames = List<String>.from((j['memberNames'] as List?) ?? []);
     final mUids = List<String>.from((j['memberUids'] as List?) ?? []);
-    final mNames = mUids
-        .map((uid) => profiles[uid]?.name ?? uid)
-        .where((s) => s.isNotEmpty)
-        .toList();
+    final mNames = rawNames.isNotEmpty
+        ? rawNames
+        : mUids
+            .map((uid) => profiles[uid]?.name ?? uid)
+            .where((s) => s.isNotEmpty)
+            .toList();
 
     return VoiceRoom(
       id: (j['id'] as String?) ?? '',
@@ -333,11 +336,13 @@ class OraCloudService {
       hostName: (j['hostName'] as String?) ?? 'Host',
       category: (j['category'] as String?) ?? 'Live',
       announcement: (j['announcement'] as String?) ?? '',
+      pin: (j['pin'] as String?) ?? '',
       seatCount: seatCount,
       themeIndex: (j['themeIndex'] as num?)?.toInt() ?? 0,
       wallpaperUrl: j['wallpaperUrl'] as String?,
       wallpaperMediaType: j['wallpaperMediaType'] as String?,
       photoUrl: j['photoUrl'] as String?,
+      isRoomMuted: (j['isRoomMuted'] as bool?) ?? false,
       seats: seats,
       messages: msgs,
       memberUids: mUids,

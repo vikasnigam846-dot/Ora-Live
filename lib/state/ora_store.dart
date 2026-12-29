@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/ora_models.dart';
 import '../services/ora_agora_service.dart';
 import '../services/ora_cloud_service.dart';
+import '../services/ora_firebase_db_service.dart';
 
 class OraStore extends ChangeNotifier {
   static const String _kAuth = 'ora_auth_v1';
@@ -28,7 +29,15 @@ class OraStore extends ChangeNotifier {
   );
 
   final OraCloudService cloud = OraCloudService();
+  final OraFirebaseDbService rtdb = OraFirebaseDbService();
   final OraAgoraService agora = OraAgoraService();
+
+  String? permanentRoomId;
+  StreamSubscription<Map<String, dynamic>?>? _rtdbRoomSub;
+
+  bool get _useRtdb =>
+      firebaseReady && rtdb.isAvailable && FirebaseAuth.instance.currentUser != null;
+  String get _fbUid => FirebaseAuth.instance.currentUser?.uid ?? '';
 
   List<LocalSong> deviceSongs = [];
   LocalSong? currentSong;
@@ -209,7 +218,11 @@ class OraStore extends ChangeNotifier {
 
   VoiceRoom? get myCreatedRoom {
     for (final r in rooms) {
-      if (r.isMine || r.hostUid == user.uid) return r;
+      if (r.isMine ||
+          r.hostUid == user.uid ||
+          (permanentRoomId != null && r.id == permanentRoomId)) {
+        return r;
+      }
     }
     return null;
   }
@@ -327,7 +340,9 @@ class OraStore extends ChangeNotifier {
         final fbUser = FirebaseAuth.instance.currentUser;
         if (fbUser != null) {
           isSignedIn = true;
-          user.uid = _numericUidForFirebase(fbUser.uid);
+          if ((int.tryParse(user.uid) ?? 0) < 10000) {
+            user.uid = _numericUidForFirebase(fbUser.uid);
+          }
           if ((fbUser.displayName ?? '').trim().isNotEmpty &&
               (user.name == 'Aap' || user.name.isEmpty)) {
             user.name = fbUser.displayName!.trim();
@@ -392,16 +407,20 @@ class OraStore extends ChangeNotifier {
             positionMs: agora.musicPositionMs,
             durationMs: agora.musicDurationMs,
           );
-          unawaited(
-            cloud.postRoomAction(r.id, 'music', {
-              'title': titleNow,
-              'isPlaying': playingNow,
-              'djUid': user.uid,
-              'djName': user.name,
-              'positionMs': agora.musicPositionMs,
-              'durationMs': agora.musicDurationMs,
-            }),
-          );
+          if (_useRtdb) {
+            unawaited(rtdb.updateRoomMusic(r.id, r.music));
+          } else {
+            unawaited(
+              cloud.postRoomAction(r.id, 'music', {
+                'title': titleNow,
+                'isPlaying': playingNow,
+                'djUid': user.uid,
+                'djName': user.name,
+                'positionMs': agora.musicPositionMs,
+                'durationMs': agora.musicDurationMs,
+              }),
+            );
+          }
         }
       }
       notifyListeners();
@@ -586,10 +605,64 @@ class OraStore extends ChangeNotifier {
     return numId.toString();
   }
 
+  Future<void> _resolveIdentityFromRtdb() async {
+    if (!_useRtdb) return;
+    final resolved = await rtdb.resolveOrCreateUser(
+      fbUid: _fbUid,
+      name: user.name,
+      email: user.email,
+      photoUrl: user.photoUrl,
+    );
+    if (resolved != null) {
+      user.uid = resolved.uid;
+      if (resolved.roomId != null && resolved.roomId!.isNotEmpty) {
+        permanentRoomId = resolved.roomId;
+      }
+      if (resolved.user != null) {
+        _mergeCloudProfile(resolved.user!);
+      }
+      await _saveProfile();
+    }
+  }
+
+  void _mergeCloudProfile(UserProfile cloudUser) {
+    if ((cloudUser.photoUrl ?? '').isNotEmpty &&
+        (user.photoUrl == null || user.photoUrl!.isEmpty)) {
+      user.photoUrl = cloudUser.photoUrl;
+    }
+    if ((cloudUser.coverUrl ?? '').isNotEmpty) {
+      user.coverUrl = cloudUser.coverUrl;
+    }
+    if (cloudUser.bio.isNotEmpty) user.bio = cloudUser.bio;
+    user.coins = cloudUser.coins;
+    user.diamonds = cloudUser.diamonds;
+    user.vipLevel = cloudUser.vipLevel;
+    user.noblePoints = cloudUser.noblePoints;
+    user.familyName = cloudUser.familyName;
+    user.hideVipBadge = cloudUser.hideVipBadge;
+    user.showEntryAnnouncement = cloudUser.showEntryAnnouncement;
+    user.activeFrameId = cloudUser.activeFrameId ?? user.activeFrameId;
+    user.activeFrameUrl = cloudUser.activeFrameUrl ?? user.activeFrameUrl;
+    user.activeEntryId = cloudUser.activeEntryId ?? user.activeEntryId;
+    user.activeEntryUrl = cloudUser.activeEntryUrl ?? user.activeEntryUrl;
+    user.activeBubbleId = cloudUser.activeBubbleId ?? user.activeBubbleId;
+    user.activeBubbleUrl = cloudUser.activeBubbleUrl ?? user.activeBubbleUrl;
+    user.ownedItemIds = cloudUser.ownedItemIds;
+    if (cloudUser.receivedGifts.isNotEmpty) {
+      user.receivedGifts = cloudUser.receivedGifts;
+    }
+    if (cloudUser.topGifters.isNotEmpty) {
+      user.topGifters = cloudUser.topGifters;
+    }
+  }
+
   Future<void> refreshAllFromCloud() async {
     if (!cloudEnabled) return;
     await refreshCatalog();
     if (isSignedIn) {
+      if (_useRtdb) {
+        await _resolveIdentityFromRtdb();
+      }
       await _syncProfileToCloud();
       await Future.wait([
         refreshRooms(),
@@ -621,9 +694,10 @@ class OraStore extends ChangeNotifier {
   }
 
   Future<void> refreshRooms() async {
-    final list = await cloud.fetchRooms();
+    final list = _useRtdb ? await rtdb.fetchRooms() : await cloud.fetchRooms();
     for (final r in list) {
-      r.isMine = r.hostUid == user.uid;
+      r.isMine = r.hostUid == user.uid ||
+          (permanentRoomId != null && r.id == permanentRoomId);
     }
     rooms
       ..clear()
@@ -632,7 +706,8 @@ class OraStore extends ChangeNotifier {
   }
 
   Future<void> refreshMoments() async {
-    final list = await cloud.fetchMoments();
+    final list =
+        _useRtdb ? await rtdb.fetchMoments() : await cloud.fetchMoments();
     moments
       ..clear()
       ..addAll(list);
@@ -640,7 +715,9 @@ class OraStore extends ChangeNotifier {
   }
 
   Future<void> refreshUsers({String query = ''}) async {
-    final list = await cloud.fetchUsers(query: query);
+    final list = _useRtdb
+        ? await rtdb.fetchUsers(query: query)
+        : await cloud.fetchUsers(query: query);
     directoryUsers
       ..clear()
       ..addAll(list.where((u) => u.uid != user.uid));
@@ -648,7 +725,9 @@ class OraStore extends ChangeNotifier {
   }
 
   Future<void> refreshDms() async {
-    final rawThreads = await cloud.fetchDmThreads(user.uid);
+    final rawThreads = _useRtdb
+        ? await rtdb.fetchDmThreads(user.uid)
+        : await cloud.fetchDmThreads(user.uid);
     final updated = <DirectChat>[];
     for (final t in rawThreads) {
       final parts = List<String>.from((t['participants'] as List?) ?? []);
@@ -733,7 +812,11 @@ class OraStore extends ChangeNotifier {
 
   Future<void> _syncProfileToCloud() async {
     if (!cloudEnabled || user.uid.isEmpty) return;
-    await cloud.syncUser(user);
+    if (_useRtdb) {
+      await rtdb.syncUser(user, fbUid: _fbUid, roomId: permanentRoomId);
+    } else {
+      await cloud.syncUser(user);
+    }
   }
 
   Future<void> signIn({
@@ -763,7 +846,9 @@ class OraStore extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kAuth, true);
 
-    if (cloudEnabled) {
+    if (_useRtdb) {
+      await _resolveIdentityFromRtdb();
+    } else if (cloudEnabled) {
       final authKey = email.trim().isNotEmpty ? email.trim() : user.uid;
       final resolved = await cloud.resolveUserUid(
         authKey: authKey,
@@ -774,36 +859,9 @@ class OraStore extends ChangeNotifier {
       if (resolved != null && (int.tryParse(resolved) ?? 0) >= 10000) {
         user.uid = resolved;
       }
-    }
-
-    final cloudUser = cloudEnabled ? await cloud.fetchUser(user.uid) : null;
-    if (cloudUser != null) {
-      if ((cloudUser.photoUrl ?? '').isNotEmpty && user.photoUrl == null) {
-        user.photoUrl = cloudUser.photoUrl;
-      }
-      if ((cloudUser.coverUrl ?? '').isNotEmpty) {
-        user.coverUrl = cloudUser.coverUrl;
-      }
-      if (cloudUser.bio.isNotEmpty) user.bio = cloudUser.bio;
-      user.coins = cloudUser.coins;
-      user.diamonds = cloudUser.diamonds;
-      user.vipLevel = cloudUser.vipLevel;
-      user.noblePoints = cloudUser.noblePoints;
-      user.familyName = cloudUser.familyName;
-      user.hideVipBadge = cloudUser.hideVipBadge;
-      user.showEntryAnnouncement = cloudUser.showEntryAnnouncement;
-      user.activeFrameId = cloudUser.activeFrameId ?? user.activeFrameId;
-      user.activeFrameUrl = cloudUser.activeFrameUrl ?? user.activeFrameUrl;
-      user.activeEntryId = cloudUser.activeEntryId ?? user.activeEntryId;
-      user.activeEntryUrl = cloudUser.activeEntryUrl ?? user.activeEntryUrl;
-      user.activeBubbleId = cloudUser.activeBubbleId ?? user.activeBubbleId;
-      user.activeBubbleUrl = cloudUser.activeBubbleUrl ?? user.activeBubbleUrl;
-      user.ownedItemIds = cloudUser.ownedItemIds;
-      if (cloudUser.receivedGifts.isNotEmpty) {
-        user.receivedGifts = cloudUser.receivedGifts;
-      }
-      if (cloudUser.topGifters.isNotEmpty) {
-        user.topGifters = cloudUser.topGifters;
+      final cloudUser = await cloud.fetchUser(user.uid);
+      if (cloudUser != null) {
+        _mergeCloudProfile(cloudUser);
       }
     }
 
@@ -1129,17 +1187,27 @@ class OraStore extends ChangeNotifier {
 
   Future<void> _joinRoomRealtimeAndVoice(VoiceRoom room) async {
     final entryItem = findCatalogItem(user.activeEntryId);
-    final updated = await cloud.postRoomAction(room.id, 'join', {
-      'uid': user.uid,
-      'name': user.name,
-      'vipLevel': user.vipLevel,
-      'frameUrl': user.activeFrameUrl,
-      'photoUrl': user.photoUrl,
-      'entryUrl': user.activeEntryUrl ?? entryItem?.url,
-      'entryMediaType': entryItem?.mediaType,
-    });
-    if (updated != null && activeRoom?.id == room.id) {
-      _applyCloudRoomState(room, updated);
+    final entryUrl = user.activeEntryUrl ?? entryItem?.url;
+    if (_useRtdb) {
+      await rtdb.joinRoom(
+        room: room,
+        user: user,
+        entryUrl: entryUrl,
+        entryMediaType: entryItem?.mediaType,
+      );
+    } else {
+      final updated = await cloud.postRoomAction(room.id, 'join', {
+        'uid': user.uid,
+        'name': user.name,
+        'vipLevel': user.vipLevel,
+        'frameUrl': user.activeFrameUrl,
+        'photoUrl': user.photoUrl,
+        'entryUrl': entryUrl,
+        'entryMediaType': entryItem?.mediaType,
+      });
+      if (updated != null && activeRoom?.id == room.id) {
+        _applyCloudRoomState(room, updated);
+      }
     }
     _connectRoomRealtime(room);
 
@@ -1156,6 +1224,17 @@ class OraStore extends ChangeNotifier {
 
   void _connectRoomRealtime(VoiceRoom room) {
     _disconnectRoomRealtime();
+    if (_useRtdb) {
+      _rtdbRoomSub = rtdb.watchRoomRaw(room.id).listen((rawMap) {
+        if (rawMap == null || activeRoom?.id != room.id) return;
+        try {
+          final remote = OraCloudService.roomFromCloud(rawMap);
+          _handleLatestRoomEvent(rawMap['latestEvent']);
+          _applyCloudRoomState(room, remote);
+        } catch (_) {}
+      });
+      return;
+    }
     unawaited(() async {
       final ws = await cloud.connectRoomSocket(room.id, user.uid);
       if (ws != null) {
@@ -1197,6 +1276,8 @@ class OraStore extends ChangeNotifier {
   }
 
   void _disconnectRoomRealtime() {
+    _rtdbRoomSub?.cancel();
+    _rtdbRoomSub = null;
     _roomPollTimer?.cancel();
     _roomPollTimer = null;
     try {
@@ -1258,6 +1339,8 @@ class OraStore extends ChangeNotifier {
   void _applyCloudRoomState(VoiceRoom local, VoiceRoom remote) {
     local.title = remote.title;
     local.announcement = remote.announcement;
+    local.pin = remote.pin;
+    local.isRoomMuted = remote.isRoomMuted;
     local.themeIndex = remote.themeIndex;
     local.wallpaperUrl = remote.wallpaperUrl;
     local.wallpaperMediaType = remote.wallpaperMediaType;
@@ -1290,7 +1373,9 @@ class OraStore extends ChangeNotifier {
     final r = activeRoom;
     if (r != null) {
       _removeUserFromSeats(r);
-      if (cloudEnabled) {
+      if (_useRtdb) {
+        unawaited(rtdb.saveSeats(r));
+      } else if (cloudEnabled) {
         unawaited(cloud.postRoomAction(r.id, 'leave', {'uid': user.uid}));
       }
       activeRoom = null;
@@ -1306,7 +1391,9 @@ class OraStore extends ChangeNotifier {
     final r = minimizedRoom;
     if (r != null) {
       _removeUserFromSeats(r);
-      if (cloudEnabled) {
+      if (_useRtdb) {
+        unawaited(rtdb.saveSeats(r));
+      } else if (cloudEnabled) {
         unawaited(cloud.postRoomAction(r.id, 'leave', {'uid': user.uid}));
       }
       minimizedRoom = null;
@@ -1346,10 +1433,45 @@ class OraStore extends ChangeNotifier {
     String pin = '',
     String? coverB64,
   }) async {
+    // 1-User-1-Permanent-Room guarantee
+    final existingLocal = myCreatedRoom;
+    if (existingLocal != null) {
+      enterRoom(existingLocal);
+      return existingLocal;
+    }
+
     String id = _nextLocalRoomId();
     final frameItem = findCatalogItem(user.activeFrameId);
     String? roomPhotoUrl;
-    if (cloudEnabled) {
+
+    if (_useRtdb) {
+      if (coverB64 != null && coverB64.isNotEmpty) {
+        try {
+          final raw = coverB64.contains(',') ? coverB64.split(',').last : coverB64;
+          roomPhotoUrl = await cloud.uploadMedia(
+            key: 'users/${user.uid}/rooms/cover_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            bytes: base64Decode(raw),
+          );
+        } catch (_) {}
+      }
+      final rtdbRoom = await rtdb.createOrGetPermanentRoom(
+        user: user,
+        fbUid: _fbUid,
+        title: title,
+        category: category,
+        seatCount: seatCount,
+        pin: pin,
+        photoUrl: roomPhotoUrl,
+      );
+      if (rtdbRoom != null) {
+        permanentRoomId = rtdbRoom.id;
+        rtdbRoom.coverB64 = coverB64;
+        rooms.removeWhere((r) => r.id == rtdbRoom.id);
+        rooms.insert(0, rtdbRoom);
+        enterRoom(rtdbRoom);
+        return rtdbRoom;
+      }
+    } else if (cloudEnabled) {
       final created = await cloud.createOrUpdateRoom({
         'id': 'auto',
         'title': title.trim(),
@@ -1377,6 +1499,7 @@ class OraStore extends ChangeNotifier {
         } catch (_) {}
       }
     }
+    permanentRoomId = id;
     return _insertAndEnterRoom(
       id: id,
       title: title,
@@ -1396,7 +1519,13 @@ class OraStore extends ChangeNotifier {
     String pin = '',
     String? coverB64,
   }) {
+    final existing = myCreatedRoom;
+    if (existing != null) {
+      enterRoom(existing);
+      return existing;
+    }
     final id = _nextLocalRoomId();
+    permanentRoomId = id;
     return _insertAndEnterRoom(
       id: id,
       title: title,
@@ -1542,7 +1671,10 @@ class OraStore extends ChangeNotifier {
     );
     notifyListeners();
 
-    if (cloudEnabled) {
+    if (_useRtdb) {
+      unawaited(rtdb.saveSeats(room));
+      unawaited(agora.setBroadcasterRole(asBroadcaster: true, micMuted: micMuted));
+    } else if (cloudEnabled) {
       unawaited(
         cloud.postRoomAction(room.id, 'seat', {
           'op': 'take',
@@ -1571,7 +1703,10 @@ class OraStore extends ChangeNotifier {
       ),
     );
     notifyListeners();
-    if (cloudEnabled) {
+    if (_useRtdb) {
+      unawaited(rtdb.saveSeats(room));
+      unawaited(agora.setBroadcasterRole(asBroadcaster: false, micMuted: true));
+    } else if (cloudEnabled) {
       unawaited(
         cloud.postRoomAction(room.id, 'seat', {'op': 'leave', 'uid': user.uid}),
       );
@@ -1593,7 +1728,9 @@ class OraStore extends ChangeNotifier {
           if (micMuted) s.isSpeaking = false;
         }
       }
-      if (cloudEnabled && seatIndex >= 0) {
+      if (_useRtdb && seatIndex >= 0) {
+        unawaited(rtdb.saveSeats(r));
+      } else if (cloudEnabled && seatIndex >= 0) {
         unawaited(
           cloud.postRoomAction(r.id, 'seat', {
             'op': 'mute',
@@ -1656,7 +1793,9 @@ class OraStore extends ChangeNotifier {
     _appendRoomMsg(room, msg);
     notifyListeners();
 
-    if (cloudEnabled) {
+    if (_useRtdb) {
+      unawaited(rtdb.saveMessages(room));
+    } else if (cloudEnabled) {
       unawaited(
         cloud.postRoomAction(room.id, 'message', {
           'senderUid': user.uid,
@@ -1716,18 +1855,40 @@ class OraStore extends ChangeNotifier {
         isGift: true,
       ),
     );
-    _showGiftBanner(
-      GiftBannerEvent(
-        id: 'loc_gf_${DateTime.now().microsecondsSinceEpoch}',
-        fromName: user.name,
-        toName: recipient,
-        gift: gift,
-        senderPhotoB64: user.photoB64,
-        senderPhotoUrl: user.photoUrl,
-      ),
+    final giftEvent = GiftBannerEvent(
+      id: 'loc_gf_${DateTime.now().microsecondsSinceEpoch}',
+      fromName: user.name,
+      toName: recipient,
+      gift: gift,
+      senderPhotoB64: user.photoB64,
+      senderPhotoUrl: user.photoUrl,
     );
+    _showGiftBanner(giftEvent);
     unawaited(_saveProfile());
-    if (cloudEnabled) {
+    if (_useRtdb) {
+      unawaited(_syncProfileToCloud());
+      unawaited(rtdb.pushGiftEvent(room, event: giftEvent));
+      if (recipient != user.name) {
+        String? targetUid;
+        for (final p in room.memberProfiles.values) {
+          if (p.name == recipient) {
+            targetUid = p.uid;
+            break;
+          }
+        }
+        targetUid ??= recipient == room.hostName ? room.hostUid : null;
+        if (targetUid != null && targetUid.isNotEmpty) {
+          unawaited(
+            rtdb.recordGiftForUser(
+              targetUid: targetUid,
+              giftId: gift.id,
+              fromName: user.name,
+              price: gift.price,
+            ),
+          );
+        }
+      }
+    } else if (cloudEnabled) {
       unawaited(_syncProfileToCloud());
       unawaited(
         cloud.postRoomAction(room.id, 'gift', {
@@ -1777,9 +1938,13 @@ class OraStore extends ChangeNotifier {
       seat.frameUrl = null;
       seat.isSpeaking = false;
     }
-    unawaited(
-      cloud.postRoomAction(room.id, 'seat', {'op': 'lock', 'seatIndex': index}),
-    );
+    if (_useRtdb) {
+      unawaited(rtdb.saveSeats(room));
+    } else {
+      unawaited(
+        cloud.postRoomAction(room.id, 'seat', {'op': 'lock', 'seatIndex': index}),
+      );
+    }
     notifyListeners();
   }
 
@@ -1795,13 +1960,15 @@ class OraStore extends ChangeNotifier {
       if (s.occupantName == target) {
         s.isMuted = muteNow;
         if (muteNow) s.isSpeaking = false;
-        unawaited(
-          cloud.postRoomAction(room.id, 'seat', {
-            'op': 'mute',
-            'seatIndex': s.index,
-            'muted': muteNow,
-          }),
-        );
+        if (!_useRtdb) {
+          unawaited(
+            cloud.postRoomAction(room.id, 'seat', {
+              'op': 'mute',
+              'seatIndex': s.index,
+              'muted': muteNow,
+            }),
+          );
+        }
       }
     }
     _appendRoomMsg(
@@ -1813,6 +1980,9 @@ class OraStore extends ChangeNotifier {
         isSystem: true,
       ),
     );
+    if (_useRtdb) {
+      unawaited(rtdb.saveSeats(room));
+    }
     notifyListeners();
   }
 
@@ -1827,9 +1997,11 @@ class OraStore extends ChangeNotifier {
         s.frameId = null;
         s.frameUrl = null;
         s.isSpeaking = false;
-        unawaited(
-          cloud.postRoomAction(room.id, 'seat', {'op': 'kick', 'seatIndex': s.index}),
-        );
+        if (!_useRtdb) {
+          unawaited(
+            cloud.postRoomAction(room.id, 'seat', {'op': 'kick', 'seatIndex': s.index}),
+          );
+        }
       }
     }
     if (fullKick) {
@@ -1847,6 +2019,9 @@ class OraStore extends ChangeNotifier {
         isSystem: true,
       ),
     );
+    if (_useRtdb) {
+      unawaited(rtdb.saveSeats(room));
+    }
     notifyListeners();
   }
 
@@ -1916,14 +2091,18 @@ class OraStore extends ChangeNotifier {
           if (uploaded != null) room.photoUrl = uploaded;
         } catch (_) {}
       }
-      await cloud.postRoomAction(room.id, 'wallpaper', {
-        'themeIndex': room.themeIndex,
-        'wallpaperUrl': room.wallpaperUrl,
-        'wallpaperMediaType': room.wallpaperMediaType,
-        'title': room.title,
-        'announcement': room.announcement,
-        'photoUrl': room.photoUrl,
-      });
+      if (_useRtdb) {
+        await rtdb.updateRoomSettings(room);
+      } else {
+        await cloud.postRoomAction(room.id, 'wallpaper', {
+          'themeIndex': room.themeIndex,
+          'wallpaperUrl': room.wallpaperUrl,
+          'wallpaperMediaType': room.wallpaperMediaType,
+          'title': room.title,
+          'announcement': room.announcement,
+          'photoUrl': room.photoUrl,
+        });
+      }
     }());
     notifyListeners();
   }
@@ -1931,12 +2110,14 @@ class OraStore extends ChangeNotifier {
   void clearRoomChat(VoiceRoom room) {
     if (!canModerate(room)) return;
     room.messages.clear();
+    if (_useRtdb) unawaited(rtdb.saveMessages(room));
     notifyListeners();
   }
 
   void toggleRoomMute(VoiceRoom room) {
     if (!canModerate(room)) return;
     room.isRoomMuted = !room.isRoomMuted;
+    if (_useRtdb) unawaited(rtdb.updateRoomSettings(room));
     notifyListeners();
   }
 
@@ -2225,7 +2406,7 @@ class OraStore extends ChangeNotifier {
     );
     notifyListeners();
 
-    await cloud.createMoment({
+    final momentPayload = {
       'id': id,
       'authorUid': user.uid,
       'authorName': user.name,
@@ -2233,13 +2414,22 @@ class OraStore extends ChangeNotifier {
       'authorFrameId': user.activeFrameId,
       'caption': caption.trim(),
       'mediaUrl': mediaUrl,
-    });
+    };
+    if (_useRtdb) {
+      await rtdb.createMoment(momentPayload);
+    } else {
+      await cloud.createMoment(momentPayload);
+    }
   }
 
   void toggleLikeMoment(MomentPost post) {
     post.likedByMe = !post.likedByMe;
     post.likes += post.likedByMe ? 1 : -1;
-    unawaited(cloud.toggleLikeMoment(post.id, user.uid));
+    unawaited(
+      _useRtdb
+          ? rtdb.toggleLikeMoment(post.id, user.uid)
+          : cloud.toggleLikeMoment(post.id, user.uid),
+    );
     notifyListeners();
   }
 
@@ -2299,12 +2489,19 @@ class OraStore extends ChangeNotifier {
     chat.messages.add(DirectMessage(from: user.name, text: t, time: 'Abhi'));
     if (chat.peerUid.isNotEmpty) {
       unawaited(
-        cloud.sendDm(
-          fromUid: user.uid,
-          fromName: user.name,
-          toUid: chat.peerUid,
-          text: t,
-        ),
+        _useRtdb
+            ? rtdb.sendDm(
+                fromUid: user.uid,
+                fromName: user.name,
+                toUid: chat.peerUid,
+                text: t,
+              )
+            : cloud.sendDm(
+                fromUid: user.uid,
+                fromName: user.name,
+                toUid: chat.peerUid,
+                text: t,
+              ),
       );
     }
     notifyListeners();
