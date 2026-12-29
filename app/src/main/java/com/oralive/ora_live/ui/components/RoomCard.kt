@@ -60,9 +60,9 @@ fun LiveRoomCard(
     val borderBrush = if (colors.isDark) {
         Brush.linearGradient(
             listOf(
-                AuraPurple.copy(alpha = 0.48f),
-                AuraPink.copy(alpha = 0.40f),
-                AuraOrange.copy(alpha = 0.36f)
+                AuraPurple.copy(alpha = 0.38f),
+                colors.cardBorder,
+                AuraOrange.copy(alpha = 0.32f)
             )
         )
     } else {
@@ -161,19 +161,14 @@ fun LiveRoomCard(
                     }
 
                     if (!room.badge.isNullOrBlank()) {
-                        val badgeBg = if (room.badge.equals("Hot", ignoreCase = true)) {
-                            AuraOrange
-                        } else {
-                            AuraPurple
-                        }
                         Text(
                             text = room.badge,
-                            color = colors.onGradient,
+                            color = colors.onGold,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .background(badgeBg, RoundedCornerShape(50))
+                                .background(com.oralive.ora_live.ui.theme.AuraHorizontalBrush, RoundedCornerShape(50))
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -243,7 +238,7 @@ fun LiveRoomCard(
                         Text(
                             text = "Room ID: ${room.uid}",
                             style = MaterialTheme.typography.labelMedium,
-                            color = colors.accentPink,
+                            color = colors.accentGold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

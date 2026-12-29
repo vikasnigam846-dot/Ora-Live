@@ -3,36 +3,45 @@ package com.oralive.ora_live.ui.theme
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-// Shared Brand Gradients (Identical in Dark & Light themes)
-val AuraPurple = Color(0xFF8B5CF6)
-val AuraPink = Color(0xFFEC4899)
-val AuraOrange = Color(0xFFF97316)
-val AuraCyan = Color(0xFF06B6D4)
-val AuraGold = Color(0xFFF59E0B)
-val AuraOnlineGreen = Color(0xFF22C55E)
+// Metallic Royal Gold Tokens (#F6E27A -> #D4AF37 -> #AA771C)
+val OraGoldLight = Color(0xFFF6E27A)
+val OraGoldPrimary = Color(0xFFD4AF37)
+val OraGoldDark = Color(0xFFAA771C)
+val OraOnGold = Color(0xFF140D02)
 
-val AuraGradientColors = listOf(AuraPurple, AuraPink, AuraOrange)
+// Semantic Status Colors
+val AuraOnlineGreen = Color(0xFF22C55E) // Mic ON / Online
+val AuraDangerRed = Color(0xFFEF4444)   // Mic OFF / Leave / Live
+
+// Mapped Brand Accents -> Royal Gold System
+val AuraPurple = OraGoldPrimary
+val AuraPink = OraGoldLight
+val AuraOrange = OraGoldDark
+val AuraCyan = OraGoldLight
+val AuraGold = OraGoldPrimary
+
+val AuraGradientColors = listOf(OraGoldLight, OraGoldPrimary, OraGoldDark)
 val AuraPrimaryBrush = Brush.linearGradient(colors = AuraGradientColors)
 val AuraHorizontalBrush = Brush.horizontalGradient(colors = AuraGradientColors)
 
-// Dark Theme Palette
-val AuraDarkBackground = Color(0xFF0B0614)
-val AuraDarkSurface = Color(0xFF140D24)
-val AuraDarkElevated = Color(0xFF1C1333)
-val AuraDarkCard = Color(0x16FFFFFF)
-val AuraDarkCardBorder = Color(0x30FFFFFF)
-val AuraDarkTextPrimary = Color(0xFFF9FAFB)
-val AuraDarkTextSecondary = Color(0xFFB3AED0)
-val AuraDarkTextMuted = Color(0xFF8680A6)
-val AuraDarkError = Color(0xFFFF5C7A)
+// Black + Gold Dark Theme Palette (Primary)
+val AuraDarkBackground = Color(0xFF0B0B0F)   // Royal Black
+val AuraDarkSurface = Color(0xFF17171F)      // Card / Room Background
+val AuraDarkElevated = Color(0xFF1F1F2A)     // Second Card
+val AuraDarkCard = Color(0xFF17171F)
+val AuraDarkCardBorder = Color(0xFF2A2A35)   // Subtle Border
+val AuraDarkTextPrimary = Color(0xFFFFFFFF)  // Text White
+val AuraDarkTextSecondary = Color(0xFFA8A8B3)// Text Grey
+val AuraDarkTextMuted = Color(0xFF7D7D8C)
+val AuraDarkError = AuraDangerRed
 
-// Light Theme Palette
-val AuraLightBackground = Color(0xFFF7F3FF)
+// Light Theme Palette (Optional fallback with warm gold accents)
+val AuraLightBackground = Color(0xFFFAF7F0)
 val AuraLightSurface = Color(0xFFFFFFFF)
-val AuraLightElevated = Color(0xFFF1EBFB)
+val AuraLightElevated = Color(0xFFF3ECE0)
 val AuraLightCard = Color(0xFFFFFFFF)
-val AuraLightCardBorder = Color(0xFFE3DAF5)
-val AuraLightTextPrimary = Color(0xFF1A102E)
-val AuraLightTextSecondary = Color(0xFF5E5577)
-val AuraLightTextMuted = Color(0xFF7E7596)
-val AuraLightError = Color(0xFFDC2646)
+val AuraLightCardBorder = Color(0xFFE5DAC2)
+val AuraLightTextPrimary = Color(0xFF17171F)
+val AuraLightTextSecondary = Color(0xFF5C5852)
+val AuraLightTextMuted = Color(0xFF8A8377)
+val AuraLightError = AuraDangerRed

@@ -33,6 +33,7 @@ data class AuraColors(
     val textSecondary: Color,
     val textMuted: Color,
     val onGradient: Color,
+    val onGold: Color,
     val error: Color,
     val accentPurple: Color,
     val accentPink: Color,
@@ -54,22 +55,23 @@ val DarkColors = AuraColors(
     cardBackground = AuraDarkCard,
     cardBorder = AuraDarkCardBorder,
     cardShadowElevation = 0.dp,
-    inputBackground = AuraDarkElevated.copy(alpha = 0.72f),
-    statContainerBackground = Color(0x0EFFFFFF),
-    navBarBackground = Color(0xF2130C24),
+    inputBackground = AuraDarkElevated,
+    statContainerBackground = AuraDarkElevated,
+    navBarBackground = Color(0xF517171F),
     textPrimary = AuraDarkTextPrimary,
     textSecondary = AuraDarkTextSecondary,
     textMuted = AuraDarkTextMuted,
     onGradient = Color(0xFFFFFFFF),
+    onGold = OraOnGold,
     error = AuraDarkError,
-    accentPurple = AuraPurple,
-    accentPink = AuraPink,
-    accentOrange = AuraOrange,
-    accentCyan = Color(0xFF22D3EE),
-    accentGold = Color(0xFFFACC15),
+    accentPurple = OraGoldPrimary,
+    accentPink = OraGoldLight,
+    accentOrange = OraGoldDark,
+    accentCyan = OraGoldLight,
+    accentGold = OraGoldPrimary,
     divider = AuraDarkCardBorder,
-    orbAlphaScale = 1.0f,
-    logoInnerSurface = Color(0xFF140E29),
+    orbAlphaScale = 0.45f,
+    logoInnerSurface = AuraDarkSurface,
     googleBadgeBackground = Color(0xFFFFFFFF),
     googleBadgeText = Color(0xFFDB4437)
 )
@@ -82,23 +84,24 @@ val LightColors = AuraColors(
     cardBackground = AuraLightCard,
     cardBorder = AuraLightCardBorder,
     cardShadowElevation = 8.dp,
-    inputBackground = Color(0xFFF9F6FF),
-    statContainerBackground = Color(0xFFF4EEFF),
+    inputBackground = Color(0xFFFDFBF7),
+    statContainerBackground = AuraLightElevated,
     navBarBackground = Color(0xFAFFFFFF),
     textPrimary = AuraLightTextPrimary,
     textSecondary = AuraLightTextSecondary,
     textMuted = AuraLightTextMuted,
     onGradient = Color(0xFFFFFFFF),
+    onGold = OraOnGold,
     error = AuraLightError,
-    accentPurple = Color(0xFF7C3AED),
-    accentPink = Color(0xFFDB2777),
-    accentOrange = Color(0xFFEA580C),
-    accentCyan = Color(0xFF0891B2),
-    accentGold = Color(0xFFD97706),
+    accentPurple = OraGoldDark,
+    accentPink = OraGoldPrimary,
+    accentOrange = OraGoldDark,
+    accentCyan = OraGoldPrimary,
+    accentGold = OraGoldPrimary,
     divider = AuraLightCardBorder,
-    orbAlphaScale = 0.42f,
-    logoInnerSurface = Color(0xFF140E29),
-    googleBadgeBackground = Color(0xFFF1EBFB),
+    orbAlphaScale = 0.30f,
+    logoInnerSurface = AuraDarkSurface,
+    googleBadgeBackground = AuraLightElevated,
     googleBadgeText = Color(0xFFDB4437)
 )
 
@@ -112,11 +115,11 @@ object AuraTheme {
 }
 
 private val MaterialDarkScheme = darkColorScheme(
-    primary = AuraPink,
-    onPrimary = DarkColors.onGradient,
-    secondary = AuraPurple,
-    onSecondary = DarkColors.onGradient,
-    tertiary = AuraOrange,
+    primary = OraGoldPrimary,
+    onPrimary = OraOnGold,
+    secondary = OraGoldLight,
+    onSecondary = OraOnGold,
+    tertiary = OraGoldDark,
     background = DarkColors.background,
     onBackground = DarkColors.textPrimary,
     surface = DarkColors.surface,
@@ -129,11 +132,11 @@ private val MaterialDarkScheme = darkColorScheme(
 )
 
 private val MaterialLightScheme = lightColorScheme(
-    primary = AuraPink,
-    onPrimary = LightColors.onGradient,
-    secondary = AuraPurple,
-    onSecondary = LightColors.onGradient,
-    tertiary = AuraOrange,
+    primary = OraGoldPrimary,
+    onPrimary = OraOnGold,
+    secondary = OraGoldDark,
+    onSecondary = Color.White,
+    tertiary = OraGoldLight,
     background = LightColors.background,
     onBackground = LightColors.textPrimary,
     surface = LightColors.surface,
@@ -142,7 +145,7 @@ private val MaterialLightScheme = lightColorScheme(
     onSurfaceVariant = LightColors.textSecondary,
     outline = LightColors.cardBorder,
     error = LightColors.error,
-    onError = LightColors.onGradient
+    onError = Color.White
 )
 
 @Composable
@@ -156,7 +159,7 @@ fun isThemeDark(themeMode: AppThemeMode): Boolean {
 
 @Composable
 fun OraLiveTheme(
-    themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    themeMode: AppThemeMode = AppThemeMode.DARK,
     language: AppLanguage = AppLanguage.ENGLISH,
     content: @Composable () -> Unit
 ) {

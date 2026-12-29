@@ -260,13 +260,13 @@ fun ProfileScreen(
 
                                 Spacer(modifier = Modifier.height(6.dp))
 
-                                // Clickable 34dp Wealth Level Pill Badge (Star + Lv.X + Progress on 1 line)
+                                // Clickable 34dp Wealth Level Pill Badge (Gold Gradient: Star + Lv.X + Progress on 1 line)
                                 Row(
                                     modifier = Modifier
                                         .height(34.dp)
                                         .clip(RoundedCornerShape(50))
                                         .background(
-                                            brush = Brush.horizontalGradient(listOf(AuraPurple, AuraPink)),
+                                            brush = AuraHorizontalBrush,
                                             shape = RoundedCornerShape(50)
                                         )
                                         .clickable(onClick = onOpenWealthLevel)
@@ -276,13 +276,13 @@ fun ProfileScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.Star,
                                         contentDescription = "Wealth Level",
-                                        tint = colors.onGradient,
+                                        tint = colors.onGold,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = "Lv.${profile.level}",
-                                        color = colors.onGradient,
+                                        color = colors.onGold,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         maxLines = 1,
@@ -294,20 +294,20 @@ fun ProfileScreen(
                                             .width(34.dp)
                                             .height(5.dp)
                                             .clip(RoundedCornerShape(50))
-                                            .background(colors.onGradient.copy(alpha = 0.28f))
+                                            .background(colors.onGold.copy(alpha = 0.24f))
                                     ) {
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth(progressFraction)
                                                 .height(5.dp)
                                                 .clip(RoundedCornerShape(50))
-                                                .background(colors.onGradient)
+                                                .background(colors.onGold)
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = progressText,
-                                        color = colors.onGradient.copy(alpha = 0.94f),
+                                        color = colors.onGold,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
@@ -392,25 +392,25 @@ fun ProfileScreen(
                         ProfileShortcutItem(
                             icon = Icons.Rounded.ShoppingBag,
                             label = appStr("Shop", "शॉप"),
-                            accentColor = Color(0xFF22C55E),
+                            accentColor = colors.accentGold,
                             onClick = onOpenShop
                         )
                         ProfileShortcutItem(
                             icon = Icons.Rounded.Backpack,
                             label = appStr("Backpack", "बैकपैक"),
-                            accentColor = AuraPurple,
+                            accentColor = colors.accentPink,
                             onClick = onOpenBackpack
                         )
                         ProfileShortcutItem(
                             icon = Icons.Rounded.Insights,
                             label = appStr("Data Center", "डेटा सेंटर"),
-                            accentColor = AuraCyan,
+                            accentColor = colors.accentGold,
                             onClick = onOpenDataCenter
                         )
                         ProfileShortcutItem(
                             icon = Icons.Rounded.Groups,
                             label = appStr("Family", "फैमिली"),
-                            accentColor = AuraOrange,
+                            accentColor = colors.accentPink,
                             onClick = onOpenFamily
                         )
                     }
@@ -424,7 +424,7 @@ fun ProfileScreen(
                         ProfileShortcutItem(
                             icon = Icons.Rounded.Settings,
                             label = appStr("Settings", "सेटिंग्स"),
-                            accentColor = AuraPink,
+                            accentColor = colors.accentGold,
                             onClick = onOpenSettings
                         )
                         Spacer(modifier = Modifier.width(74.dp))
@@ -464,16 +464,12 @@ private fun CompactWalletCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(Color(0xFF1D1538), Color(0xFF391B66), Color(0xFF5A1E6B))
-                    )
-                )
+                .background(AuraHorizontalBrush)
                 .padding(horizontal = 14.dp, vertical = 14.dp)
         ) {
             Text(
                 text = appStr("Wallet", "वॉलेट"),
-                color = colors.onGradient.copy(alpha = 0.90f),
+                color = colors.onGold.copy(alpha = 0.82f),
                 style = MaterialTheme.typography.labelLarge
             )
             Spacer(modifier = Modifier.height(6.dp))
@@ -481,13 +477,13 @@ private fun CompactWalletCard(
                 Icon(
                     imageVector = Icons.Rounded.Diamond,
                     contentDescription = "Diamonds",
-                    tint = AuraCyan,
+                    tint = colors.onGold,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = diamonds.toString(),
-                    color = colors.onGradient,
+                    color = colors.onGold,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
@@ -523,9 +519,7 @@ private fun CompactVipCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.horizontalGradient(listOf(Color(0xFF47331D), Color(0xFF8C6226)))
-                )
+                .background(AuraHorizontalBrush)
                 .padding(horizontal = 14.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -533,13 +527,13 @@ private fun CompactVipCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "VIP",
-                    color = colors.onGradient.copy(alpha = 0.90f),
+                    color = colors.onGold.copy(alpha = 0.82f),
                     style = MaterialTheme.typography.labelLarge
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = if (vipLevel > 0) "VIP $vipLevel" else appStr("Not obtained", "प्राप्त नहीं"),
-                    color = colors.onGradient,
+                    color = colors.onGold,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
@@ -550,13 +544,13 @@ private fun CompactVipCard(
             Box(
                 modifier = Modifier
                     .size(34.dp)
-                    .background(colors.onGradient.copy(alpha = 0.18f), CircleShape),
+                    .background(colors.onGold.copy(alpha = 0.14f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.WorkspacePremium,
                     contentDescription = "VIP",
-                    tint = colors.onGradient,
+                    tint = colors.onGold,
                     modifier = Modifier.size(19.dp)
                 )
             }

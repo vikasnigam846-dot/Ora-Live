@@ -155,7 +155,7 @@ fun BackpackScreen(
                         ) {
                             Text(
                                 text = category.label,
-                                color = if (isSelected) colors.onGradient else colors.textSecondary,
+                                color = if (isSelected) colors.onGold else colors.textSecondary,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp)
@@ -304,7 +304,7 @@ fun BackpackScreen(
                                     ) {
                                         Text(
                                             text = appStr("Equip", "लगाएं"),
-                                            color = colors.onGradient,
+                                            color = colors.onGold,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
@@ -430,7 +430,7 @@ fun BackpackScreen(
                                 ) {
                                     Text(
                                         text = appStr("Equip", "लगाएं"),
-                                        color = colors.onGradient,
+                                        color = colors.onGold,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )

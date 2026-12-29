@@ -269,7 +269,7 @@ fun RankingScreen(
                                     Text(
                                         text = appStr(period.enLabel, period.hiLabel),
                                         style = MaterialTheme.typography.labelLarge,
-                                        color = if (selected) colors.onGradient else colors.textSecondary,
+                                        color = if (selected) colors.onGold else colors.textSecondary,
                                         fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
                                         maxLines = 1
                                     )

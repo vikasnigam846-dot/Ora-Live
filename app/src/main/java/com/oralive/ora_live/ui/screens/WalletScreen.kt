@@ -66,14 +66,16 @@ import com.oralive.ora_live.data.runtimeStr
 import java.text.NumberFormat
 import java.util.Locale
 
-private val WalletBgGrey = Color(0xFFEBE8E1)
-private val WalletGold = Color(0xFF9F7A29)
-private val WalletGoldBright = Color(0xFFF6D365)
-private val WalletPackBg = Color(0xFFFAF5EC)
-private val WalletPackStrip = Color(0xFFFCE298)
-private val WalletTextBrown = Color(0xFF6B4212)
-private val WalletOliveBtn = Color(0xFF56440A)
-private val WalletEmerald = Color(0xFF065F46)
+private val WalletBgBlack = Color(0xFF0B0B0F)
+private val WalletCardDark = Color(0xFF17171F)
+private val WalletSecondCard = Color(0xFF1F1F2A)
+private val WalletBorder = Color(0xFF2A2A35)
+private val WalletGoldLight = Color(0xFFF6E27A)
+private val WalletGold = Color(0xFFD4AF37)
+private val WalletGoldDark = Color(0xFFAA771C)
+private val WalletOnGold = Color(0xFF140D02)
+private val WalletTextGrey = Color(0xFFA8A8B3)
+private val WalletGoldBrush = Brush.horizontalGradient(listOf(WalletGoldLight, WalletGold, WalletGoldDark))
 
 private fun fmtWalletNum(value: Long): String = NumberFormat.getNumberInstance(Locale.US).format(value)
 
@@ -95,14 +97,14 @@ fun WalletScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(WalletBgGrey)
+            .background(WalletBgBlack)
             .statusBarsPadding()
     ) {
         // Top Header: X   My Wallet
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color.White)
+                .background(WalletCardDark)
                 .padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -110,12 +112,12 @@ fun WalletScreen(
                 Icon(
                     imageVector = Icons.Rounded.Close,
                     contentDescription = "Close",
-                    tint = Color(0xFF1F2937)
+                    tint = Color.White
                 )
             }
             Text(
                 text = "My Wallet",
-                color = Color(0xFF111827),
+                color = Color.White,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -128,7 +130,7 @@ fun WalletScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFFF3EFE6))
+                .background(WalletBgBlack)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -136,20 +138,18 @@ fun WalletScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Diamond Balance Pill
+                // Diamond / Coin Balance Pill (Gold Gradient)
                 Surface(
                     modifier = Modifier
                         .weight(1f)
                         .clickable { selectedTab = 1 },
                     shape = RoundedCornerShape(14.dp),
                     color = Color.Transparent,
-                    border = BorderStroke(1.2.dp, Color(0xFFE5C158))
+                    border = BorderStroke(1.dp, WalletGoldLight.copy(alpha = 0.6f))
                 ) {
                     Row(
                         modifier = Modifier
-                            .background(
-                                Brush.horizontalGradient(listOf(Color(0xFFB48A3E), Color(0xFF7D5C21)))
-                            )
+                            .background(WalletGoldBrush)
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -157,12 +157,13 @@ fun WalletScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Diamond Details >",
-                                color = Color.White.copy(alpha = 0.88f),
-                                fontSize = 10.sp
+                                color = WalletOnGold.copy(alpha = 0.82f),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = "💎 ${fmtWalletNum(profile.diamonds.toLong())}",
-                                color = Color.White,
+                                color = WalletOnGold,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 15.sp,
                                 maxLines = 1,
@@ -172,20 +173,17 @@ fun WalletScreen(
                     }
                 }
 
-                // Noble Points Pill
+                // Noble Points Pill (Second Card + Gold Accent)
                 Surface(
                     modifier = Modifier
                         .weight(1f)
                         .clickable { showRulesDialog = true },
                     shape = RoundedCornerShape(14.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.2.dp, Color(0xFF34D399))
+                    color = WalletSecondCard,
+                    border = BorderStroke(1.dp, WalletGold.copy(alpha = 0.55f))
                 ) {
                     Row(
                         modifier = Modifier
-                            .background(
-                                Brush.horizontalGradient(listOf(Color(0xFF047857), Color(0xFF065F46)))
-                            )
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -193,12 +191,12 @@ fun WalletScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Noble Points >",
-                                color = Color.White.copy(alpha = 0.88f),
+                                color = WalletTextGrey,
                                 fontSize = 10.sp
                             )
                             Text(
                                 text = "👑 ${fmtWalletNum(profile.noblePoints)}",
-                                color = Color(0xFFFDE68A),
+                                color = WalletGoldLight,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 15.sp,
                                 maxLines = 1,
@@ -209,19 +207,19 @@ fun WalletScreen(
                 }
             }
 
-            // Gold-Emerald Recharge Event Banner (matching Reference Screenshots)
+            // Royal Black & Gold Recharge Event Banner
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 color = Color.Transparent,
-                border = BorderStroke(1.2.dp, Color(0xFFD4AF37))
+                border = BorderStroke(1.dp, WalletGold.copy(alpha = 0.65f))
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
                             Brush.horizontalGradient(
-                                listOf(Color(0xFF1F2E22), Color(0xFF0E442F), Color(0xFF533E16))
+                                listOf(WalletCardDark, Color(0xFF28200D), WalletSecondCard)
                             )
                         )
                         .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -230,20 +228,20 @@ fun WalletScreen(
                     Icon(
                         imageVector = Icons.Rounded.EmojiEvents,
                         contentDescription = null,
-                        tint = Color(0xFFFCD34D),
+                        tint = WalletGoldLight,
                         modifier = Modifier.size(34.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Recharge Event • Noble VIP",
-                            color = Color(0xFFFDE68A),
+                            color = WalletGoldLight,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 15.sp
                         )
                         Text(
                             text = "Every Diamond recharged gives 1 Noble Point to unlock VIP1–VIP7!",
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = WalletTextGrey,
                             fontSize = 11.sp,
                             maxLines = 2
                         )
@@ -252,11 +250,11 @@ fun WalletScreen(
             }
         }
 
-        // Tabs Row: Recharge Diamonds  |  Transaction Details   (?)
+        // Tabs Row: Recharge Diamonds  |  Transaction History   (?)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFFDFDCD3))
+                .background(WalletBgBlack)
                 .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -268,7 +266,7 @@ fun WalletScreen(
             ) {
                 Text(
                     text = "Recharge Diamonds",
-                    color = if (selectedTab == 0) Color(0xFF111827) else Color(0xFF6B7280),
+                    color = if (selectedTab == 0) WalletGoldLight else WalletTextGrey,
                     fontWeight = if (selectedTab == 0) FontWeight.ExtraBold else FontWeight.Medium,
                     fontSize = 15.sp
                 )
@@ -278,7 +276,7 @@ fun WalletScreen(
                         modifier = Modifier
                             .width(42.dp)
                             .height(3.dp)
-                            .background(Color(0xFFEAB308), RoundedCornerShape(50))
+                            .background(WalletGoldBrush, RoundedCornerShape(50))
                     )
                 }
             }
@@ -291,7 +289,7 @@ fun WalletScreen(
             ) {
                 Text(
                     text = "Transaction History",
-                    color = if (selectedTab == 1) Color(0xFF111827) else Color(0xFF6B7280),
+                    color = if (selectedTab == 1) WalletGoldLight else WalletTextGrey,
                     fontWeight = if (selectedTab == 1) FontWeight.ExtraBold else FontWeight.Medium,
                     fontSize = 15.sp
                 )
@@ -301,7 +299,7 @@ fun WalletScreen(
                         modifier = Modifier
                             .width(42.dp)
                             .height(3.dp)
-                            .background(Color(0xFFEAB308), RoundedCornerShape(50))
+                            .background(WalletGoldBrush, RoundedCornerShape(50))
                     )
                 }
             }
@@ -313,19 +311,20 @@ fun WalletScreen(
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
                     contentDescription = "Help",
-                    tint = Color(0xFF4B5563),
+                    tint = WalletTextGrey,
                     modifier = Modifier.size(20.dp)
                 )
             }
         }
 
-        // White GooglePay / Packs Sheet Container (matches Reference Screenshots 1 & 2)
+        // Dark Grey Packs Sheet Container (#17171F)
         Surface(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
             shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
-            color = Color.White
+            color = WalletCardDark,
+            border = BorderStroke(1.dp, WalletBorder)
         ) {
             if (selectedTab == 0) {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -337,20 +336,20 @@ fun WalletScreen(
                     ) {
                         Text(
                             text = "GooglePay",
-                            color = Color(0xFF111827),
+                            color = Color.White,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "The actual payment amount may fluctuate and will be based on the final amount paid",
-                            color = Color(0xFF6B7280),
+                            color = WalletTextGrey,
                             fontSize = 12.sp,
                             lineHeight = 16.sp
                         )
                     }
 
-                    // 3x3 Packs Grid matching Screenshot 1 & 2 exact packs & INR prices
+                    // 3x3 Packs Grid (#1F1F2A cards + Gold Selection Border)
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(3),
                         modifier = Modifier
@@ -371,10 +370,10 @@ fun WalletScreen(
                                         selectedPack = pack
                                     },
                                 shape = RoundedCornerShape(14.dp),
-                                color = WalletPackBg,
+                                color = WalletSecondCard,
                                 border = BorderStroke(
-                                    width = if (isSelected) 2.dp else 1.dp,
-                                    color = if (isSelected) Color(0xFFD97706) else Color(0xFFF3E5C8)
+                                    width = if (isSelected) 1.8.dp else 1.dp,
+                                    color = if (isSelected) WalletGoldLight else WalletBorder
                                 )
                             ) {
                                 Column(
@@ -382,14 +381,13 @@ fun WalletScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Spacer(modifier = Modifier.height(10.dp))
-                                    // Stacked Diamond cluster visual scaled by pack size
                                     Box(
                                         modifier = Modifier
                                             .size(46.dp)
                                             .clip(CircleShape)
                                             .background(
                                                 Brush.radialGradient(
-                                                    listOf(Color(0xFFFDE68A).copy(alpha = 0.65f), Color.Transparent)
+                                                    listOf(WalletGold.copy(alpha = 0.28f), Color.Transparent)
                                                 )
                                             ),
                                         contentAlignment = Alignment.Center
@@ -407,7 +405,7 @@ fun WalletScreen(
                                                 Icon(
                                                     imageVector = Icons.Rounded.Diamond,
                                                     contentDescription = null,
-                                                    tint = if (idx % 2 == 0) Color(0xFF06B6D4) else Color(0xFFF59E0B),
+                                                    tint = if (idx % 2 == 0) WalletGoldLight else WalletGold,
                                                     modifier = Modifier.size(if (gemCount == 1) 28.dp else 22.dp)
                                                 )
                                             }
@@ -416,7 +414,7 @@ fun WalletScreen(
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
                                         text = pack.diamonds.toString(),
-                                        color = WalletTextBrown,
+                                        color = Color.White,
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 15.sp,
                                         maxLines = 1
@@ -425,15 +423,19 @@ fun WalletScreen(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .background(
-                                                if (isSelected) Color(0xFFFCD34D) else WalletPackStrip
+                                            .then(
+                                                if (isSelected) {
+                                                    Modifier.background(WalletGoldBrush)
+                                                } else {
+                                                    Modifier.background(Color(0xFF282834))
+                                                }
                                             )
                                             .padding(vertical = 6.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = pack.priceLabel,
-                                            color = Color(0xFF451A03),
+                                            color = if (isSelected) WalletOnGold else WalletGoldLight,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 12.sp,
                                             maxLines = 1
@@ -444,11 +446,12 @@ fun WalletScreen(
                         }
                     }
 
-                    // Bottom Bar: Balance + Recharge Button (matching Screenshot 1 & 2)
+                    // Bottom Bar: Balance + Gold Gradient Recharge Button
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color.White)
+                            .background(WalletCardDark)
+                            .border(BorderStroke(0.8.dp, WalletBorder))
                             .navigationBarsPadding()
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -459,21 +462,21 @@ fun WalletScreen(
                                 modifier = Modifier
                                     .size(28.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFFFEF3C7))
-                                    .border(1.dp, Color(0xFFF59E0B), CircleShape),
+                                    .background(WalletSecondCard)
+                                    .border(1.dp, WalletGold, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Diamond,
                                     contentDescription = null,
-                                    tint = Color(0xFF06B6D4),
+                                    tint = WalletGoldLight,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = fmtWalletNum(profile.diamonds.toLong()),
-                                color = Color(0xFF78350F),
+                                color = WalletGoldLight,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -482,14 +485,14 @@ fun WalletScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(WalletOliveBtn)
+                                .background(WalletGoldBrush)
                                 .clickable { confirmDialogPack = selectedPack }
                                 .padding(horizontal = 36.dp, vertical = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "Recharge",
-                                color = Color.White,
+                                color = WalletOnGold,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -510,13 +513,13 @@ fun WalletScreen(
                         Icon(
                             imageVector = Icons.Rounded.ReceiptLong,
                             contentDescription = null,
-                            tint = Color(0xFF9CA3AF),
+                            tint = WalletTextGrey,
                             modifier = Modifier.size(44.dp)
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = appStr("No transaction history yet", "अभी कोई इतिहास नहीं है"),
-                            color = Color(0xFF6B7280),
+                            color = WalletTextGrey,
                             fontSize = 14.sp
                         )
                     }
@@ -533,8 +536,8 @@ fun WalletScreen(
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(14.dp),
-                                color = WalletPackBg,
-                                border = BorderStroke(1.dp, Color(0xFFF3E5C8))
+                                color = WalletSecondCard,
+                                border = BorderStroke(1.dp, WalletBorder)
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -546,19 +549,19 @@ fun WalletScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = tx.title,
-                                            color = Color(0xFF111827),
+                                            color = Color.White,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp
                                         )
                                         Text(
                                             text = tx.timeLabel,
-                                            color = Color(0xFF6B7280),
+                                            color = WalletTextGrey,
                                             fontSize = 11.sp
                                         )
                                     }
                                     Text(
                                         text = if (isPositive) "+${fmtWalletNum(tx.amountDelta.toLong())} 💎" else "${fmtWalletNum(tx.amountDelta.toLong())} 💎",
-                                        color = if (isPositive) Color(0xFF16A34A) else Color(0xFFDC2626),
+                                        color = if (isPositive) Color(0xFF22C55E) else Color(0xFFEF4444),
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 14.sp
                                     )
@@ -575,9 +578,9 @@ fun WalletScreen(
     if (confirmPack != null) {
         AlertDialog(
             onDismissRequest = { confirmDialogPack = null },
-            containerColor = Color.White,
-            titleContentColor = Color(0xFF111827),
-            textContentColor = Color(0xFF4B5563),
+            containerColor = WalletCardDark,
+            titleContentColor = Color.White,
+            textContentColor = WalletTextGrey,
             title = {
                 Text("Confirm Recharge", fontWeight = FontWeight.ExtraBold)
             },
@@ -586,7 +589,7 @@ fun WalletScreen(
                     Text("Recharge ${fmtWalletNum(confirmPack.diamonds.toLong())} Diamonds for ${confirmPack.priceLabel}?")
                     Text(
                         text = "+${fmtWalletNum(confirmPack.diamonds.toLong() * ProfileStoreData.NOBLE_POINTS_PER_DIAMOND)} Noble Points will also be added toward VIP!",
-                        color = WalletGold,
+                        color = WalletGoldLight,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -607,12 +610,12 @@ fun WalletScreen(
                         ).show()
                     }
                 ) {
-                    Text("Confirm", color = WalletOliveBtn, fontWeight = FontWeight.ExtraBold)
+                    Text("Confirm", color = WalletGoldLight, fontWeight = FontWeight.ExtraBold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDialogPack = null }) {
-                    Text("Cancel", color = Color(0xFF6B7280))
+                    Text("Cancel", color = WalletTextGrey)
                 }
             }
         )
@@ -621,9 +624,9 @@ fun WalletScreen(
     if (showRulesDialog) {
         AlertDialog(
             onDismissRequest = { showRulesDialog = false },
-            containerColor = Color.White,
-            titleContentColor = Color(0xFF111827),
-            textContentColor = Color(0xFF4B5563),
+            containerColor = WalletCardDark,
+            titleContentColor = Color.White,
+            textContentColor = WalletTextGrey,
             title = { Text("Recharge & Noble Points", fontWeight = FontWeight.ExtraBold) },
             text = {
                 Text(
@@ -633,7 +636,7 @@ fun WalletScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showRulesDialog = false }) {
-                    Text("OK", color = WalletOliveBtn, fontWeight = FontWeight.Bold)
+                    Text("OK", color = WalletGoldLight, fontWeight = FontWeight.Bold)
                 }
             }
         )

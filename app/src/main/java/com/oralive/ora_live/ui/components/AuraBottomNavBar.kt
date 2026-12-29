@@ -75,16 +75,16 @@ fun AuraBottomNavBar(
                 .shadow(
                     elevation = if (colors.isDark) 12.dp else 10.dp,
                     shape = navShape,
-                    ambientColor = AuraPurple.copy(alpha = 0.25f),
-                    spotColor = AuraPink.copy(alpha = 0.25f)
+                    ambientColor = AuraPurple.copy(alpha = 0.22f),
+                    spotColor = AuraOrange.copy(alpha = 0.22f)
                 )
                 .border(
-                    width = 1.2.dp,
+                    width = 1.dp,
                     brush = Brush.horizontalGradient(
                         listOf(
-                            AuraPurple.copy(alpha = 0.55f),
-                            AuraPink.copy(alpha = 0.55f),
-                            AuraOrange.copy(alpha = 0.55f)
+                            AuraPurple.copy(alpha = 0.45f),
+                            colors.cardBorder,
+                            AuraOrange.copy(alpha = 0.40f)
                         )
                     ),
                     shape = navShape
@@ -95,16 +95,7 @@ fun AuraBottomNavBar(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                AuraPurple.copy(alpha = if (colors.isDark) 0.24f else 0.12f),
-                                AuraPink.copy(alpha = if (colors.isDark) 0.22f else 0.11f),
-                                AuraOrange.copy(alpha = if (colors.isDark) 0.20f else 0.10f)
-                            )
-                        )
-                    )
-                    .background(colors.navBarBackground.copy(alpha = if (colors.isDark) 0.78f else 0.88f)),
+                    .background(colors.navBarBackground),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -158,7 +149,7 @@ private fun BottomNavItem(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (selected) colors.accentPink else colors.textMuted,
+                tint = if (selected) colors.accentGold else colors.textSecondary,
                 modifier = Modifier
                     .padding(horizontal = 4.dp)
                     .size(22.dp)
@@ -174,7 +165,7 @@ private fun BottomNavItem(
                 ) {
                     Text(
                         text = if (badgeCount > 99) "99+" else badgeCount.toString(),
-                        color = colors.onGradient,
+                        color = colors.onGold,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -186,7 +177,7 @@ private fun BottomNavItem(
             text = label,
             fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) colors.textPrimary else colors.textMuted,
+            color = if (selected) colors.accentGold else colors.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

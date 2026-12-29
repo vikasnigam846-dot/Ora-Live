@@ -95,10 +95,10 @@ fun AuraBackground(
             modifier = Modifier
                 .size(260.dp)
                 .offset(x = (-70).dp, y = (-50).dp)
-                .blur(90.dp)
+                .blur(95.dp)
                 .background(
                     brush = Brush.radialGradient(
-                        colors = listOf(AuraPurple.copy(alpha = 0.34f * alphaScale), Color.Transparent)
+                        colors = listOf(AuraPurple.copy(alpha = 0.22f * alphaScale), Color.Transparent)
                     ),
                     shape = CircleShape
                 )
@@ -108,10 +108,10 @@ fun AuraBackground(
                 .size(240.dp)
                 .align(Alignment.TopEnd)
                 .offset(x = 80.dp, y = 90.dp)
-                .blur(95.dp)
+                .blur(100.dp)
                 .background(
                     brush = Brush.radialGradient(
-                        colors = listOf(AuraPink.copy(alpha = 0.28f * alphaScale), Color.Transparent)
+                        colors = listOf(AuraPink.copy(alpha = 0.14f * alphaScale), Color.Transparent)
                     ),
                     shape = CircleShape
                 )
@@ -121,10 +121,10 @@ fun AuraBackground(
                 .size(260.dp)
                 .align(Alignment.BottomCenter)
                 .offset(x = 40.dp, y = 90.dp)
-                .blur(100.dp)
+                .blur(105.dp)
                 .background(
                     brush = Brush.radialGradient(
-                        colors = listOf(AuraOrange.copy(alpha = 0.22f * alphaScale), Color.Transparent)
+                        colors = listOf(AuraOrange.copy(alpha = 0.16f * alphaScale), Color.Transparent)
                     ),
                     shape = CircleShape
                 )
@@ -145,9 +145,9 @@ fun GlassCard(
     val borderBrush = if (colors.isDark) {
         Brush.linearGradient(
             colors = listOf(
-                AuraPurple.copy(alpha = 0.55f),
-                AuraPink.copy(alpha = 0.45f),
-                AuraOrange.copy(alpha = 0.40f)
+                AuraPurple.copy(alpha = 0.35f),
+                colors.cardBorder,
+                AuraOrange.copy(alpha = 0.30f)
             )
         )
     } else {
@@ -192,7 +192,7 @@ fun AuraGradientButton(
     enabled: Boolean = true,
     leadingIcon: (@Composable () -> Unit)? = null
 ) {
-    val onGradientColor = AuraTheme.colors.onGradient
+    val onGradientColor = AuraTheme.colors.onGold
 
     Button(
         onClick = onClick,
@@ -217,8 +217,8 @@ fun AuraGradientButton(
                     } else {
                         Brush.horizontalGradient(
                             listOf(
-                                AuraPurple.copy(alpha = 0.45f),
-                                AuraPink.copy(alpha = 0.45f)
+                                AuraPurple.copy(alpha = 0.42f),
+                                AuraOrange.copy(alpha = 0.42f)
                             )
                         )
                     },
@@ -575,7 +575,7 @@ fun FollowToggleButton(
         ) {
             Text(
                 text = if (isFollowing) "Following" else "Follow",
-                color = if (isFollowing) colors.textPrimary else colors.onGradient,
+                color = if (isFollowing) colors.textPrimary else colors.onGold,
                 style = MaterialTheme.typography.labelLarge,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold

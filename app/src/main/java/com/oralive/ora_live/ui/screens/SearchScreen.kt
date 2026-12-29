@@ -513,7 +513,7 @@ private fun SearchTabPill(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (selected) colors.onGradient else colors.textSecondary,
+                color = if (selected) colors.onGold else colors.textSecondary,
                 fontWeight = FontWeight.ExtraBold
             )
         }

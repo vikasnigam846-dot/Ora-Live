@@ -365,7 +365,7 @@ fun ChatScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.Send,
                             contentDescription = "Send",
-                            tint = colors.onGradient,
+                            tint = colors.onGold,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -447,8 +447,9 @@ private fun ChatMessageBubble(
                 }
 
                 message.isFromMe -> {
-                    val myBrush = if (!bubbleColors.isNullOrEmpty() && bubbleColors.size >= 2) {
-                        Brush.linearGradient(bubbleColors)
+                    val hasCustomColors = !bubbleColors.isNullOrEmpty() && bubbleColors.size >= 2
+                    val myBrush = if (hasCustomColors) {
+                        Brush.linearGradient(bubbleColors!!)
                     } else {
                         AuraPrimaryBrush
                     }
@@ -461,7 +462,7 @@ private fun ChatMessageBubble(
                     ) {
                         Text(
                             text = message.text,
-                            color = colors.onGradient,
+                            color = if (hasCustomColors) colors.onGradient else colors.onGold,
                             style = MaterialTheme.typography.bodyLarge
                         )
                     }

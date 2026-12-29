@@ -190,7 +190,7 @@ private fun DataCenterMainContent(
                 .fillMaxWidth()
                 .background(
                     Brush.horizontalGradient(
-                        listOf(Color(0xFF1A143B), Color(0xFF3E1C6D), Color(0xFF6B1E66))
+                        listOf(Color(0xFF17171F), Color(0xFF29200D), Color(0xFF1F1F2A))
                     )
                 )
                 .padding(20.dp)

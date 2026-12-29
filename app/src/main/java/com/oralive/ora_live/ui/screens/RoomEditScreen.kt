@@ -656,7 +656,7 @@ private fun RoomEditOptionPill(
         ) {
             Text(
                 text = label,
-                color = if (selected) colors.onGradient else colors.textPrimary,
+                color = if (selected) colors.onGold else colors.textPrimary,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)

@@ -113,7 +113,7 @@ fun WealthLevelScreen(
                         .fillMaxWidth()
                         .background(
                             brush = Brush.horizontalGradient(
-                                listOf(Color(0xFF0B533C), Color(0xFF13875B), Color(0xFF1BA36E))
+                                listOf(Color(0xFF17171F), Color(0xFF261E0D), Color(0xFF1F1F2A))
                             )
                         )
                         .padding(18.dp)

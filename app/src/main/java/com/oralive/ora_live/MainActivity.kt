@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
             val feedbackListLoaded by userPreferences.feedbackListFlow.collectAsState(initial = null)
             val savedRoomsLoaded by userPreferences.savedRoomsFlow.collectAsState(initial = null)
 
-            val activeThemeMode = themeModeState ?: AppThemeMode.SYSTEM
+            val activeThemeMode = themeModeState ?: AppThemeMode.DARK
             val activeLanguage = appLanguageState ?: AppLanguage.ENGLISH
             AppLanguageHolder.current = activeLanguage
             val isDark = isThemeDark(activeThemeMode)

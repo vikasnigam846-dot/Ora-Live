@@ -278,7 +278,7 @@ private fun MyRoomEntryCard(
                     ) {
                         Text(
                             text = badgeLabel,
-                            color = colors.onGradient,
+                            color = colors.onGold,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier

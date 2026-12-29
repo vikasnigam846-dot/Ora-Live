@@ -307,7 +307,7 @@ private fun HomeTopBar(
                         } else {
                             appStr("Create Room", "रूम बनाएं")
                         },
-                        tint = colors.onGradient,
+                        tint = colors.onGold,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(3.dp))
@@ -317,7 +317,7 @@ private fun HomeTopBar(
                         } else {
                             appStr("Rooms", "रूम्स")
                         },
-                        color = colors.onGradient,
+                        color = colors.onGold,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -400,10 +400,21 @@ private fun HomeBannerCarousel(banners: List<BannerItem>) {
                     .shadow(
                         elevation = if (colors.isDark) 10.dp else 8.dp,
                         shape = RoundedCornerShape(24.dp),
-                        ambientColor = AuraPink.copy(alpha = 0.28f),
-                        spotColor = AuraPurple.copy(alpha = 0.28f)
+                        ambientColor = AuraPurple.copy(alpha = 0.20f),
+                        spotColor = AuraPurple.copy(alpha = 0.20f)
                     )
                     .clip(RoundedCornerShape(24.dp))
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.horizontalGradient(
+                            listOf(
+                                AuraPurple.copy(alpha = 0.45f),
+                                colors.cardBorder,
+                                AuraOrange.copy(alpha = 0.40f)
+                            )
+                        ),
+                        shape = RoundedCornerShape(24.dp)
+                    )
                     .background(Brush.linearGradient(banner.gradientColors))
                     .padding(horizontal = 18.dp, vertical = 16.dp)
             ) {
@@ -420,11 +431,12 @@ private fun HomeBannerCarousel(banners: List<BannerItem>) {
                     ) {
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = colors.onGradient.copy(alpha = 0.22f)
+                            color = AuraPurple.copy(alpha = 0.18f),
+                            border = BorderStroke(1.dp, AuraPurple.copy(alpha = 0.45f))
                         ) {
                             Text(
                                 text = banner.badge,
-                                color = colors.onGradient,
+                                color = AuraPink,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.ExtraBold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
@@ -442,14 +454,14 @@ private fun HomeBannerCarousel(banners: List<BannerItem>) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = appStr(banner.subtitle, banner.hiSubtitle),
-                            color = colors.onGradient.copy(alpha = 0.88f),
+                            color = colors.textSecondary,
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    BannerMicWaveGraphic(tintColor = colors.onGradient)
+                    BannerMicWaveGraphic(tintColor = AuraPurple)
                 }
             }
         }
@@ -554,7 +566,7 @@ private fun CategoryChipsRow(
                 ) {
                     Text(
                         text = category,
-                        color = if (isSelected) colors.onGradient else colors.textSecondary,
+                        color = if (isSelected) colors.onGold else colors.textSecondary,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)

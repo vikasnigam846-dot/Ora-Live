@@ -237,13 +237,13 @@ fun SettingsScreen(
                                     Icon(
                                         imageVector = icon,
                                         contentDescription = modeLabel,
-                                        tint = if (isSelected) colors.onGradient else colors.textSecondary,
+                                        tint = if (isSelected) colors.onGold else colors.textSecondary,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(5.dp))
                                     Text(
                                         text = modeLabel,
-                                        color = if (isSelected) colors.onGradient else colors.textPrimary,
+                                        color = if (isSelected) colors.onGold else colors.textPrimary,
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                     )
@@ -292,13 +292,13 @@ fun SettingsScreen(
                                     Icon(
                                         imageVector = langIcon,
                                         contentDescription = langTitle,
-                                        tint = if (isSelected) colors.onGradient else colors.textSecondary,
+                                        tint = if (isSelected) colors.onGold else colors.textSecondary,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = langTitle,
-                                        color = if (isSelected) colors.onGradient else colors.textPrimary,
+                                        color = if (isSelected) colors.onGold else colors.textPrimary,
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                     )

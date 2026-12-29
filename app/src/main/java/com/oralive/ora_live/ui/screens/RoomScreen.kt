@@ -230,15 +230,18 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.sin
 
-private val NightSkyTop = Color(0xFF070C15)
-private val NightSkyMid = Color(0xFF0B1423)
-private val NightSkyBottom = Color(0xFF080E18)
-private val GlassPillDark = Color(0x9A101826)
-private val GlassBorderSubtle = Color(0x28FFFFFF)
-private val SeatGreenRing = Color(0xFF4ADE80)
-private val SeatGreenGlow = Color(0xFF22C55E)
-private val SeatGoldSofa = Color(0xFFFACC15)
-private val SeatDarkFill = Color(0xAA0C1718)
+private val NightSkyTop = Color(0xFF0B0B0F)
+private val NightSkyMid = Color(0xFF17171F)
+private val NightSkyBottom = Color(0xFF0B0B0F)
+private val GlassPillDark = Color(0xE017171F)
+private val GlassBorderSubtle = Color(0xFF2A2A35)
+private val SeatGreenRing = Color(0xFF22C55E) // Mic ON green
+private val SeatGoldRing = Color(0xFFD4AF37)
+private val SeatGoldLight = Color(0xFFF6E27A)
+private val SeatGoldDark = Color(0xFFAA771C)
+private val SeatGoldGlow = Color(0xFFD4AF37)
+private val SeatGoldSofa = Color(0xFFF6E27A)
+private val SeatDarkFill = Color(0xCC1F1F2A)
 private val MicOffRed = Color(0xFFEF4444)
 
 private data class RoomMenuAction(
@@ -654,15 +657,15 @@ fun RoomScreen(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(CircleShape)
-                                .background(GlassPillDark)
-                                .border(0.7.dp, GlassBorderSubtle, CircleShape)
+                                .background(MicOffRed.copy(alpha = 0.16f))
+                                .border(0.9.dp, MicOffRed.copy(alpha = 0.72f), CircleShape)
                                 .clickable { showExitConfirm = true },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = "Exit Room",
-                                tint = Color.White,
+                                tint = MicOffRed,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -994,7 +997,7 @@ fun RoomScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.MusicNote,
                                     contentDescription = null,
-                                    tint = colors.onGradient,
+                                    tint = colors.onGold,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -2334,8 +2337,8 @@ private fun RoomMicSeatItem(
                     svgaSource = frameAssetName,
                     size = frameBoxSize,
                     frameColors = frameColors,
-                    photoBorderWidth = 1.5.dp,
-                    photoBorderColor = Color.White.copy(alpha = 0.85f),
+                    photoBorderWidth = 1.6.dp,
+                    photoBorderColor = SeatGoldRing.copy(alpha = 0.92f),
                     avatarUrl = occupant.avatarUrl,
                     photoScale = avatarBoxSize.value / frameBoxSize.value
                 )
@@ -2343,7 +2346,7 @@ private fun RoomMicSeatItem(
                 if (occupant.role == RoomRole.ADMIN) {
                     Text(
                         text = "ADM",
-                        color = Color.White,
+                        color = SeatGoldLight,
                         fontSize = if (compactMode) 7.sp else 8.sp,
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier
@@ -2354,7 +2357,7 @@ private fun RoomMicSeatItem(
                                 color = GlassPillDark,
                                 shape = RoundedCornerShape(50)
                             )
-                            .border(0.8.dp, SeatGreenRing, RoundedCornerShape(50))
+                            .border(0.8.dp, SeatGoldRing, RoundedCornerShape(50))
                             .padding(horizontal = if (compactMode) 4.dp else 5.dp, vertical = 1.dp)
                     )
                 }
@@ -2399,13 +2402,17 @@ private fun RoomMicSeatItem(
                         .zIndex(2.5f)
                 )
             } else {
-                // Empty seat: exact same circle diameter as seated user photo, dark translucent fill + glowing green ring + golden sofa centered
+                // Empty seat: dark charcoal fill (#1F1F2A) + metallic Gold gradient border + golden sofa centered
                 Box(
                     modifier = Modifier
                         .size(emptyCircleSize)
                         .clip(CircleShape)
                         .background(SeatDarkFill)
-                        .border(1.6.dp, SeatGreenRing, CircleShape),
+                        .border(
+                            1.6.dp,
+                            Brush.linearGradient(listOf(SeatGoldLight, SeatGoldRing, SeatGoldDark)),
+                            CircleShape
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
@@ -2414,7 +2421,7 @@ private fun RoomMicSeatItem(
                             .background(
                                 Brush.radialGradient(
                                     colors = listOf(
-                                        SeatGreenGlow.copy(alpha = if (seat.isLocked) 0.06f else 0.22f),
+                                        SeatGoldGlow.copy(alpha = if (seat.isLocked) 0.05f else 0.16f),
                                         Color.Transparent
                                     )
                                 )
@@ -2423,7 +2430,7 @@ private fun RoomMicSeatItem(
                     Icon(
                         imageVector = if (seat.isLocked) Icons.Rounded.Lock else Icons.Rounded.Weekend,
                         contentDescription = if (seat.isLocked) "Locked Seat" else "Empty Seat",
-                        tint = if (seat.isLocked) Color.White.copy(alpha = 0.50f) else SeatGoldSofa,
+                        tint = if (seat.isLocked) Color(0xFFA8A8B3).copy(alpha = 0.55f) else SeatGoldSofa,
                         modifier = Modifier.size(if (compactMode) 19.dp else 24.dp)
                     )
                 }
@@ -2622,9 +2629,9 @@ private fun RoomNightCastleBackdrop(modifier: Modifier = Modifier) {
             )
         }
 
-        // Subtle night castle silhouette centered in lower half (low contrast for text/SVGA clarity)
-        val castleColor = Color(0xFF131F33).copy(alpha = 0.78f)
-        val castleDeep = Color(0xFF0E1727).copy(alpha = 0.88f)
+        // Subtle night castle silhouette in obsidian charcoal/gold tones
+        val castleColor = Color(0xFF17171F).copy(alpha = 0.88f)
+        val castleDeep = Color(0xFF1F1F2A).copy(alpha = 0.92f)
         val baseTop = h * 0.67f
         val centerX = w * 0.50f
 
@@ -2907,9 +2914,9 @@ private fun RoomControlIconButton(
 ) {
     val tint = when {
         isDestructive -> MicOffRed
-        isHighlightedCenter -> Color.White
+        isHighlightedCenter -> Color(0xFF140D02)
         isActive -> SeatGreenRing
-        else -> Color.White
+        else -> Color(0xFFA8A8B3)
     }
 
     Box(
@@ -2921,17 +2928,17 @@ private fun RoomControlIconButton(
                     Modifier
                         .background(
                             Brush.linearGradient(
-                                listOf(Color(0xFF10B981), Color(0xFF06B6D4))
+                                listOf(SeatGoldLight, SeatGoldRing, SeatGoldDark)
                             ),
                             CircleShape
                         )
-                        .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
+                        .border(1.dp, SeatGoldLight.copy(alpha = 0.65f), CircleShape)
                 } else {
                     Modifier
                         .background(GlassPillDark, CircleShape)
                         .border(
-                            0.7.dp,
-                            if (isDestructive) MicOffRed.copy(alpha = 0.7f)
+                            0.8.dp,
+                            if (isDestructive) MicOffRed.copy(alpha = 0.75f)
                             else if (isActive) SeatGreenRing
                             else GlassBorderSubtle,
                             CircleShape
@@ -3627,7 +3634,7 @@ private fun WallpaperOptionCard(
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = "Selected",
-                    tint = Color.White,
+                    tint = colors.onGold,
                     modifier = Modifier.size(14.dp)
                 )
             }

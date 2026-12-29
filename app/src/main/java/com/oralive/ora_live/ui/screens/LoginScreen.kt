@@ -299,7 +299,7 @@ fun LoginScreen(
                         modifier = Modifier
                             .size(76.dp)
                             .clip(RoundedCornerShape(20.dp))
-                            .background(Color(0xFF0B1024))
+                            .background(colors.cardBackground)
                             .border(1.2.dp, colors.cardBorder, RoundedCornerShape(20.dp)),
                         contentAlignment = Alignment.Center
                     ) {

@@ -27,7 +27,7 @@ enum class AppThemeMode(val storageValue: String, val label: String) {
 
     companion object {
         fun fromStorage(value: String?): AppThemeMode {
-            return entries.firstOrNull { it.storageValue == value } ?: SYSTEM
+            return entries.firstOrNull { it.storageValue == value } ?: DARK
         }
     }
 }

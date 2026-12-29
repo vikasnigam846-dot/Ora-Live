@@ -117,7 +117,7 @@ object RoomCatalog {
             title = "Join Live Rooms & Make New Friends",
             subtitle = "Jump into your favorite voice room and chat 24/7",
             badge = "LIVE NOW",
-            gradientColors = listOf(AuraPurple, AuraPink, AuraOrange),
+            gradientColors = listOf(Color(0xFF17171F), Color(0xFF282012), Color(0xFF1F1F2A)),
             hiTitle = "लाइव रूम जॉइन करें, नए दोस्त बनाएं",
             hiSubtitle = "अपनी पसंद के वॉइस रूम में आएं और 24/7 बातें करें"
         ),
@@ -126,7 +126,7 @@ object RoomCatalog {
             title = "Poetry, Music & Late Night Vibes",
             subtitle = "Turn on your mic, sing a song, and grow your fans",
             badge = "VOICE ROOM",
-            gradientColors = listOf(Color(0xFF6D28D9), Color(0xFFDB2777), Color(0xFFF59E0B)),
+            gradientColors = listOf(Color(0xFF17171F), Color(0xFF2C210C), Color(0xFF17171F)),
             hiTitle = "शायरी, संगीत और लेट नाइट वाइब्स",
             hiSubtitle = "माइक चालू करें, गाना सुनाएं और नए प्रशंसक बनाएं"
         ),
@@ -135,19 +135,19 @@ object RoomCatalog {
             title = "Start Your Own Voice Room",
             subtitle = "Host your own hangout with up to 20 mic seats",
             badge = "CREATE",
-            gradientColors = listOf(Color(0xFFEC4899), Color(0xFFF97316), Color(0xFF8B5CF6)),
+            gradientColors = listOf(Color(0xFF1F1F2A), Color(0xFF2A210F), Color(0xFF17171F)),
             hiTitle = "अपना खुद का वॉइस रूम शुरू करें",
             hiSubtitle = "माइक सीटों के साथ अपनी महफ़िल सजाएं"
         )
     )
 
     val roomCardGradients: List<List<Color>> = listOf(
-        listOf(Color(0xFF7C3AED), Color(0xFFEC4899)),
-        listOf(Color(0xFFEC4899), Color(0xFFF97316)),
-        listOf(Color(0xFF4F46E5), Color(0xFF06B6D4)),
-        listOf(Color(0xFF9333EA), Color(0xFFF59E0B)),
-        listOf(Color(0xFFE11D48), Color(0xFF8B5CF6)),
-        listOf(Color(0xFF059669), Color(0xFF0EA5E9))
+        listOf(Color(0xFF17171F), Color(0xFF2A200E)),
+        listOf(Color(0xFF1F1F2A), Color(0xFF332610)),
+        listOf(Color(0xFF17171F), Color(0xFF251E14)),
+        listOf(Color(0xFF1F1F2A), Color(0xFF2D220D)),
+        listOf(Color(0xFF17171F), Color(0xFF281F11)),
+        listOf(Color(0xFF1A1A24), Color(0xFF2E2410))
     )
 
     fun emojiForCategory(category: String): String = when (category) {

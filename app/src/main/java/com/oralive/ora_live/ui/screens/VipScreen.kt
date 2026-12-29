@@ -82,16 +82,16 @@ import com.oralive.ora_live.ui.components.AvatarWithFrame
 import java.text.NumberFormat
 import java.util.Locale
 
-private val NobleBgTop = Color(0xFF0F0B09)
-private val NobleBgMid = Color(0xFF1A120C)
-private val NobleBgBot = Color(0xFF120C08)
-private val NobleCardBg = Color(0xFF21160F)
-private val NobleCardBorder = Color(0xFF4A3520)
-private val NobleGoldLight = Color(0xFFFDF0B3)
-private val NobleGold = Color(0xFFE5B95C)
-private val NobleGoldDeep = Color(0xFFB5802B)
-private val NobleBarBronze = Color(0xFF5D4424)
-private val NobleTextMuted = Color(0xFFA8947A)
+private val NobleBgTop = Color(0xFF0B0B0F)
+private val NobleBgMid = Color(0xFF17171F)
+private val NobleBgBot = Color(0xFF0B0B0F)
+private val NobleCardBg = Color(0xFF17171F)
+private val NobleCardBorder = Color(0xFF2A2A35)
+private val NobleGoldLight = Color(0xFFF6E27A)
+private val NobleGold = Color(0xFFD4AF37)
+private val NobleGoldDeep = Color(0xFFAA771C)
+private val NobleBarBronze = Color(0xFF2A2A35)
+private val NobleTextMuted = Color(0xFFA8A8B3)
 
 private fun fmtNum(v: Long): String = NumberFormat.getNumberInstance(Locale.US).format(v)
 

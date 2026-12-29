@@ -214,7 +214,7 @@ fun RoomSettingsScreen(
                                 ) {
                                     Text(
                                         text = cat,
-                                        color = if (isSelected) colors.onGradient else colors.textPrimary,
+                                        color = if (isSelected) colors.onGold else colors.textPrimary,
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
