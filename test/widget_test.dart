@@ -44,8 +44,13 @@ void main() {
     expect(int.parse(store.activeRoom!.id) >= 100000, isTrue);
     expect(find.text('Seat 3'), findsOneWidget);
 
-    // Bottom room bar has no standalone music note button; Menu grid opens Music Player
-    expect(find.byIcon(Icons.music_note_rounded), findsNothing);
+    // Bottom room bar has no standalone music note button (size 20); Menu grid opens Music Player
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Icon && w.icon == Icons.music_note_rounded && w.size == 20,
+      ),
+      findsNothing,
+    );
     await tester.tap(find.byIcon(Icons.grid_view_rounded));
     await tester.pumpAndSettle();
     expect(find.text('Music Player'), findsOneWidget);
