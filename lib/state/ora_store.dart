@@ -1,10 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/ora_models.dart';
@@ -18,12 +22,21 @@ class OraStore extends ChangeNotifier {
   static const String _kBackConfirm = 'ora_back_confirm_v1';
   static const String _kJoinedRooms = 'ora_joined_rooms_v1';
   static const String _kTxHistory = 'ora_tx_history_v1';
+  static const MethodChannel _musicChannel =
+      MethodChannel('com.oralive.ora_live/music');
   static const String _googleWebClientId = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_ID',
   );
 
   final OraCloudService cloud = OraCloudService();
   final OraAgoraService agora = OraAgoraService();
+
+  List<LocalSong> deviceSongs = [];
+  LocalSong? currentSong;
+  bool isLoadingSongs = false;
+  bool hasAudioPermission = true;
+  MusicRepeatMode musicRepeatMode = MusicRepeatMode.sequentialAll;
+  String? _lastSyncedMusicKey;
 
   bool initialized = false;
   bool firebaseReady = false;
@@ -366,20 +379,200 @@ class OraStore extends ChangeNotifier {
     };
     agora.onMusicChanged = () {
       final r = activeRoom ?? minimizedRoom;
-      if (r != null && agora.currentSongTitle != null) {
-        unawaited(
-          cloud.postRoomAction(r.id, 'music', {
-            'title': agora.currentSongTitle ?? '',
-            'isPlaying': agora.isMusicPlaying && !agora.isMusicPaused,
-            'djUid': user.uid,
-            'djName': user.name,
-            'positionMs': agora.musicPositionMs,
-            'durationMs': agora.musicDurationMs,
-          }),
-        );
+      if (r != null) {
+        final playingNow = agora.isMusicPlaying && !agora.isMusicPaused;
+        final titleNow = agora.currentSongTitle ?? '';
+        final syncKey = '$titleNow|$playingNow';
+        if (_lastSyncedMusicKey != syncKey) {
+          _lastSyncedMusicKey = syncKey;
+          r.music = RoomMusic(
+            title: titleNow,
+            isPlaying: playingNow,
+            djName: user.name,
+            positionMs: agora.musicPositionMs,
+            durationMs: agora.musicDurationMs,
+          );
+          unawaited(
+            cloud.postRoomAction(r.id, 'music', {
+              'title': titleNow,
+              'isPlaying': playingNow,
+              'djUid': user.uid,
+              'djName': user.name,
+              'positionMs': agora.musicPositionMs,
+              'durationMs': agora.musicDurationMs,
+            }),
+          );
+        }
       }
       notifyListeners();
     };
+    agora.onSongCompleted = () {
+      unawaited(playNextSong(fromAutoComplete: true));
+    };
+  }
+
+  Future<void> loadDeviceSongs({bool requestPermission = false}) async {
+    if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) return;
+    isLoadingSongs = true;
+    notifyListeners();
+    try {
+      bool granted = await Permission.audio.isGranted ||
+          await Permission.storage.isGranted;
+      if (!granted && requestPermission) {
+        final resAudio = await Permission.audio.request();
+        granted = resAudio.isGranted;
+        if (!granted) {
+          final resStorage = await Permission.storage.request();
+          granted = resStorage.isGranted;
+        }
+      }
+      hasAudioPermission = granted;
+      if (!granted) {
+        isLoadingSongs = false;
+        notifyListeners();
+        return;
+      }
+      final raw = await _musicChannel.invokeMethod<List<dynamic>>('querySongs');
+      final scanned = (raw ?? [])
+          .whereType<Map<dynamic, dynamic>>()
+          .map(LocalSong.fromMap)
+          .where((s) => s.title.isNotEmpty)
+          .toList();
+      final existingCustom = deviceSongs
+          .where((s) => s.id.startsWith('picked_'))
+          .where((c) => !scanned.any((sc) => sc.path == c.path))
+          .toList();
+      deviceSongs = [...existingCustom, ...scanned];
+    } catch (_) {
+      hasAudioPermission = false;
+    } finally {
+      isLoadingSongs = false;
+      notifyListeners();
+    }
+  }
+
+  void addCustomPickedSongs(List<LocalSong> picked) {
+    if (picked.isEmpty) return;
+    final next = List<LocalSong>.from(deviceSongs);
+    for (final s in picked) {
+      if (!next.any((e) => e.id == s.id || (e.path != null && e.path == s.path))) {
+        next.insert(0, s);
+      }
+    }
+    deviceSongs = next;
+    notifyListeners();
+  }
+
+  void cycleMusicRepeatMode() {
+    switch (musicRepeatMode) {
+      case MusicRepeatMode.sequentialAll:
+        musicRepeatMode = MusicRepeatMode.repeatOne;
+        break;
+      case MusicRepeatMode.repeatOne:
+        musicRepeatMode = MusicRepeatMode.shuffle;
+        break;
+      case MusicRepeatMode.shuffle:
+        musicRepeatMode = MusicRepeatMode.sequentialAll;
+        break;
+    }
+    notifyListeners();
+  }
+
+  Future<String?> playLocalSong(LocalSong song) async {
+    currentSong = song;
+    notifyListeners();
+
+    String? resolvedPath = song.path;
+    if (Platform.isAndroid && !song.id.startsWith('picked_')) {
+      try {
+        final p = await _musicChannel.invokeMethod<String>('prepareSongPath', {
+          'id': song.id,
+          'uri': song.uri,
+          'path': song.path ?? '',
+        });
+        if (p != null && p.isNotEmpty) {
+          resolvedPath = p;
+        }
+      } catch (_) {}
+    }
+    if (resolvedPath == null || resolvedPath.isEmpty) {
+      return 'Is audio file ko read nahi kiya ja saka.';
+    }
+
+    final room = activeRoom ?? minimizedRoom;
+    if (!agora.isConnected && cloudEnabled && room != null) {
+      final onSeat = room.seats.any(
+        (s) => s.occupantUid == user.uid || s.occupantName == user.name,
+      );
+      await agora.joinRoom(
+        cloud: cloud,
+        channelId: room.id,
+        userUid: user.uid,
+        asBroadcaster: onSeat || room.isMine || room.hostName == user.name,
+        micMuted: micMuted,
+        speakerMuted: speakerMuted,
+      );
+    }
+    final err = await agora.playDeviceSong(
+      filePath: resolvedPath,
+      title: song.title,
+    );
+    if (err == null && room != null) {
+      room.music = RoomMusic(
+        title: song.title,
+        isPlaying: true,
+        djName: user.name,
+        positionMs: 0,
+        durationMs: song.durationMs,
+      );
+      notifyListeners();
+    }
+    return err;
+  }
+
+  Future<void> playNextSong({bool fromAutoComplete = false}) async {
+    if (deviceSongs.isEmpty) return;
+    if (fromAutoComplete &&
+        musicRepeatMode == MusicRepeatMode.repeatOne &&
+        currentSong != null) {
+      await playLocalSong(currentSong!);
+      return;
+    }
+    if (musicRepeatMode == MusicRepeatMode.shuffle && deviceSongs.length > 1) {
+      final curIdx = currentSong == null
+          ? -1
+          : deviceSongs.indexWhere((s) => s.id == currentSong!.id);
+      var pick = math.Random().nextInt(deviceSongs.length);
+      if (pick == curIdx) {
+        pick = (pick + 1) % deviceSongs.length;
+      }
+      await playLocalSong(deviceSongs[pick]);
+      return;
+    }
+    final idx = currentSong == null
+        ? -1
+        : deviceSongs.indexWhere((s) => s.id == currentSong!.id);
+    final nextIdx = idx < 0 ? 0 : (idx + 1) % deviceSongs.length;
+    await playLocalSong(deviceSongs[nextIdx]);
+  }
+
+  Future<void> playPreviousSong() async {
+    if (deviceSongs.isEmpty) return;
+    final idx = currentSong == null
+        ? 0
+        : deviceSongs.indexWhere((s) => s.id == currentSong!.id);
+    final prevIdx = idx <= 0 ? deviceSongs.length - 1 : idx - 1;
+    await playLocalSong(deviceSongs[prevIdx]);
+  }
+
+  Future<void> stopMusicPlayer() async {
+    currentSong = null;
+    await agora.stopMusic();
+    final room = activeRoom ?? minimizedRoom;
+    if (room != null) {
+      room.music = const RoomMusic();
+    }
+    notifyListeners();
   }
 
   static String _numericUidForFirebase(String rawUid) {

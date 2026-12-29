@@ -604,3 +604,32 @@ class UserProfile {
           : (vipLevel == 3 ? 700000 : (vipLevel == 4 ? 1500000 : 3000000)));
   double get vipProgress => (noblePoints / vipThreshold).clamp(0.0, 1.0);
 }
+
+enum MusicRepeatMode { sequentialAll, repeatOne, shuffle }
+
+class LocalSong {
+  final String id;
+  final String title;
+  final String artist;
+  final int durationMs;
+  final String uri;
+  final String? path;
+
+  const LocalSong({
+    required this.id,
+    required this.title,
+    required this.artist,
+    required this.durationMs,
+    required this.uri,
+    this.path,
+  });
+
+  factory LocalSong.fromMap(Map<dynamic, dynamic> m) => LocalSong(
+        id: (m['id'] ?? '').toString(),
+        title: (m['title'] ?? 'Unknown Track').toString(),
+        artist: (m['artist'] ?? 'Unknown Artist').toString(),
+        durationMs: (m['durationMs'] as num?)?.toInt() ?? 0,
+        uri: (m['uri'] ?? '').toString(),
+        path: m['path']?.toString(),
+      );
+}

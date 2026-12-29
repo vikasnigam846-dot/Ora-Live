@@ -1,6 +1,8 @@
-import 'package:file_picker/file_picker.dart';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../models/ora_models.dart';
 import '../state/ora_store.dart';
@@ -9,6 +11,7 @@ import '../widgets/avatar_with_frame.dart';
 import '../widgets/gift_banner_overlay.dart';
 import '../widgets/ora_media_view.dart';
 import '../widgets/room_seat_tile.dart';
+import 'room_music_player_screen.dart';
 import 'user_profile_wall_screen.dart';
 
 class VoiceRoomScreen extends StatefulWidget {
@@ -72,97 +75,232 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
     if (err != null) _toast(err);
   }
 
-  void _openMembersSheet() {
+  void _openRoomProfileSheet() {
     final pal = OraPalette(widget.store.isDark);
     final room = widget.room;
+    final mod = widget.store.canModerate(room);
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: pal.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 44,
-              height: 4,
-              decoration: BoxDecoration(
-                color: pal.borderStrong,
-                borderRadius: BorderRadius.circular(99),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Members (${room.memberNames.length})',
-              style: TextStyle(
-                color: pal.ink,
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Flexible(
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: room.memberNames.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
-                itemBuilder: (_, i) {
-                  final name = room.memberNames[i];
-                  final isHost = name == room.hostName;
-                  final isAdm = room.adminNames.contains(name);
-                  return ListTile(
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      _openUserProfilePopup(name);
-                    },
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side: BorderSide(color: pal.border),
+      builder: (ctx) => AnimatedBuilder(
+        animation: widget.store,
+        builder: (_, __) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.68,
+          minChildSize: 0.45,
+          maxChildSize: 0.9,
+          builder: (_, scrollCtrl) => Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: pal.borderStrong,
+                      borderRadius: BorderRadius.circular(99),
                     ),
-                    tileColor: pal.cardAlt,
-                    leading: AvatarWithFrame(
-                      name: name,
-                      photoB64: name == widget.store.user.name
-                          ? widget.store.user.photoB64
-                          : null,
-                      photoUrl: name == widget.store.user.name
-                          ? widget.store.user.photoUrl
-                          : null,
-                      size: 38,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    AvatarWithFrame(
+                      name: room.title,
+                      photoB64: room.coverB64,
+                      photoUrl: room.photoUrl,
+                      size: 56,
                     ),
-                    title: Text(
-                      name == widget.store.user.name ? '$name (Aap)' : name,
-                      style: TextStyle(
-                        color: pal.ink,
-                        fontWeight: FontWeight.w800,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  room.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: pal.ink,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                              if (room.isLocked) ...[
+                                const SizedBox(width: 6),
+                                Icon(
+                                  Icons.lock_rounded,
+                                  size: 15,
+                                  color: OraColors.goldLight,
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          GestureDetector(
+                            onTap: () {
+                              Clipboard.setData(ClipboardData(text: room.id));
+                              _toast('Room ID copy ho gaya');
+                            },
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'ID: ${room.id}',
+                                  style: TextStyle(
+                                    color: pal.muted,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.copy_rounded,
+                                  size: 12,
+                                  color: pal.accent,
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (room.announcement.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              room.announcement,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: pal.muted,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                    trailing: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: pal.pill,
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                      child: Text(
-                        isHost ? 'Host' : (isAdm ? 'Admin' : 'Member'),
-                        style: TextStyle(
-                          color: pal.accent,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
+                  ],
+                ),
+                if (mod) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _PopupActionTile(
+                          icon: Icons.edit_rounded,
+                          label: 'Edit Room',
+                          pal: pal,
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            _openRoomEditSheet();
+                          },
                         ),
                       ),
-                    ),
-                  );
-                },
-              ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _PopupActionTile(
+                          icon: room.isLocked
+                              ? Icons.lock_open_rounded
+                              : Icons.lock_rounded,
+                          label: room.isLocked ? 'Unlock Room' : 'Room Lock',
+                          pal: pal,
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            if (room.isLocked) {
+                              widget.store.updateRoomSettings(room, pin: '');
+                              _toast('Room unlock ho gaya');
+                            } else {
+                              _askSetPin();
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Text(
+                  'Members (${room.memberNames.length})',
+                  style: TextStyle(
+                    color: pal.ink,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: ListView.separated(
+                    controller: scrollCtrl,
+                    itemCount: room.memberNames.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, i) {
+                      final name = room.memberNames[i];
+                      final isHost = name == room.hostName;
+                      final isAdm = room.adminNames.contains(name);
+                      final mp = _findMemberProfile(name);
+                      return ListTile(
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _openUserProfilePopup(name);
+                        },
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(color: pal.border),
+                        ),
+                        tileColor: pal.cardAlt,
+                        leading: AvatarWithFrame(
+                          name: name,
+                          photoB64: name == widget.store.user.name
+                              ? widget.store.user.photoB64
+                              : mp?.photoB64,
+                          photoUrl: name == widget.store.user.name
+                              ? widget.store.user.photoUrl
+                              : mp?.photoUrl,
+                          frameUrl: name == widget.store.user.name
+                              ? widget.store.user.activeFrameUrl
+                              : mp?.activeFrameUrl,
+                          size: 38,
+                        ),
+                        title: Text(
+                          name == widget.store.user.name ? '$name (Aap)' : name,
+                          style: TextStyle(
+                            color: pal.ink,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        trailing: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: pal.pill,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(
+                            isHost ? 'Host' : (isAdm ? 'Admin' : 'Member'),
+                            style: TextStyle(
+                              color: pal.accent,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -229,10 +367,10 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
 
     final tiles = <_MenuGridSpec>[
       _MenuGridSpec(
-        icon: Icons.info_outline_rounded,
-        label: 'Room Info',
-        color: OraColors.purple,
-        onTap: _openRoomInfoSheet,
+        icon: Icons.music_note_rounded,
+        label: 'Music Player',
+        color: const Color(0xFF38BDF8),
+        onTap: _openMusicPlayerPage,
       ),
       _MenuGridSpec(
         icon: Icons.palette_rounded,
@@ -244,44 +382,6 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
         },
       ),
       _MenuGridSpec(
-        icon: Icons.music_note_rounded,
-        label: 'Music',
-        color: const Color(0xFF38BDF8),
-        onTap: _openMusicPlayerSheet,
-      ),
-      _MenuGridSpec(
-        icon: Icons.settings_rounded,
-        label: 'Settings',
-        color: OraColors.gold,
-        onTap: _openRoomSettingsSheet,
-      ),
-      _MenuGridSpec(
-        icon: Icons.card_giftcard_rounded,
-        label: 'Gifts',
-        color: OraColors.rose,
-        onTap: () => _openGiftSheet(),
-      ),
-      _MenuGridSpec(
-        icon: Icons.people_alt_rounded,
-        label: 'Members',
-        color: OraColors.sky,
-        onTap: _openMembersSheet,
-      ),
-      _MenuGridSpec(
-        icon: room.isLocked ? Icons.lock_open_rounded : Icons.lock_rounded,
-        label: room.isLocked ? 'Unlock' : 'Room Lock',
-        color: const Color(0xFF6366F1),
-        onTap: () {
-          if (!mod) return _toast('PIN sirf host/admin badal sakte hain');
-          if (room.isLocked) {
-            widget.store.updateRoomSettings(room, pin: '');
-            _toast('Room unlock ho gaya');
-          } else {
-            _askSetPin();
-          }
-        },
-      ),
-      _MenuGridSpec(
         icon: Icons.cleaning_services_rounded,
         label: 'Clear Chat',
         color: const Color(0xFFEC4899),
@@ -290,12 +390,6 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
           widget.store.clearRoomChat(room);
           _toast('Chat saaf ho gayi');
         },
-      ),
-      _MenuGridSpec(
-        icon: Icons.minimize_rounded,
-        label: 'Minimize',
-        color: const Color(0xFF7C3AED),
-        onTap: widget.store.minimizeRoom,
       ),
     ];
 
@@ -335,10 +429,10 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
               physics: const NeverScrollableScrollPhysics(),
               itemCount: tiles.length,
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 4,
+                crossAxisCount: 3,
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                childAspectRatio: 0.92,
+                childAspectRatio: 1.05,
               ),
               itemBuilder: (_, i) {
                 final t = tiles[i];
@@ -629,244 +723,29 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
     );
   }
 
-  void _openMusicPlayerSheet() {
-    final pal = OraPalette(widget.store.isDark);
-    final agora = widget.store.agora;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: pal.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) => AnimatedBuilder(
-        animation: widget.store,
-        builder: (_, __) {
-          final roomMusic = widget.room.music;
-          final localPlaying = agora.isMusicPlaying;
-          final title = localPlaying
-              ? (agora.currentSongTitle ?? 'Playing Song')
-              : (roomMusic.title.isNotEmpty
-                  ? '${roomMusic.title} (DJ: ${roomMusic.djName})'
-                  : 'Koi song nahi chal raha');
-          final pos = agora.musicPositionMs;
-          final dur = agora.musicDurationMs > 0 ? agora.musicDurationMs : 1;
-
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        gradient: OraColors.brandGrad,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Icon(
-                        Icons.music_note_rounded,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Agora Room Music Player',
-                            style: TextStyle(
-                              color: pal.ink,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 16,
-                            ),
-                          ),
-                          Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: pal.muted,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                if (localPlaying) ...[
-                  Slider(
-                    value: pos.clamp(0, dur).toDouble(),
-                    max: dur.toDouble(),
-                    activeColor: OraColors.purple,
-                    onChanged: (v) => agora.seekMusic(v.toInt()),
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      IconButton.filled(
-                        onPressed: agora.togglePauseMusic,
-                        style: IconButton.styleFrom(
-                          backgroundColor: OraColors.purple,
-                        ),
-                        icon: Icon(
-                          agora.isMusicPaused
-                              ? Icons.play_arrow_rounded
-                              : Icons.pause_rounded,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      IconButton.outlined(
-                        onPressed: agora.stopMusic,
-                        icon: Icon(Icons.stop_rounded, color: OraColors.rose),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                Row(
-                  children: [
-                    Icon(Icons.volume_up_rounded, color: pal.muted, size: 18),
-                    Expanded(
-                      child: Slider(
-                        value: agora.musicVolume.toDouble(),
-                        max: 100,
-                        activeColor: OraColors.gold,
-                        onChanged: (v) => agora.setMusicVolume(v.toInt()),
-                      ),
-                    ),
-                    Text(
-                      '${agora.musicVolume}%',
-                      style: TextStyle(
-                        color: pal.ink,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                ElevatedButton.icon(
-                  onPressed: () async {
-                    try {
-                      final f = await FilePicker.pickFile(
-                        type: FileType.audio,
-                      );
-                      if (f != null && f.path != null) {
-                        final err = await agora.playDeviceSong(
-                          filePath: f.path!,
-                          title: f.name,
-                        );
-                        if (err != null) _toast(err);
-                      }
-                    } catch (e) {
-                      _toast('Audio file select nahi ho saki: $e');
-                    }
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: OraColors.purple,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  icon: const Icon(Icons.library_music_rounded),
-                  label: const Text(
-                    'Device se Song Chalayein (Agora Sync)',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  void _openRoomInfoSheet() {
-    final pal = OraPalette(widget.store.isDark);
-    final room = widget.room;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: pal.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 26),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Room Information',
-              style: TextStyle(
-                color: pal.ink,
-                fontSize: 19,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 12),
-            _InfoRow(
-              icon: Icons.badge_rounded,
-              label: 'Room Name',
-              value: room.title,
-              pal: pal,
-            ),
-            _InfoRow(
-              icon: Icons.fingerprint_rounded,
-              label: 'Room ID',
-              value: room.id,
-              pal: pal,
-              onTap: () {
-                Clipboard.setData(ClipboardData(text: room.id));
-                _toast('Room ID copy ho gaya');
-              },
-            ),
-            _InfoRow(
-              icon: Icons.music_note_rounded,
-              label: 'Topic',
-              value: room.category,
-              pal: pal,
-            ),
-            _InfoRow(
-              icon: Icons.weekend_rounded,
-              label: 'Seats',
-              value: '${room.seatCount} Seats',
-              pal: pal,
-            ),
-            _InfoRow(
-              icon: Icons.campaign_rounded,
-              label: 'Announcement',
-              value: room.announcement.isEmpty ? 'Koi announcement nahi' : room.announcement,
-              pal: pal,
-            ),
-          ],
+  void _openMusicPlayerPage() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RoomMusicPlayerScreen(
+          store: widget.store,
+          room: widget.room,
         ),
       ),
     );
   }
 
-  void _openRoomSettingsSheet() {
+  void _openRoomEditSheet() {
     final pal = OraPalette(widget.store.isDark);
     final room = widget.room;
     final mod = widget.store.canModerate(room);
     if (!mod) {
-      _toast('Room settings sirf Host ya Admin badal sakte hain');
+      _toast('Room edit sirf Host ya Admin kar sakte hain');
       return;
     }
     final titleCtrl = TextEditingController(text: room.title);
     final annCtrl = TextEditingController(text: room.announcement);
     int seats = room.seatCount;
+    String? pickedCoverB64 = room.coverB64;
 
     showModalBottomSheet<void>(
       context: context,
@@ -888,7 +767,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Room Settings',
+                'Room Edit',
                 style: TextStyle(
                   color: pal.ink,
                   fontSize: 18,
@@ -896,18 +775,68 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: titleCtrl,
-                style: TextStyle(color: pal.ink),
-                decoration: InputDecoration(
-                  labelText: 'Room Name',
-                  labelStyle: TextStyle(color: pal.muted),
-                  filled: true,
-                  fillColor: pal.cardAlt,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
+              Row(
+                children: [
+                  GestureDetector(
+                    onTap: () async {
+                      try {
+                        final x = await ImagePicker().pickImage(
+                          source: ImageSource.gallery,
+                          maxWidth: 720,
+                          imageQuality: 84,
+                        );
+                        if (x == null) return;
+                        final bytes = await x.readAsBytes();
+                        setS(() => pickedCoverB64 = base64Encode(bytes));
+                      } catch (e) {
+                        _toast('Room DP select nahi hui: $e');
+                      }
+                    },
+                    child: Stack(
+                      children: [
+                        AvatarWithFrame(
+                          name: room.title,
+                          photoB64: pickedCoverB64,
+                          photoUrl: room.photoUrl,
+                          size: 60,
+                        ),
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            width: 22,
+                            height: 22,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: OraColors.purple,
+                            ),
+                            child: const Icon(
+                              Icons.camera_alt_rounded,
+                              color: Colors.white,
+                              size: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: titleCtrl,
+                      style: TextStyle(color: pal.ink),
+                      decoration: InputDecoration(
+                        labelText: 'Room Name',
+                        labelStyle: TextStyle(color: pal.muted),
+                        filled: true,
+                        fillColor: pal.cardAlt,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
               TextField(
@@ -966,9 +895,12 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
                     title: titleCtrl.text,
                     announcement: annCtrl.text,
                     seatCount: seats,
+                    coverB64: pickedCoverB64 != room.coverB64
+                        ? pickedCoverB64
+                        : null,
                   );
                   Navigator.pop(ctx);
-                  _toast('Room settings update ho gayi');
+                  _toast('Room details update ho gayi');
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: OraColors.purple,
@@ -1500,7 +1432,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
                       children: [
                         Expanded(
                           child: GestureDetector(
-                            onTap: _openRoomInfoSheet,
+                            onTap: _openRoomProfileSheet,
                             child: Container(
                               padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
                               decoration: BoxDecoration(
@@ -1592,7 +1524,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
                         ),
                         const SizedBox(width: 8),
                         GestureDetector(
-                          onTap: _openMembersSheet,
+                          onTap: _openRoomProfileSheet,
                           child: Container(
                             height: 38,
                             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1690,58 +1622,178 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
 
                   const SizedBox(height: 8),
 
-                  // Live Chat Feed
+                  // Live Chat Feed (Entry patti overlays right over the chat section)
                   Expanded(
-                    child: ListView.builder(
-                      controller: _scrollCtrl,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
-                      itemCount: room.messages.length,
-                      itemBuilder: (_, i) {
-                        final m = room.messages[i];
-                        final bubbleItem = OraStore.findCatalogItem(m.bubbleId);
-                        final bubbleUrl = m.bubbleUrl ?? bubbleItem?.url;
-                        final ns = m.bubbleNineSlice ?? bubbleItem?.nineSlice;
+                    child: Stack(
+                      children: [
+                        ListView.builder(
+                          controller: _scrollCtrl,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
+                          itemCount: room.messages.length,
+                          itemBuilder: (_, i) {
+                            final m = room.messages[i];
+                            final bubbleItem =
+                                OraStore.findCatalogItem(m.bubbleId);
+                            final bubbleUrl = m.bubbleUrl ?? bubbleItem?.url;
+                            final ns =
+                                m.bubbleNineSlice ?? bubbleItem?.nineSlice;
 
-                        return Align(
-                          alignment: Alignment.centerLeft,
-                          child: GestureDetector(
-                            onTap: m.isSystem
-                                ? null
-                                : () => _openUserProfilePopup(m.senderName),
-                            child: NineSliceBubbleContainer(
-                              imageUrl: bubbleUrl,
-                              nineSlice: ns,
-                              isGift: m.isGift,
-                              isSystem: m.isSystem,
-                              child: RichText(
-                                text: TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: '${m.senderName}: ',
-                                      style: const TextStyle(
-                                        color: OraColors.goldLight,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 12.5,
-                                      ),
+                            return Align(
+                              alignment: Alignment.centerLeft,
+                              child: GestureDetector(
+                                onTap: m.isSystem
+                                    ? null
+                                    : () => _openUserProfilePopup(m.senderName),
+                                child: NineSliceBubbleContainer(
+                                  imageUrl: bubbleUrl,
+                                  nineSlice: ns,
+                                  isGift: m.isGift,
+                                  isSystem: m.isSystem,
+                                  child: RichText(
+                                    text: TextSpan(
+                                      children: [
+                                        TextSpan(
+                                          text: '${m.senderName}: ',
+                                          style: const TextStyle(
+                                            color: OraColors.goldLight,
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 12.5,
+                                          ),
+                                        ),
+                                        TextSpan(
+                                          text: m.text,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w500,
+                                            fontSize: 12.5,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    TextSpan(
-                                      text: m.text,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w500,
-                                        fontSize: 12.5,
-                                      ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        if (store.activeEntryEvent != null)
+                          Positioned(
+                            top: 4,
+                            left: 12,
+                            right: 12,
+                            child: IgnorePointer(
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween(begin: 1.0, end: 0.0),
+                                duration: const Duration(milliseconds: 420),
+                                curve: Curves.easeOutCubic,
+                                builder: (_, frac, child) => Transform.translate(
+                                  offset: Offset(frac * 220, 0),
+                                  child: child,
+                                ),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    gradient: OraColors.brandGrad,
+                                    borderRadius: BorderRadius.circular(99),
+                                    border: Border.all(
+                                      color: OraColors.goldLight,
+                                      width: 1.5,
                                     ),
-                                  ],
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: ac(OraColors.gold, 0.45),
+                                        blurRadius: 18,
+                                      ),
+                                    ],
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      AvatarWithFrame(
+                                        name: store.activeEntryEvent!.userName,
+                                        photoUrl:
+                                            store.activeEntryEvent!.userPhotoUrl,
+                                        frameUrl:
+                                            store.activeEntryEvent!.frameUrl,
+                                        size: 38,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Flexible(
+                                                  child: Text(
+                                                    store.activeEntryEvent!
+                                                        .userName,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      color: OraColors.goldLight,
+                                                      fontWeight: FontWeight.w900,
+                                                      fontSize: 13.5,
+                                                    ),
+                                                  ),
+                                                ),
+                                                if (store.activeEntryEvent!
+                                                        .vipLevel >=
+                                                    1) ...[
+                                                  const SizedBox(width: 6),
+                                                  Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 1,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      gradient:
+                                                          OraColors.goldGrad,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              99),
+                                                    ),
+                                                    child: Text(
+                                                      'VIP${store.activeEntryEvent!.vipLevel}',
+                                                      style: const TextStyle(
+                                                        color:
+                                                            Color(0xFF281500),
+                                                        fontSize: 9.5,
+                                                        fontWeight:
+                                                            FontWeight.w900,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ],
+                                            ),
+                                            const Text(
+                                              'Royal Entry ke saath room me aaye ✨',
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        );
-                      },
+                      ],
                     ),
                   ),
 
@@ -1855,12 +1907,6 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
                         ),
                         const SizedBox(width: 6),
                         _CircleRoomBtn(
-                          icon: Icons.music_note_rounded,
-                          active: store.agora.isMusicPlaying || room.music.isPlaying,
-                          onTap: _openMusicPlayerSheet,
-                        ),
-                        const SizedBox(width: 6),
-                        _CircleRoomBtn(
                           icon: Icons.grid_view_rounded,
                           active: true,
                           onTap: _openRoomMenuGrid,
@@ -1877,119 +1923,24 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
                   right: 0,
                   child: GiftBannerOverlay(event: store.activeGiftBanner!),
                 ),
-              if (store.activeEntryEvent != null) ...[
-                if (store.activeEntryEvent!.mediaUrl != null &&
-                    store.activeEntryEvent!.mediaUrl!.isNotEmpty)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: Container(
-                        color: ac(Colors.black, 0.22),
-                        alignment: Alignment.center,
-                        child: OraMediaView(
-                          url: store.activeEntryEvent!.mediaUrl!,
-                          mediaType: store.activeEntryEvent!.mediaType,
-                          width: MediaQuery.of(context).size.width * 0.92,
-                          height: MediaQuery.of(context).size.height * 0.65,
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                    ),
-                  ),
-                Positioned(
-                  top: 66,
-                  left: 16,
-                  right: 16,
+              if (store.activeEntryEvent != null &&
+                  store.activeEntryEvent!.mediaUrl != null &&
+                  store.activeEntryEvent!.mediaUrl!.isNotEmpty)
+                Positioned.fill(
                   child: IgnorePointer(
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 1.0, end: 0.0),
-                      duration: const Duration(milliseconds: 420),
-                      curve: Curves.easeOutCubic,
-                      builder: (_, frac, child) => Transform.translate(
-                        offset: Offset(frac * 220, 0),
-                        child: child,
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          gradient: OraColors.brandGrad,
-                          borderRadius: BorderRadius.circular(99),
-                          border: Border.all(color: OraColors.goldLight, width: 1.5),
-                          boxShadow: [
-                            BoxShadow(
-                              color: ac(OraColors.gold, 0.45),
-                              blurRadius: 18,
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            AvatarWithFrame(
-                              name: store.activeEntryEvent!.userName,
-                              photoUrl: store.activeEntryEvent!.userPhotoUrl,
-                              frameUrl: store.activeEntryEvent!.frameUrl,
-                              size: 40,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          store.activeEntryEvent!.userName,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: OraColors.goldLight,
-                                            fontWeight: FontWeight.w900,
-                                            fontSize: 13.5,
-                                          ),
-                                        ),
-                                      ),
-                                      if (store.activeEntryEvent!.vipLevel >= 1) ...[
-                                        const SizedBox(width: 6),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 1,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            gradient: OraColors.goldGrad,
-                                            borderRadius: BorderRadius.circular(99),
-                                          ),
-                                          child: Text(
-                                            'VIP${store.activeEntryEvent!.vipLevel}',
-                                            style: const TextStyle(
-                                              color: Color(0xFF281500),
-                                              fontSize: 9.5,
-                                              fontWeight: FontWeight.w900,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                  const Text(
-                                    'Royal Entry ke saath room me aaye ✨',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                    child: Container(
+                      color: ac(Colors.black, 0.22),
+                      alignment: Alignment.center,
+                      child: OraMediaView(
+                        url: store.activeEntryEvent!.mediaUrl!,
+                        mediaType: store.activeEntryEvent!.mediaType,
+                        width: MediaQuery.of(context).size.width * 0.92,
+                        height: MediaQuery.of(context).size.height * 0.65,
+                        fit: BoxFit.contain,
                       ),
                     ),
                   ),
                 ),
-              ],
             ],
           ),
         ),
@@ -2109,65 +2060,6 @@ class _PopupActionTile extends StatelessWidget {
                 color: pal.ink,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final OraPalette pal;
-  final VoidCallback? onTap;
-
-  const _InfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.pal,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-        decoration: BoxDecoration(
-          color: pal.cardAlt,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: pal.border),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: pal.accent, size: 19),
-            const SizedBox(width: 10),
-            Text(
-              label,
-              style: TextStyle(
-                color: pal.muted,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
-            ),
-            const Spacer(),
-            Flexible(
-              child: Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: pal.ink,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
-                ),
               ),
             ),
           ],

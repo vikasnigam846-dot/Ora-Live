@@ -44,6 +44,41 @@ void main() {
     expect(int.parse(store.activeRoom!.id) >= 100000, isTrue);
     expect(find.text('Seat 3'), findsOneWidget);
 
+    // Bottom room bar has no standalone music note button; Menu grid opens Music Player
+    expect(find.byIcon(Icons.music_note_rounded), findsNothing);
+    await tester.tap(find.byIcon(Icons.grid_view_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Music Player'), findsOneWidget);
+    expect(find.text('Wallpapers'), findsOneWidget);
+    expect(find.text('Clear Chat'), findsOneWidget);
+    expect(find.text('Settings'), findsNothing);
+    expect(find.text('Room Info'), findsNothing);
+    expect(find.text('Minimize'), findsNothing);
+    expect(find.text('Members'), findsNothing);
+    expect(find.text('Room Lock'), findsNothing);
+    expect(find.text('Gifts'), findsNothing);
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+
+    // Tapping Room DP opens Members, Edit Room & Room Lock together
+    await tester.tap(find.text('Ora Real Mehfil').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Room'), findsOneWidget);
+    expect(find.text('Room Lock'), findsOneWidget);
+    expect(find.textContaining('Members ('), findsOneWidget);
+    await tester.tapAt(const Offset(20, 40));
+    await tester.pumpAndSettle();
+
+    // Sequential playlist queue check
+    store.addCustomPickedSongs(const [
+      LocalSong(id: 'picked_2', title: 'Track Two', artist: 'B', durationMs: 12000, uri: '/sdcard/Music/2.mp3', path: '/sdcard/Music/2.mp3'),
+      LocalSong(id: 'picked_1', title: 'Track One', artist: 'A', durationMs: 10000, uri: '/sdcard/Music/1.mp3', path: '/sdcard/Music/1.mp3'),
+    ]);
+    expect(store.deviceSongs.length, 2);
+    store.currentSong = store.deviceSongs.first;
+    await store.playNextSong(fromAutoComplete: true);
+    expect(store.currentSong?.title, store.deviceSongs[1].title);
+
     // 4. Take empty seat & send gift -> Gift Wall tracks received gifts
     final err = store.tapSeat(store.activeRoom!, 3);
     expect(err, isNull);

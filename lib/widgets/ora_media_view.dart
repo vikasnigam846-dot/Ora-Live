@@ -272,7 +272,10 @@ class _NineSliceBubbleContainerState extends State<NineSliceBubbleContainer> {
     final kind = hasUrl ? inferMediaTypeFromUrl(url) : 'none';
     final img = _decodedImage;
     final pad = widget.padding ??
-        const EdgeInsets.symmetric(horizontal: 15, vertical: 9);
+        EdgeInsets.symmetric(
+          horizontal: (hasUrl && img != null) ? 16 : 14,
+          vertical: (hasUrl && img != null) ? 10 : 8,
+        );
 
     if (hasUrl && kind != 'image') {
       return Container(

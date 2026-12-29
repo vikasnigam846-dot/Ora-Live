@@ -21,11 +21,14 @@ class OraAgoraService {
   int musicPositionMs = 0;
   int musicDurationMs = 0;
   int musicVolume = 65;
+  bool _suppressCompletion = false;
+  Timer? _musicTickTimer;
 
   final Set<int> activeSpeakerUids = {};
 
   void Function()? onSpeakersChanged;
   void Function()? onMusicChanged;
+  void Function()? onSongCompleted;
 
   static int numericUidFromString(String uid) {
     final parsed = int.tryParse(uid);
@@ -105,17 +108,31 @@ class OraAgoraService {
             },
             onAudioMixingStateChanged: (state, reason) {
               if (state == AudioMixingStateType.audioMixingStatePlaying) {
+                _suppressCompletion = false;
                 isMusicPlaying = true;
                 isMusicPaused = false;
+                _startMusicTick();
                 _refreshSongDuration();
               } else if (state == AudioMixingStateType.audioMixingStatePaused) {
                 isMusicPlaying = true;
                 isMusicPaused = true;
+                _stopMusicTick();
               } else if (state == AudioMixingStateType.audioMixingStateStopped ||
                   state == AudioMixingStateType.audioMixingStateFailed) {
+                final shouldAdvance =
+                    !_suppressCompletion &&
+                    state == AudioMixingStateType.audioMixingStateStopped &&
+                    currentSongPath != null;
+                _suppressCompletion = false;
                 isMusicPlaying = false;
                 isMusicPaused = false;
                 musicPositionMs = 0;
+                _stopMusicTick();
+                onMusicChanged?.call();
+                if (shouldAdvance) {
+                  onSongCompleted?.call();
+                }
+                return;
               }
               onMusicChanged?.call();
             },
@@ -214,10 +231,16 @@ class OraAgoraService {
       return 'Pehle voice room se connect ho jaayein.';
     }
     try {
+      _suppressCompletion = isMusicPlaying;
+      try {
+        await _engine!.stopAudioMixing();
+      } catch (_) {}
       currentSongTitle = title;
       currentSongPath = filePath;
+      musicPositionMs = 0;
       isMusicPlaying = true;
       isMusicPaused = false;
+      _suppressCompletion = false;
       await _engine!.startAudioMixing(
         filePath: filePath,
         loopback: false,
@@ -225,9 +248,11 @@ class OraAgoraService {
       );
       await _engine!.adjustAudioMixingVolume(musicVolume);
       await _refreshSongDuration();
+      _startMusicTick();
       onMusicChanged?.call();
       return null;
     } catch (e) {
+      _suppressCompletion = false;
       return 'Song play nahi ho saka: $e';
     }
   }
@@ -238,24 +263,49 @@ class OraAgoraService {
       if (isMusicPaused) {
         await _engine!.resumeAudioMixing();
         isMusicPaused = false;
+        _startMusicTick();
       } else {
         await _engine!.pauseAudioMixing();
         isMusicPaused = true;
+        _stopMusicTick();
       }
       onMusicChanged?.call();
     } catch (_) {}
   }
 
   Future<void> stopMusic() async {
+    _stopMusicTick();
     if (_engine == null) return;
+    _suppressCompletion = true;
     try {
       await _engine!.stopAudioMixing();
     } catch (_) {}
     isMusicPlaying = false;
     isMusicPaused = false;
     musicPositionMs = 0;
+    musicDurationMs = 0;
     currentSongTitle = null;
+    currentSongPath = null;
     onMusicChanged?.call();
+  }
+
+  void _startMusicTick() {
+    _stopMusicTick();
+    _musicTickTimer = Timer.periodic(const Duration(milliseconds: 500), (_) async {
+      if (_engine == null || !isMusicPlaying || isMusicPaused) return;
+      try {
+        final pos = await _engine!.getAudioMixingCurrentPosition();
+        if (pos >= 0) {
+          musicPositionMs = pos;
+          onMusicChanged?.call();
+        }
+      } catch (_) {}
+    });
+  }
+
+  void _stopMusicTick() {
+    _musicTickTimer?.cancel();
+    _musicTickTimer = null;
   }
 
   Future<void> seekMusic(int posMs) async {
