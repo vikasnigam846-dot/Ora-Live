@@ -1212,8 +1212,7 @@ fun RoomScreen(
             }
         }
 
-        // Compute dynamic gift trajectory coordinates (sender origin, exact 220.dp center screen SVGA stage, targets)
-        val svgaStageSizeDp = 220.dp
+        // Compute dynamic gift trajectory coordinates (sender origin, targets)
         val svgaStageCenterOffset = Offset(rootSizePx.width / 2f, rootSizePx.height / 2f)
         val mp4StageCenterOffset = Offset(rootSizePx.width * 0.5f, rootSizePx.height * 0.48f)
 
@@ -1255,11 +1254,10 @@ fun RoomScreen(
             }
         }
 
-        // Phase 1B: Gift Stage Playback (SVGA = exact 220.dp dead-center on screen; MP4/IMAGE = full screen)
+        // Phase 1B: Gift Stage Playback (all gifts full screen)
         if (activeStageGift != null) {
             GiftStageCenterPlayer(
                 stageGift = activeStageGift,
-                svgaBoxSize = svgaStageSizeDp,
                 onCompleted = onStageGiftCompleted,
                 modifier = Modifier
                     .fillMaxSize()

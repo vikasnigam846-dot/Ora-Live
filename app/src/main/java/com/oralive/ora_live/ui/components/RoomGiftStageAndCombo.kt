@@ -302,14 +302,13 @@ fun GiftLaunchToStageOverlay(
 
 /**
  * Phase 1B: Gift animation stage.
- * - SVGA gifts: square box = exact 220.dp dead-center on screen.
- * - MP4 / IMAGE gifts: full screen.
+ * - All gifts (SVGA, MP4, IMAGE): full screen.
+ *   SVGA uses CENTER_CROP so it fills the screen edge-to-edge (no distortion).
  * No glow, gradient circle, tint, or shadow is added.
  */
 @Composable
 fun GiftStageCenterPlayer(
     stageGift: ActiveStageGift,
-    svgaBoxSize: Dp,
     onCompleted: (succeeded: Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -429,16 +428,15 @@ fun GiftStageCenterPlayer(
         androidx.compose.runtime.key(stageGift.id) {
             when (gift.mediaType) {
                 GiftMediaType.SVGA -> {
-                    // Square SVGA stage at exact 220.dp in the center of the screen
+                    // SVGA gift plays full screen, cropped to fill (CENTER_CROP: no distortion)
                     Box(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(svgaBoxSize),
+                        modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
                         SvgaFrameView(
                             svgaSource = gift.mediaUrl,
                             loops = 1,
+                            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP,
                             onFinished = { svgaPlaybackFinished = true },
                             onError = { failedFile -> svgaErrorSource = failedFile },
                             modifier = Modifier.fillMaxSize()
