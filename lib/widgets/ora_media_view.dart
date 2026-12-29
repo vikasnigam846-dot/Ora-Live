@@ -41,19 +41,24 @@ class OraMediaView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final kind = mediaType ?? inferMediaTypeFromUrl(url);
+    final cleanUrl = url.trim();
+    if (cleanUrl.isEmpty ||
+        (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://'))) {
+      return placeholder ?? const SizedBox.shrink();
+    }
+    final kind = mediaType ?? inferMediaTypeFromUrl(cleanUrl);
     Widget inner;
     switch (kind) {
       case 'mp4':
       case 'webm':
-        inner = _OraVideoLayer(url: url, fit: fit);
+        inner = _OraVideoLayer(url: cleanUrl, fit: fit);
         break;
       case 'svga':
-        inner = SVGAEasyPlayer(resUrl: url, fit: fit);
+        inner = SVGAEasyPlayer(resUrl: cleanUrl, fit: fit);
         break;
       case 'lottie':
         inner = Lottie.network(
-          url,
+          cleanUrl,
           fit: fit,
           repeat: true,
           errorBuilder: (_, __, ___) =>
@@ -62,7 +67,7 @@ class OraMediaView extends StatelessWidget {
         break;
       default:
         inner = Image.network(
-          url,
+          cleanUrl,
           fit: fit,
           gaplessPlayback: true,
           errorBuilder: (_, __, ___) =>

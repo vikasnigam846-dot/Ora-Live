@@ -981,6 +981,9 @@ class OraStore extends ChangeNotifier {
       room.adminNames.contains(user.uid);
 
   String? tapSeat(VoiceRoom room, int seatIndex) {
+    if (seatIndex < 0 || seatIndex >= room.seats.length) {
+      return null;
+    }
     final seat = room.seats[seatIndex];
     if (seat.isLocked) {
       return 'Yeh seat lock hai.';
@@ -1066,7 +1069,7 @@ class OraStore extends ChangeNotifier {
           if (micMuted) s.isSpeaking = false;
         }
       }
-      if (seatIndex >= 0) {
+      if (cloudEnabled && seatIndex >= 0) {
         unawaited(
           cloud.postRoomAction(r.id, 'seat', {
             'op': 'mute',
@@ -1077,13 +1080,13 @@ class OraStore extends ChangeNotifier {
         );
       }
     }
-    unawaited(agora.setMicMuted(micMuted, onSeat: onSeat));
+    if (cloudEnabled) unawaited(agora.setMicMuted(micMuted, onSeat: onSeat));
     notifyListeners();
   }
 
   void toggleSpeaker() {
     speakerMuted = !speakerMuted;
-    unawaited(agora.setSpeakerMuted(speakerMuted));
+    if (cloudEnabled) unawaited(agora.setSpeakerMuted(speakerMuted));
     notifyListeners();
   }
 

@@ -283,10 +283,14 @@ class OraCloudService {
       }
     });
 
-    final seats = ((j['seats'] as List?) ?? [])
+    final seatCount = (j['seatCount'] as num?)?.toInt() ?? 8;
+    var seats = ((j['seats'] as List?) ?? [])
         .whereType<Map<String, dynamic>>()
         .map(RoomSeat.fromJson)
         .toList();
+    if (seats.isEmpty) {
+      seats = List.generate(seatCount + 1, (i) => RoomSeat(index: i));
+    }
     final msgs = ((j['messages'] as List?) ?? [])
         .whereType<Map<String, dynamic>>()
         .map(RoomMessage.fromJson)
@@ -304,7 +308,7 @@ class OraCloudService {
       hostName: (j['hostName'] as String?) ?? 'Host',
       category: (j['category'] as String?) ?? 'Live',
       announcement: (j['announcement'] as String?) ?? '',
-      seatCount: (j['seatCount'] as num?)?.toInt() ?? 8,
+      seatCount: seatCount,
       themeIndex: (j['themeIndex'] as num?)?.toInt() ?? 0,
       wallpaperUrl: j['wallpaperUrl'] as String?,
       wallpaperMediaType: j['wallpaperMediaType'] as String?,

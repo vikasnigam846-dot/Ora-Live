@@ -754,15 +754,19 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
                 const SizedBox(height: 10),
                 ElevatedButton.icon(
                   onPressed: () async {
-                    final f = await FilePicker.pickFile(
-                      type: FileType.audio,
-                    );
-                    if (f != null && f.path != null) {
-                      final err = await agora.playDeviceSong(
-                        filePath: f.path!,
-                        title: f.name,
+                    try {
+                      final f = await FilePicker.pickFile(
+                        type: FileType.audio,
                       );
-                      if (err != null) _toast(err);
+                      if (f != null && f.path != null) {
+                        final err = await agora.playDeviceSong(
+                          filePath: f.path!,
+                          title: f.name,
+                        );
+                        if (err != null) _toast(err);
+                      }
+                    } catch (e) {
+                      _toast('Audio file select nahi ho saki: $e');
                     }
                   },
                   style: ElevatedButton.styleFrom(
@@ -1436,7 +1440,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
     final hasWallpaper =
         room.wallpaperUrl != null && room.wallpaperUrl!.isNotEmpty;
 
-    final hostSeat = room.seats.first;
+    final hostSeat = room.seats.isNotEmpty ? room.seats.first : RoomSeat(index: 0);
     final guestSeats = room.seats.skip(1).toList();
 
     return Scaffold(
@@ -1873,7 +1877,8 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
                       ),
                       child: Row(
                         children: [
-                          if (store.activeEntryEvent!.mediaUrl != null)
+                          if (store.activeEntryEvent!.mediaUrl != null &&
+                              store.activeEntryEvent!.mediaUrl!.isNotEmpty)
                             OraMediaView(
                               url: store.activeEntryEvent!.mediaUrl!,
                               mediaType: store.activeEntryEvent!.mediaType,

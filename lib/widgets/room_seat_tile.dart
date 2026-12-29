@@ -128,7 +128,9 @@ class RoomSeatTile extends StatelessWidget {
             ),
             child: Text(
               occupied
-                  ? seat.occupantName!
+                  ? ((seat.occupantName != null && seat.occupantName!.isNotEmpty)
+                      ? seat.occupantName!
+                      : (seat.occupantUid ?? 'User'))
                   : (isHostSeat
                       ? 'Host'
                       : (seat.isLocked ? 'Locked' : 'Seat ${seat.index}')),
