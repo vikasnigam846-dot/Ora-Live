@@ -2,241 +2,43 @@ name: Build Ora Live APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ main, master ]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build-apk:
+  build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java 21
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
-          java-version: "21"
+          java-version: "17"
 
-      - name: Setup Gradle Cache
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
         with:
-          channel: "stable"
-          cache: true
+          gradle-version: "8.9"
 
-      - name: Generate Android wrapper & manifest config
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          GS_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
-        run: |
-          flutter create --platforms=android --org com.oralive --project-name ora_live .
-          if [ -n "$KEYSTORE_B64" ]; then
-            printf "%s" "$KEYSTORE_B64" | base64 -d > android/app/oralive-debug.jks
-            echo "Decoded fixed debug keystore:"
-            keytool -list -v -keystore android/app/oralive-debug.jks -storepass "$KEYSTORE_PASS" | grep -E "Alias name:|SHA1:|SHA256:" || true
-          fi
-          if [ -n "$GS_JSON_B64" ]; then
-            printf "%s" "$GS_JSON_B64" | base64 -d > android/app/google-services.json
-            echo "Decoded google-services.json from secret."
-          fi
-          python3 - <<'PY'
-          import os, pathlib, re
-
-          manifest_path = pathlib.Path("android/app/src/main/AndroidManifest.xml")
-          xml = manifest_path.read_text(encoding="utf-8")
-
-          perms = [
-              "android.permission.INTERNET",
-              "android.permission.RECORD_AUDIO",
-              "android.permission.MODIFY_AUDIO_SETTINGS",
-              "android.permission.ACCESS_NETWORK_STATE",
-              "android.permission.ACCESS_WIFI_STATE",
-              "android.permission.BLUETOOTH",
-              "android.permission.BLUETOOTH_CONNECT",
-              "android.permission.READ_MEDIA_AUDIO",
-              "android.permission.READ_EXTERNAL_STORAGE",
-          ]
-          perm_tags = "\n".join(f'    <uses-permission android:name="{p}"/>' for p in perms)
-          if "RECORD_AUDIO" not in xml:
-              xml = xml.replace("<application", perm_tags + "\n    <application", 1)
-
-          xml = re.sub(r'android:label="[^"]+"', 'android:label="Ora Live"', xml, count=1)
-          manifest_path.write_text(xml, encoding="utf-8")
-          print("Updated AndroidManifest.xml")
-
-          src_act = pathlib.Path("scripts/MainActivity.kt")
-          main_act = pathlib.Path("android/app/src/main/kotlin/com/oralive/ora_live/MainActivity.kt")
-          if src_act.exists() and main_act.exists():
-              main_act.write_text(src_act.read_text(encoding="utf-8"), encoding="utf-8")
-              print("Updated MainActivity.kt with native MediaStore audio channel")
-
-          # Ensure Android library plugins (e.g. agora_rtc_engine) match :app compileSdk
-          root_kts = pathlib.Path("android/build.gradle.kts")
-          if root_kts.exists():
-              rk = root_kts.read_text(encoding="utf-8")
-              hook = (
-                  '\nsubprojects {\n'
-                  '    if (name != "app" && !state.executed) {\n'
-                  '        afterEvaluate {\n'
-                  '            val lib = extensions.findByName("android") as? com.android.build.gradle.LibraryExtension\n'
-                  '            val appSdk = (rootProject.project(":app").extensions.findByName("android") as? com.android.build.gradle.BaseExtension)?.compileSdkVersion\n'
-                  '            if (lib != null && appSdk != null && (lib.compileSdk ?: 0) < 35) {\n'
-                  '                lib.compileSdkVersion(appSdk)\n'
-                  '            }\n'
-                  '        }\n'
-                  '    }\n'
-                  '}\n'
-              )
-              if "LibraryExtension" not in rk:
-                  if "evaluationDependsOn" in rk:
-                      rk = rk.replace("subprojects {\n    project.evaluationDependsOn", hook + "\nsubprojects {\n    project.evaluationDependsOn", 1)
-                  else:
-                      rk += hook
-                  root_kts.write_text(rk, encoding="utf-8")
-                  print("Updated android/build.gradle.kts with plugin compileSdk sync")
-
-          # Add Google Services plugin declaration in settings.gradle(.kts)
-          for sp in [pathlib.Path("android/settings.gradle.kts"), pathlib.Path("android/settings.gradle")]:
-              if sp.exists():
-                  st = sp.read_text(encoding="utf-8")
-                  if "com.google.gms.google-services" not in st and "plugins {" in st:
-                      line = '    id("com.google.gms.google-services") version "4.4.2" apply false\n' if sp.name.endswith(".kts") else '    id "com.google.gms.google-services" version "4.4.2" apply false\n'
-                      st = st.replace("plugins {\n", "plugins {\n" + line, 1)
-                      sp.write_text(st, encoding="utf-8")
-                      print(f"Updated {sp}")
-
-          src_pro = pathlib.Path("scripts/proguard-rules.pro")
-          dst_pro = pathlib.Path("android/app/proguard-rules.pro")
-          if src_pro.exists():
-              dst_pro.write_text(src_pro.read_text(encoding="utf-8"), encoding="utf-8")
-              print("Copied proguard-rules.pro")
-
-          has_ks = pathlib.Path("android/app/oralive-debug.jks").exists()
-          has_gs = pathlib.Path("android/app/google-services.json").exists()
-          ks_pass = os.environ.get("KEYSTORE_PASS", "")
-          key_alias = os.environ.get("KEY_ALIAS", "")
-          key_pass = os.environ.get("KEY_PASS", "")
-
-          app_kts = pathlib.Path("android/app/build.gradle.kts")
-          app_grv = pathlib.Path("android/app/build.gradle")
-          if app_kts.exists():
-              g = app_kts.read_text(encoding="utf-8")
-              g = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 23", g)
-              if has_ks:
-                  ks_entry = (
-                      '        getByName("debug") {\n'
-                      '            storeFile = file("oralive-debug.jks")\n'
-                      f'            storePassword = "{ks_pass}"\n'
-                      f'            keyAlias = "{key_alias}"\n'
-                      f'            keyPassword = "{key_pass}"\n'
-                      '        }\n'
-                  )
-                  if re.search(r"signingConfigs\s*\{", g):
-                      g = re.sub(r"signingConfigs\s*\{", "signingConfigs {\n" + ks_entry, g, count=1)
-                  elif re.search(r"buildTypes\s*\{", g):
-                      g = re.sub(
-                          r"buildTypes\s*\{",
-                          "signingConfigs {\n" + ks_entry + "    }\n\n    buildTypes {\n        getByName(\"debug\") {\n            signingConfig = signingConfigs.getByName(\"debug\")\n        }",
-                          g,
-                          count=1,
-                      )
-              release_cfg = (
-                  '        release {\n'
-                  '            signingConfig = signingConfigs.getByName("debug")\n'
-                  '            isMinifyEnabled = true\n'
-                  '            isShrinkResources = true\n'
-                  '            proguardFiles(\n'
-                  '                getDefaultProguardFile("proguard-android-optimize.txt"),\n'
-                  '                "proguard-rules.pro"\n'
-                  '            )\n'
-                  '        }'
-              )
-              if re.search(r"release\s*\{[^}]*\}", g, flags=re.S):
-                  g = re.sub(r"release\s*\{[^}]*\}", release_cfg.strip(), g, count=1, flags=re.S)
-              pkg_cfg = (
-                  '\nandroid {\n'
-                  '    packaging {\n'
-                  '        jniLibs {\n'
-                  '            useLegacyPackaging = true\n'
-                  '            excludes += listOf(\n'
-                  '                "**/libagora_lip_sync_extension.so",\n'
-                  '                "**/libagora_clear_vision_extension.so",\n'
-                  '                "**/libagora_spatial_audio_extension.so",\n'
-                  '                "**/libagora_face_capture_extension.so",\n'
-                  '                "**/libagora_segmentation_extension.so",\n'
-                  '                "**/libagora_audio_beauty_extension.so",\n'
-                  '                "**/libagora_ai_echo_cancellation_extension.so",\n'
-                  '                "**/libagora_ai_noise_suppression_extension.so",\n'
-                  '                "**/libagora_content_inspect_extension.so",\n'
-                  '                "**/libagora_video_quality_analyzer_extension.so",\n'
-                  '                "**/libagora_video_av1_encoder_extension.so",\n'
-                  '                "**/libagora_face_detection_extension.so",\n'
-                  '                "**/libagora_video_encoder_extension.so",\n'
-                  '                "**/libagora_screen_capture_extension.so",\n'
-                  '                "**/libagora_video_decoder_extension.so",\n'
-                  '                "**/libiris_rendering_android.so"\n'
-                  '            )\n'
-                  '        }\n'
-                  '    }\n'
-                  '}\n'
-              )
-              if "useLegacyPackaging" not in g:
-                  g += pkg_cfg
-              if has_gs and "com.google.gms.google-services" not in g:
-                  g += '\napply(plugin = "com.google.gms.google-services")\n'
-              app_kts.write_text(g, encoding="utf-8")
-              print(f"Updated {app_kts} (minSdk=23, keystore={has_ks}, googleServices={has_gs}, slimVoice=True)")
-          elif app_grv.exists():
-              g = app_grv.read_text(encoding="utf-8")
-              g = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 23", g)
-              g = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 23", g)
-              if has_ks:
-                  ks_entry = (
-                      '        debug {\n'
-                      '            storeFile file("oralive-debug.jks")\n'
-                      f'            storePassword "{ks_pass}"\n'
-                      f'            keyAlias "{key_alias}"\n'
-                      f'            keyPassword "{key_pass}"\n'
-                      '        }\n'
-                  )
-                  if re.search(r"signingConfigs\s*\{", g):
-                      g = re.sub(r"signingConfigs\s*\{", "signingConfigs {\n" + ks_entry, g, count=1)
-                  elif re.search(r"buildTypes\s*\{", g):
-                      g = re.sub(
-                          r"buildTypes\s*\{",
-                          "signingConfigs {\n" + ks_entry + "    }\n\n    buildTypes {\n        getByName(\"debug\") {\n            signingConfig = signingConfigs.getByName(\"debug\")\n        }",
-                          g,
-                          count=1,
-                      )
-              if has_gs and "com.google.gms.google-services" not in g:
-                  g += "\napply plugin: 'com.google.gms.google-services'\n"
-              app_grv.write_text(g, encoding="utf-8")
-              print(f"Updated {app_grv} (minSdk=23, keystore={has_ks}, googleServices={has_gs})")
-          PY
-
-      - name: Generate Ora Live launcher icons
+      - name: Generate Ora Live Launcher Icons
         run: |
           python3 -m pip install --quiet pillow
           python3 - <<'PY'
           import os
           from PIL import Image, ImageDraw
 
-          src = Image.open("assets/images/ora_logo.png").convert("RGBA")
+          src = Image.open("app/src/main/res/drawable-nodpi/ora_live_logo.png").convert("RGBA")
           w, h = src.size
           s = min(w, h)
           src = src.crop(((w - s) // 2, (h - s) // 2, (w + s) // 2, (h + s) // 2))
 
-          res_dir = "android/app/src/main/res"
+          res_dir = "app/src/main/res"
           densities = {
               "mipmap-mdpi": 48,
               "mipmap-hdpi": 72,
@@ -259,58 +61,39 @@ jobs:
               rd = Image.new("RGBA", (sz, sz), (0, 0, 0, 0))
               rd.paste(bg, (0, 0), mask)
               rd.save(os.path.join(out, "ic_launcher_round.png"), "PNG")
-          print("Generated Ora Live launcher icons")
+          print("Generated Ora Live mipmap icons from ora_live_logo.png")
           PY
 
-      - name: Fetch packages
-        run: flutter pub get
-
-      - name: Analyze Dart code
-        run: flutter analyze
-
-      - name: Run Flutter tests
-        run: flutter test
-
-      - name: Build Debug and Release APKs
+      - name: Prepare Signing Keystore & Firebase Config from Secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GS_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
-          DART_DEFINES_ARGS=()
-          if [ -f android/app/google-services.json ]; then
-            eval "$(python3 - <<'PY'
-          import json, shlex
-          d = json.load(open("android/app/google-services.json"))
-          pi = d.get("project_info", {})
-          c = (d.get("client") or [{}])[0]
-          ci = c.get("client_info", {})
-          api_key = ((c.get("api_key") or [{}])[0]).get("current_key", "")
-          web_cid = ""
-          for oc in c.get("oauth_client") or []:
-              if oc.get("client_type") == 3 and oc.get("client_id"):
-                  web_cid = oc["client_id"]
-                  break
-          vals = {
-              "FIREBASE_API_KEY": api_key,
-              "FIREBASE_APP_ID": ci.get("mobilesdk_app_id", ""),
-              "FIREBASE_MESSAGING_SENDER_ID": pi.get("project_number", ""),
-              "FIREBASE_PROJECT_ID": pi.get("project_id", ""),
-              "FIREBASE_STORAGE_BUCKET": pi.get("storage_bucket", ""),
-              "FIREBASE_DATABASE_URL": pi.get("firebase_url", ""),
-              "GOOGLE_WEB_CLIENT_ID": web_cid,
-          }
-          for k, v in vals.items():
-              if v:
-                  print(f"DART_DEFINES_ARGS+=({shlex.quote('--dart-define=' + k + '=' + v)})")
-          PY
-          )"
-            echo "Loaded ${#DART_DEFINES_ARGS[@]} Firebase dart-define entries from google-services.json"
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf "%s" "$KEYSTORE_B64" | base64 -d > "${{ github.workspace }}/app/oralive-signing.jks"
+            echo "Fixed signing keystore ready:"
+            keytool -list -v -keystore "${{ github.workspace }}/app/oralive-signing.jks" -storepass "$KEYSTORE_PASS" | grep -E "Alias name:|SHA1:|SHA256:" || true
           fi
-          flutter build apk --debug --target-platform android-arm64 "${DART_DEFINES_ARGS[@]}"
-          flutter build apk --release --target-platform android-arm64 "${DART_DEFINES_ARGS[@]}"
+          if [ -n "$GS_JSON_B64" ]; then
+            printf "%s" "$GS_JSON_B64" | base64 -d > "${{ github.workspace }}/app/google-services.json"
+            echo "Decoded google-services.json from secret."
+          fi
+
+      - name: Build Debug and Release APKs (Pure Kotlin)
+        env:
+          KEYSTORE_FILE: ${{ github.workspace }}/app/oralive-signing.jks
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          gradle assembleDebug assembleRelease --no-daemon
           mkdir -p dist
-          cp build/app/outputs/apk/debug/app-debug.apk dist/ora-live-debug.apk
-          cp build/app/outputs/apk/release/app-release.apk dist/ora-live-release.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/ora-live-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/ora-live-release.apk
           ls -lh dist/
 
-      - name: Verify APK Signing, Native Deps & Write Summary
+      - name: Verify APK Signing, Native Deps, Sizes & Write Summary
         run: |
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           APKSIGNER=$(find "$SDK_DIR/build-tools" -name "apksigner" 2>/dev/null | sort -V | tail -n 1 || true)
@@ -328,18 +111,53 @@ jobs:
             }
           done
 
+          python3 - <<'EOF'
+          import zipfile, os
+          from collections import defaultdict
+
+          for label, path in [
+              ("DEBUG APK", "dist/ora-live-debug.apk"),
+              ("RELEASE APK (minified + shrunk)", "dist/ora-live-release.apk"),
+          ]:
+              size_b = os.path.getsize(path)
+              print(f"\n=== {label}: {size_b / (1024 * 1024):.2f} MB ({size_b} bytes) ===")
+              cats = defaultdict(int)
+              abis = defaultdict(int)
+              libs = defaultdict(int)
+              with zipfile.ZipFile(path) as z:
+                  for i in z.infolist():
+                      c = i.compress_size
+                      fn = i.filename
+                      if fn.startswith("lib/"):
+                          parts = fn.split("/")
+                          cats["native libs (lib/)"] += c
+                          if len(parts) > 1:
+                              abis[parts[1]] += c
+                          libs[parts[-1]] += c
+                      elif fn.startswith("assets/"):
+                          cats["assets/"] += c
+                      elif fn.endswith(".dex"):
+                          cats["classes*.dex"] += c
+                      elif fn.startswith("res/"):
+                          cats["res/"] += c
+                      else:
+                          cats["other (arsc, manifest, meta)"] += c
+              for k, v in sorted(cats.items(), key=lambda x: -x[1]):
+                  print(f"  {k}: {v/(1024*1024):.2f} MB")
+              print("  ABIs:", {k: f"{v/(1024*1024):.2f} MB" for k, v in sorted(abis.items())})
+              print("  Top .so:", [(k, f"{v/(1024*1024):.2f} MB") for k, v in sorted(libs.items(), key=lambda x: -x[1])[:10]])
+          EOF
+
           mkdir -p dist/_so_check
           unzip -p dist/ora-live-release.apk lib/arm64-v8a/libagora-rtc-sdk.so > dist/_so_check/libagora-rtc-sdk.so
-          unzip -p dist/ora-live-release.apk lib/arm64-v8a/libAgoraRtcWrapper.so > dist/_so_check/libAgoraRtcWrapper.so
-          echo "=== Dynamic NEEDED libs ==="
+          echo "=== Dynamic NEEDED libs of libagora-rtc-sdk.so ==="
           readelf -d dist/_so_check/libagora-rtc-sdk.so | grep NEEDED || true
-          readelf -d dist/_so_check/libAgoraRtcWrapper.so | grep NEEDED || true
           rm -rf dist/_so_check
 
           DBG_MB=$(awk "BEGIN {printf \"%.1f MB\", $(stat -c%s dist/ora-live-debug.apk)/1048576}")
           REL_MB=$(awk "BEGIN {printf \"%.1f MB\", $(stat -c%s dist/ora-live-release.apk)/1048576}")
           {
-            echo "### Ora Live Build Summary"
+            echo "### Ora Live Pure Kotlin Build Summary"
             echo "| Build Type | File | Size | Signer SHA-1 |"
             echo "| --- | --- | --- | --- |"
             echo "| Debug APK | \`ora-live-debug.apk\` | $DBG_MB | \`81f3abb9...\` |"
@@ -373,7 +191,7 @@ jobs:
         with:
           tag_name: latest-release
           name: "Ora Live APK (Latest)"
-          body: "Direct APK downloads (no zip). Install ora-live-release.apk (~30-40 MB, arm64-v8a) on your Android phone."
+          body: "Pure Kotlin + Jetpack Compose direct APK downloads (no zip)."
           prerelease: true
           files: |
             dist/ora-live-release.apk

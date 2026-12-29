@@ -1,17 +1,16 @@
-.dart_tool/
-.packages
-.pub-cache/
-.pub/
+# Native Android Kotlin / Gradle
+.gradle/
+local.properties
 build/
 dist/
-android/
-ios/
-linux/
-macos/
-windows/
-web/
+.idea/
 *.iml
-*.log
+*.apk
+*.aab
 *.jks
+*.keystore
 google-services.json
 .DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
