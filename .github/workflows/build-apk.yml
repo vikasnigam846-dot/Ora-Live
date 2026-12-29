@@ -1,4 +1,4 @@
-name: Build Ora Live Debug APK
+name: Build Ora Live APK
 
 on:
   push:
@@ -112,6 +112,12 @@ jobs:
                       sp.write_text(st, encoding="utf-8")
                       print(f"Updated {sp}")
 
+          src_pro = pathlib.Path("scripts/proguard-rules.pro")
+          dst_pro = pathlib.Path("android/app/proguard-rules.pro")
+          if src_pro.exists():
+              dst_pro.write_text(src_pro.read_text(encoding="utf-8"), encoding="utf-8")
+              print("Copied proguard-rules.pro")
+
           has_ks = pathlib.Path("android/app/oralive-debug.jks").exists()
           has_gs = pathlib.Path("android/app/google-services.json").exists()
           ks_pass = os.environ.get("KEYSTORE_PASS", "")
@@ -141,10 +147,23 @@ jobs:
                           g,
                           count=1,
                       )
+              release_cfg = (
+                  '        release {\n'
+                  '            signingConfig = signingConfigs.getByName("debug")\n'
+                  '            isMinifyEnabled = true\n'
+                  '            isShrinkResources = true\n'
+                  '            proguardFiles(\n'
+                  '                getDefaultProguardFile("proguard-android-optimize.txt"),\n'
+                  '                "proguard-rules.pro"\n'
+                  '            )\n'
+                  '        }'
+              )
+              if re.search(r"release\s*\{[^}]*\}", g, flags=re.S):
+                  g = re.sub(r"release\s*\{[^}]*\}", release_cfg.strip(), g, count=1, flags=re.S)
               if has_gs and "com.google.gms.google-services" not in g:
                   g += '\napply(plugin = "com.google.gms.google-services")\n'
               app_kts.write_text(g, encoding="utf-8")
-              print(f"Updated {app_kts} (minSdk=23, keystore={has_ks}, googleServices={has_gs})")
+              print(f"Updated {app_kts} (minSdk=23, keystore={has_ks}, googleServices={has_gs}, releaseR8=True)")
           elif app_grv.exists():
               g = app_grv.read_text(encoding="utf-8")
               g = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 23", g)
@@ -220,7 +239,7 @@ jobs:
       - name: Run Flutter tests
         run: flutter test
 
-      - name: Build Debug APK
+      - name: Build Release APKs
         run: |
           DART_DEFINES_ARGS=()
           if [ -f android/app/google-services.json ]; then
@@ -252,11 +271,11 @@ jobs:
           )"
             echo "Loaded ${#DART_DEFINES_ARGS[@]} Firebase dart-define entries from google-services.json"
           fi
-          flutter build apk --debug --split-per-abi "${DART_DEFINES_ARGS[@]}"
+          flutter build apk --release --split-per-abi "${DART_DEFINES_ARGS[@]}"
           mkdir -p dist
-          for apk in build/app/outputs/apk/debug/app-*-debug.apk; do
-            abi=$(basename "$apk" | sed -E 's/^app-(.+)-debug\.apk$/\1/')
-            cp "$apk" "dist/ora-live-${abi}-debug.apk"
+          for apk in build/app/outputs/apk/release/app-*-release.apk; do
+            abi=$(basename "$apk" | sed -E 's/^app-(.+)-release\.apk$/\1/')
+            cp "$apk" "dist/ora-live-${abi}-release.apk"
           done
           ls -lh dist/
 
@@ -286,23 +305,18 @@ jobs:
             echo "::warning::No Google Services generated values.xml found under intermediates"
           fi
 
-      - name: Upload Debug APK artifact
+      - name: Upload Release APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ora-live-debug-apk
+          name: ora-live-release-apks
           path: dist/*.apk
 
-      - name: Remove legacy fat APK from release if present
-        run: gh release delete-asset latest-debug ora-live-debug.apk -y || true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Publish Debug APK Release
+      - name: Publish Release APKs
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest-debug
-          name: "Ora Live Debug APK (Latest)"
-          body: "Automated per-ABI debug APK builds from main branch (use arm64-v8a for most phones)."
+          tag_name: latest-release
+          name: "Ora Live Release APK (Latest)"
+          body: "Automated per-ABI release APKs from main branch (use arm64-v8a for most phones)."
           prerelease: true
           files: dist/*.apk
         env:
