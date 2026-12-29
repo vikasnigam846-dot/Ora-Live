@@ -358,28 +358,43 @@ class _AutoNineSlicePainter extends CustomPainter {
     final destH = size.height;
     if (srcW < 4 || srcH < 4 || destW <= 1 || destH <= 1) return;
 
-    final capSrcL = (srcW * nineSlice.left).clamp(1.0, srcW / 2 - 1);
-    final capSrcR = (srcW * nineSlice.right).clamp(1.0, srcW - capSrcL - 1);
-    final capSrcMidW = math.max(1.0, srcW - capSrcL - capSrcR);
+    final double capSrcL =
+        (srcW * nineSlice.left).clamp(1.0, srcW / 2 - 1).toDouble();
+    final double capSrcR =
+        (srcW * nineSlice.right).clamp(1.0, srcW - capSrcL - 1).toDouble();
+    final double capSrcMidW = math.max(1.0, srcW - capSrcL - capSrcR);
 
-    final capSrcT = (srcH * nineSlice.top).clamp(1.0, srcH / 2 - 1);
-    final capSrcB = (srcH * nineSlice.bottom).clamp(1.0, srcH - capSrcT - 1);
-    final capSrcMidH = math.max(1.0, srcH - capSrcT - capSrcB);
+    final double capSrcT =
+        (srcH * nineSlice.top).clamp(1.0, srcH / 2 - 1).toDouble();
+    final double capSrcB =
+        (srcH * nineSlice.bottom).clamp(1.0, srcH - capSrcT - 1).toDouble();
+    final double capSrcMidH = math.max(1.0, srcH - capSrcT - capSrcB);
 
     const singleLineRefPx = 46.0;
-    final preferredScale = (singleLineRefPx / srcH).clamp(0.45, 1.35);
-    final maxScaleW = destW / (capSrcL + capSrcR + 2.0);
-    final maxScaleH = destH / (capSrcT + capSrcB + 2.0);
-    final capScale =
-        math.min(preferredScale, math.min(maxScaleW, maxScaleH)).clamp(0.12, 2.0);
+    final double preferredScale =
+        (singleLineRefPx / srcH).clamp(0.45, 1.35).toDouble();
+    final double maxScaleW = destW / (capSrcL + capSrcR + 2.0);
+    final double maxScaleH = destH / (capSrcT + capSrcB + 2.0);
+    final double capScale = math
+        .min(preferredScale, math.min(maxScaleW, maxScaleH))
+        .clamp(0.12, 2.0)
+        .toDouble();
 
-    final dstL = (capSrcL * capScale).clamp(1.0, math.max(1.0, destW / 2 - 1));
-    final dstR = (capSrcR * capScale).clamp(1.0, math.max(1.0, destW - dstL - 1));
-    final dstMidW = math.max(0.0, destW - dstL - dstR);
+    final double dstL = (capSrcL * capScale)
+        .clamp(1.0, math.max(1.0, destW / 2 - 1))
+        .toDouble();
+    final double dstR = (capSrcR * capScale)
+        .clamp(1.0, math.max(1.0, destW - dstL - 1))
+        .toDouble();
+    final double dstMidW = math.max(0.0, destW - dstL - dstR);
 
-    final dstT = (capSrcT * capScale).clamp(1.0, math.max(1.0, destH / 2 - 1));
-    final dstB = (capSrcB * capScale).clamp(1.0, math.max(1.0, destH - dstT - 1));
-    final dstMidH = math.max(0.0, destH - dstT - dstB);
+    final double dstT = (capSrcT * capScale)
+        .clamp(1.0, math.max(1.0, destH / 2 - 1))
+        .toDouble();
+    final double dstB = (capSrcB * capScale)
+        .clamp(1.0, math.max(1.0, destH - dstT - 1))
+        .toDouble();
+    final double dstMidH = math.max(0.0, destH - dstT - dstB);
 
     final paint = Paint()..filterQuality = FilterQuality.high;
 

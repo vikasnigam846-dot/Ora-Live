@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../models/ora_models.dart';
 import '../state/ora_store.dart';
 import '../theme/ora_theme.dart';
 import '../widgets/avatar_with_frame.dart';
