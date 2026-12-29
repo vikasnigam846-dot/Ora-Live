@@ -229,6 +229,61 @@ async function buildRtcToken007({
   };
 }
 
+async function buildRtmToken007({
+  appId,
+  appCertificate,
+  userId,
+  tokenExpireSeconds = 86400,
+}) {
+  const hex32 = /^[0-9a-fA-F]{32}$/;
+  if (!hex32.test(appId) || !hex32.test(appCertificate)) {
+    throw new Error("Invalid Agora App ID or Certificate format");
+  }
+  const issueTs = Math.floor(Date.now() / 1000);
+  const expire = issueTs + tokenExpireSeconds;
+  const salt = Math.floor(Math.random() * 99999999) + 1;
+
+  // ServiceRtm (type 2), privilege 1 (login)
+  const svc = new ByteBuf()
+    .putUint16(2)
+    .putTreeMapUInt32({ 1: expire })
+    .putString(String(userId))
+    .pack();
+
+  const signingInfoBuf = new ByteBuf()
+    .putString(appId)
+    .putUint32(issueTs)
+    .putUint32(tokenExpireSeconds)
+    .putUint32(salt)
+    .putUint16(1);
+  const infoHeader = signingInfoBuf.pack();
+  const signingInfo = new Uint8Array(infoHeader.length + svc.length);
+  signingInfo.set(infoHeader, 0);
+  signingInfo.set(svc, infoHeader.length);
+
+  const certBytes = new TextEncoder().encode(appCertificate);
+  let signingKey = await hmacSha256(
+    new ByteBuf().putUint32(issueTs).pack(),
+    certBytes
+  );
+  signingKey = await hmacSha256(
+    new ByteBuf().putUint32(salt).pack(),
+    signingKey
+  );
+  const signature = await hmacSha256(signingKey, signingInfo);
+  const sigPacked = new ByteBuf().putBytes(signature).pack();
+
+  const content = new Uint8Array(sigPacked.length + signingInfo.length);
+  content.set(sigPacked, 0);
+  content.set(signingInfo, sigPacked.length);
+
+  const compressed = await deflateZlib(content);
+  return {
+    token: `007${uint8ToBase64(compressed)}`,
+    expiresAt: expire,
+  };
+}
+
 // ============================================================================
 // R2 Catalog Scanner
 // ============================================================================
@@ -236,13 +291,26 @@ const CATALOG_PREFIXES = [
   { prefix: "frames/", category: "frame", hidden: false },
   { prefix: "entries/", category: "entry", hidden: false },
   { prefix: "chat-bubbles/", category: "bubble", hidden: false },
+  { prefix: "chat_bubble/", category: "bubble", hidden: false },
   { prefix: "gifts/", category: "gift", hidden: false },
   { prefix: "wallpapers/", category: "wallpaper", hidden: false },
   { prefix: "vip-badges/", category: "vip_badge", hidden: false },
+  { prefix: "gift_patti/", category: "gift_patti", hidden: false },
+  { prefix: "special_uid/", category: "special_uid", hidden: false },
+  { prefix: "emojis/", category: "emoji", hidden: false },
+  { prefix: "emoji/", category: "emoji", hidden: false },
   { prefix: "hidden/frames/", category: "frame", hidden: true },
+  { prefix: "hidden_frames/", category: "frame", hidden: true },
   { prefix: "hidden/entries/", category: "entry", hidden: true },
+  { prefix: "hidden_entry/", category: "entry", hidden: true },
   { prefix: "hidden/chat-bubbles/", category: "bubble", hidden: true },
+  { prefix: "hidden_chat_bubble/", category: "bubble", hidden: true },
   { prefix: "hidden/gifts/", category: "gift", hidden: true },
+  { prefix: "hidden_gifts/", category: "gift", hidden: true },
+  { prefix: "hidden/vip-badges/", category: "vip_badge", hidden: true },
+  { prefix: "hidden_gift_patti/", category: "gift_patti", hidden: true },
+  { prefix: "hidden/special_uid/", category: "special_uid", hidden: true },
+  { prefix: "hidden_uid/", category: "special_uid", hidden: true },
 ];
 
 async function listAllPrefix(bucket, prefix) {
@@ -992,10 +1060,20 @@ export default {
     }
 
     // Agora RTC AccessToken2 ("007")
-    if (path === "/agora-token" && request.method === "GET") {
-      const channel = (url.searchParams.get("channel") || "").trim();
-      const uidParam = url.searchParams.get("uid") || "0";
-      const roleParam = (url.searchParams.get("role") || "publisher").toLowerCase();
+    if (path === "/agora-token" && (request.method === "GET" || request.method === "POST")) {
+      let channel = (url.searchParams.get("channel") || url.searchParams.get("channelName") || "").trim();
+      let uidParam = url.searchParams.get("uid") || "0";
+      let roleParam = (url.searchParams.get("role") || "publisher").toLowerCase();
+      if (request.method === "POST") {
+        try {
+          const b = await request.json();
+          if (b && typeof b === "object") {
+            channel = String(b.channel || b.channelName || channel).trim();
+            if (b.uid != null) uidParam = String(b.uid);
+            if (b.role) roleParam = String(b.role).toLowerCase();
+          }
+        } catch {}
+      }
       if (!channel) {
         return jsonRes({ ok: false, error: "channel query parameter required" }, 400);
       }
@@ -1020,6 +1098,43 @@ export default {
           role: role === 1 ? "publisher" : "subscriber",
           token,
           expiresAt,
+          expireAt: expiresAt,
+        });
+      } catch (e) {
+        return jsonRes({ ok: false, error: String(e) }, 500);
+      }
+    }
+
+    // Agora Signaling RTM 2.x AccessToken2 ("007")
+    if (path === "/rtm-token" && (request.method === "GET" || request.method === "POST")) {
+      let userId = (url.searchParams.get("userId") || url.searchParams.get("uid") || "").trim();
+      if (request.method === "POST") {
+        try {
+          const b = await request.json();
+          if (b && typeof b === "object") {
+            userId = String(b.userId || b.uid || userId).trim();
+          }
+        } catch {}
+      }
+      if (!userId || userId.length > 64) {
+        return jsonRes({ ok: false, error: "Valid userId (1-64 chars) required" }, 400);
+      }
+      if (!env.AGORA_APP_ID || !env.AGORA_APP_CERTIFICATE) {
+        return jsonRes({ ok: false, error: "Agora secrets not configured" }, 500);
+      }
+      try {
+        const { token, expiresAt } = await buildRtmToken007({
+          appId: env.AGORA_APP_ID,
+          appCertificate: env.AGORA_APP_CERTIFICATE,
+          userId,
+        });
+        return jsonRes({
+          ok: true,
+          appId: env.AGORA_APP_ID,
+          userId,
+          token,
+          expiresAt,
+          expireAt: expiresAt,
         });
       } catch (e) {
         return jsonRes({ ok: false, error: String(e) }, 500);
@@ -1065,7 +1180,21 @@ export default {
       });
     }
 
-    // Dynamic R2 asset catalog (frames, entries, chat-bubbles, gifts, wallpapers, vip-badges + unlocked hidden items)
+    // Room Wallpapers endpoint (R2 wallpapers/ folder only)
+    if (path === "/wallpapers" && (request.method === "GET" || request.method === "HEAD")) {
+      const items = await scanCatalog(env, origin, { includeHidden: false });
+      const wallpapers = items.filter((it) => it.category === "wallpaper");
+      return jsonRes({ ok: true, count: wallpapers.length, wallpapers });
+    }
+
+    // Room Profile Emojis endpoint (R2 emojis/ or emoji/ folder)
+    if (path === "/emojis" && (request.method === "GET" || request.method === "HEAD")) {
+      const items = await scanCatalog(env, origin, { includeHidden: false });
+      const emojis = items.filter((it) => it.category === "emoji");
+      return jsonRes({ ok: true, count: emojis.length, emojis });
+    }
+
+    // Dynamic R2 asset catalog (frames, entries, chat-bubbles, gifts, wallpapers, vip-badges, emojis + hidden items)
     if (path === "/catalog" && request.method === "GET") {
       const includeHidden = url.searchParams.get("includeHidden") === "1";
       const unlockRaw = url.searchParams.get("unlockIds") || "";
@@ -1075,8 +1204,11 @@ export default {
           .map((s) => s.trim())
           .filter(Boolean)
       );
-      const items = await scanCatalog(env, origin, { includeHidden, unlockIds });
-      return jsonRes({ ok: true, items });
+      const all = await scanCatalog(env, origin, { includeHidden: true, unlockIds });
+      const publicItems = all.filter((it) => !it.hidden && it.category !== "emoji");
+      const hiddenItems = all.filter((it) => it.hidden);
+      const itemsOut = includeHidden ? all : publicItems;
+      return jsonRes({ ok: true, items: itemsOut, hiddenItems });
     }
 
     // Upload media to R2 (users/<uid>/profile/*, users/<uid>/rooms/*, moments/*)
@@ -1095,7 +1227,7 @@ export default {
         for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
       } else if (contentType.includes("multipart/form-data")) {
         const form = await request.formData();
-        key = sanitizeKey(form.get("key") || key);
+        key = sanitizeKey(form.get("key") || form.get("name") || key);
         const file = form.get("file");
         if (!file || typeof file === "string") {
           return jsonRes({ ok: false, error: "file required" }, 400);

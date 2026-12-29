@@ -90,7 +90,7 @@ object CloudflareR2Uploader {
      * users/{uid}_{userName}/{folder}/{folder}_{timestamp}.webp
      */
     fun buildObjectKey(uid: String, userName: String, folder: String): String {
-        val safeUid = sanitizeFolderSegment(uid, "1001")
+        val safeUid = sanitizeFolderSegment(uid, "10000")
         val safeName = sanitizeFolderSegment(userName, "user")
         val safeFolder = sanitizeFolderSegment(folder, "photos")
         return "users/${safeUid}_${safeName}/$safeFolder/${safeFolder}_${System.currentTimeMillis()}.webp"
@@ -125,8 +125,9 @@ object CloudflareR2Uploader {
             val multipart = MultipartBody.Builder()
                 .setType(MultipartBody.FORM)
                 .addFormDataPart("file", r2Key.substringAfterLast('/'), fileBody)
+                .addFormDataPart("key", r2Key)
                 .addFormDataPart("name", r2Key)
-                .addFormDataPart("uid", uid.ifBlank { "1001" })
+                .addFormDataPart("uid", uid.ifBlank { "10000" })
                 .addFormDataPart("userName", userName.ifBlank { "user" })
                 .addFormDataPart("folder", folder)
                 .build()
@@ -181,9 +182,10 @@ object CloudflareR2Uploader {
         val clean = urlOrKey.trim().lowercase()
         if (clean.isEmpty()) return true
         val forbiddenFolders = listOf(
-            "chat_bubble", "chat_buble", "bubble/", "bubbles/",
+            "chat_bubble", "chat_buble", "chat-bubble", "bubble/", "bubbles/",
             "frames/", "frame/", "entry/", "entries/",
-            "gift_patti", "patti/", "gifts/", "gift/"
+            "gift_patti", "vip-badge", "vip_badge", "vip_patti",
+            "special_uid", "hidden/", "patti/", "gifts/", "gift/", "emojis/", "emoji/"
         )
         if (forbiddenFolders.any { clean.contains(it) }) return false
         return clean.startsWith("wallpapers/") || clean.contains("/wallpapers/")
@@ -464,9 +466,11 @@ object CloudflareR2Uploader {
                 }
             }
         }
+        val rawPublic = parseArray("items", forceHidden = false)
+        val rawHidden = parseArray("hiddenItems", forceHidden = true)
         return R2CatalogResult(
-            publicItems = parseArray("items", forceHidden = false),
-            hiddenItems = parseArray("hiddenItems", forceHidden = true)
+            publicItems = rawPublic.filter { !it.isHidden },
+            hiddenItems = (rawHidden + rawPublic.filter { it.isHidden }).distinctBy { it.id }
         )
     }
 
@@ -484,7 +488,7 @@ object CloudflareR2Uploader {
         workerUrl: String = DEFAULT_WORKER_URL
     ): R2CatalogResult? = withContext(Dispatchers.IO) {
         initDiskCache(context)
-        val cleanEndpoint = workerUrl.trim().trimEnd('/') + "/catalog"
+        val cleanEndpoint = workerUrl.trim().trimEnd('/') + "/catalog?includeHidden=1"
         readDiskCache(cleanEndpoint, ::parseR2CatalogJson)?.value
     }
 
@@ -505,7 +509,7 @@ object CloudflareR2Uploader {
         workerUrl: String = DEFAULT_WORKER_URL,
         forceRefresh: Boolean = false
     ): R2CatalogResult? {
-        val cleanEndpoint = workerUrl.trim().trimEnd('/') + "/catalog"
+        val cleanEndpoint = workerUrl.trim().trimEnd('/') + "/catalog?includeHidden=1"
         return fetchCachedJson(
             endpoint = cleanEndpoint,
             forceRefresh = forceRefresh,

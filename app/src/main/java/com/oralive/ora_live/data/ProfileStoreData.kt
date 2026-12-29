@@ -444,7 +444,10 @@ object ProfileStoreData {
     fun mergeRemoteCatalog(result: R2CatalogResult) {
         val allRemote = result.publicItems + result.hiddenItems
         val nextFrames = allRemote
-            .filter { it.category == "frame" }
+            .filter {
+                val c = it.category.trim().lowercase()
+                c == "frame" || c == "frames"
+            }
             .map { item ->
                 FrameItem(
                     id = item.id,
@@ -459,11 +462,11 @@ object ProfileStoreData {
             }
 
         val nextNonFrameItems = allRemote.mapNotNull { item ->
-            val cat = when (item.category) {
-                "entry" -> ShopCategory.ENTRY
-                "chat_bubble" -> ShopCategory.CHAT_BUBBLE
-                "special_uid" -> ShopCategory.SPECIAL_UID
-                "gift_patti" -> ShopCategory.GIFT_PATTI
+            val cat = when (item.category.trim().lowercase()) {
+                "entry", "entries" -> ShopCategory.ENTRY
+                "chat_bubble", "bubble", "bubbles" -> ShopCategory.CHAT_BUBBLE
+                "special_uid", "special_uids", "special_sid" -> ShopCategory.SPECIAL_UID
+                "gift_patti", "vip_badge", "vip_badges", "vip_patti" -> ShopCategory.GIFT_PATTI
                 else -> return@mapNotNull null
             }
             val (emoji, colors, label) = when (cat) {

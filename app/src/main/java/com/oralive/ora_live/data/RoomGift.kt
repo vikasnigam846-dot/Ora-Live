@@ -139,7 +139,10 @@ object RoomGiftCatalog {
 
     fun mergeRemoteGifts(items: List<R2CatalogItem>) {
         dynamicGifts = items
-            .filter { it.category == "gift" }
+            .filter {
+                val c = it.category.trim().lowercase()
+                c == "gift" || c == "gifts"
+            }
             .map { item ->
                 val cleanUrl = item.url.trim().substringBefore('?').substringBefore('#').lowercase()
                 val type = when {
