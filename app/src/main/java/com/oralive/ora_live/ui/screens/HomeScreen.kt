@@ -90,6 +90,7 @@ import com.oralive.ora_live.ui.components.BottomNavTab
 import com.oralive.ora_live.ui.components.LiveRoomCard
 import com.oralive.ora_live.ui.theme.AuraGradientColors
 import com.oralive.ora_live.ui.theme.AuraHorizontalBrush
+import com.oralive.ora_live.ui.theme.AuraOrange
 import com.oralive.ora_live.ui.theme.AuraPink
 import com.oralive.ora_live.ui.theme.AuraPrimaryBrush
 import com.oralive.ora_live.ui.theme.AuraPurple

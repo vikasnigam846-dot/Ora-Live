@@ -934,7 +934,7 @@ fun RoomScreen(
                                 unfocusedBorderColor = GlassBorderSubtle,
                                 focusedTextColor = Color.White,
                                 unfocusedTextColor = Color.White,
-                                cursorColor = SeatGreenRing
+                                cursorColor = SeatGoldRing
                             )
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -942,18 +942,14 @@ fun RoomScreen(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(SeatGreenGlow, Color(0xFF06B6D4))
-                                    )
-                                )
+                                .background(AuraHorizontalBrush)
                                 .clickable { submitChatAndClose() },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Send,
                                 contentDescription = "Send",
-                                tint = Color.White,
+                                tint = colors.onGold,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
