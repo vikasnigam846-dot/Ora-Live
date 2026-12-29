@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:ora_live/main.dart';
 import 'package:ora_live/models/ora_models.dart';
+import 'package:ora_live/screens/voice_room_screen.dart';
 import 'package:ora_live/state/ora_store.dart';
 
 void main() {
@@ -66,7 +67,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // Tapping Room DP opens Members, Edit Room & Room Lock together
-    await tester.tap(find.text('Ora Real Mehfil').first);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(VoiceRoomScreen),
+        matching: find.text('Ora Real Mehfil'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Edit Room'), findsOneWidget);
     expect(find.text('Room Lock'), findsOneWidget);
