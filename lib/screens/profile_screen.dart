@@ -899,62 +899,51 @@ class _RelSlot extends StatelessWidget {
     Widget avatar;
     if (isCouple) {
       avatar = SizedBox(
-        width: 62,
         height: 48,
-        child: Stack(
-          clipBehavior: Clip.none,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Positioned(
-              left: 0,
-              top: 2,
-              child: AvatarWithFrame(
-                name: 'Aap',
-                photoB64: ownPhotoB64,
-                photoUrl: ownPhotoUrl,
-                frameId: ownFrameId,
-                size: 30,
+            AvatarWithFrame(
+              name: 'Aap',
+              photoB64: ownPhotoB64,
+              photoUrl: ownPhotoUrl,
+              size: 36,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: grad),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: pal.card, width: 1.5),
+                ),
+                child: const Icon(
+                  Icons.favorite_rounded,
+                  color: Colors.white,
+                  size: 10,
+                ),
               ),
             ),
             if (partner != null)
-              Positioned(
-                right: 0,
-                top: 2,
-                child: AvatarWithFrame(
-                  name: partner!,
-                  photoB64: partnerPhotoB64,
-                  size: 30,
-                ),
+              AvatarWithFrame(
+                name: partner!,
+                photoB64: partnerPhotoB64,
+                size: 36,
               )
             else
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  width: 21,
-                  height: 21,
-                  decoration: BoxDecoration(
-                    color: pal.card,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: grad.last, width: 1.5),
-                  ),
-                  child: Icon(Icons.add_rounded, color: grad.last, size: 16),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: pal.card,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: grad.last, width: 1.6),
                 ),
-              ),
-            if (partner != null)
-              Positioned(
-                left: 22,
-                bottom: -1,
-                child: Container(
-                  width: 19,
-                  height: 19,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: grad),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: pal.card, width: 1.5),
-                  ),
-                  child: const Icon(Icons.favorite_rounded,
-                      color: Colors.white, size: 10),
-                ),
+                child: Icon(Icons.add_rounded, color: grad.last, size: 19),
               ),
           ],
         ),

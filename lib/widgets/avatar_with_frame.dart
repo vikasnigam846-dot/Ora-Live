@@ -102,10 +102,13 @@ class _AvatarWithFrameState extends State<AvatarWithFrame> {
         ? widget.name.trim()[0].toUpperCase()
         : 'O';
     final size = widget.size;
+    final framePad = math.max(28.0, size * 0.44);
+    final frameSize = size + framePad;
+    final fallbackFrameSize = size + math.max(22.0, size * 0.32);
 
     return SizedBox(
-      width: size + (hasAnyFrame ? 22 : 6),
-      height: size + (hasAnyFrame ? 22 : 6),
+      width: size + (hasAnyFrame ? framePad : 6),
+      height: size + (hasAnyFrame ? framePad : 6),
       child: Stack(
         alignment: Alignment.center,
         clipBehavior: Clip.none,
@@ -172,16 +175,16 @@ class _AvatarWithFrameState extends State<AvatarWithFrame> {
               child: OraMediaView(
                 url: resolvedFrameUrl,
                 mediaType: resolvedFrameType,
-                width: size + 22,
-                height: size + 22,
+                width: frameSize,
+                height: frameSize,
                 fit: BoxFit.contain,
               ),
             )
           else if (frameItem != null)
             IgnorePointer(
               child: SizedBox(
-                width: size + 16,
-                height: size + 16,
+                width: fallbackFrameSize,
+                height: fallbackFrameSize,
                 child: CustomPaint(
                   painter: _RoyalFramePainter(
                     primary: primary,

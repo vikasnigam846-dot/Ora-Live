@@ -1655,7 +1655,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
                               crossAxisCount: 4,
                               mainAxisSpacing: 8,
                               crossAxisSpacing: 6,
-                              childAspectRatio: 0.94,
+                              childAspectRatio: 0.85,
                             ),
                             itemBuilder: (_, i) {
                               final s = guestSeats[i];
