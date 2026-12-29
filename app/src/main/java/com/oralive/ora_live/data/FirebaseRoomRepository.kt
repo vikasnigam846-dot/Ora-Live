@@ -1720,7 +1720,15 @@ object FirebaseRoomRepository {
             }
             txResult
         } catch (e: Exception) {
-            val msg = e.message.orEmpty()
+            // Transaction exceptions may wrap the IllegalStateException cause — check whole chain.
+            var msg = ""
+            var cur: Throwable? = e
+            var hops = 0
+            while (cur != null && hops < 6) {
+                msg += " " + (cur.message.orEmpty())
+                cur = cur.cause
+                hops++
+            }
             when {
                 msg.contains("LOW_BALANCE") -> "LOW_BALANCE"
                 msg.contains("DUPLICATE") -> "DUPLICATE"
@@ -1735,11 +1743,13 @@ object FirebaseRoomRepository {
         val myUid = currentAuthUid()
         if (myUid.isBlank()) return emptyList()
         return try {
+            // NOTE: single-field filter only — two whereEqualTo on different fields needs a
+            // composite index (FAILED_PRECONDITION). Filter PENDING on the client instead.
             val snap = fs.collection(COL_RELATIONSHIP_REQUESTS)
                 .whereEqualTo("toUid", myUid)
-                .whereEqualTo("status", "PENDING")
                 .get().await()
             snap.documents.mapNotNull { doc ->
+                if (doc.getString("status").orEmpty() != "PENDING") return@mapNotNull null
                 RelationshipRequest(
                     id = doc.id,
                     fromUid = doc.getString("fromUid").orEmpty(),
