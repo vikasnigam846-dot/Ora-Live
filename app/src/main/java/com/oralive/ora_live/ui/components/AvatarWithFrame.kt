@@ -71,10 +71,10 @@ fun AvatarWithFrame(
         .joinToString("") { it.first().uppercaseChar().toString() }
         .ifBlank { "AL" }
 
-    // Circular photo is 62% of the outer frame container (100%) so animated WebP/SVGA wings/rings
+    // Circular photo is 58% of the outer frame container (100%) so animated WebP/SVGA wings/rings
     // sit cleanly around and outside the photo without cutting off.
     val photoSize = photoScale?.let { size * it.coerceIn(0.4f, 1f) }
-        ?: if (hasFrame) size * 0.62f else size * 0.88f
+        ?: if (hasFrame) size * 0.58f else size * 0.88f
 
     Box(
         modifier = modifier
