@@ -106,7 +106,7 @@ class OraAgoraService {
             onUserJoined: (_, remoteUid, __) async {
               if (!_speakerMuted) {
                 try {
-                  await eng.muteRemoteAudioStream(uid: remoteUid, muted: false);
+                  await eng.muteRemoteAudioStream(uid: remoteUid, mute: false);
                 } catch (_) {}
               }
             },
