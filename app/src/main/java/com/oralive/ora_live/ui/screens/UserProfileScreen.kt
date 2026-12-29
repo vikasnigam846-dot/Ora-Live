@@ -82,6 +82,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -166,6 +167,22 @@ fun UserProfileScreen(
     val displayFrameSvga = remember(displayFrameId) {
         ProfileStoreData.frameAssetForId(displayFrameId)
     }
+    fun demoPartnerFor(type: String): Triple<String, String, String> {
+        val d = demoPartners[type]
+        return Triple(d?.name.orEmpty(), d?.avatarUrl.orEmpty(), d?.uid.orEmpty())
+    }
+    val coupleName = wallData?.cpPartnerName.orEmpty().ifBlank { demoPartnerFor("COUPLE").first }
+    val coupleAvatarUrl = wallData?.cpPartnerAvatarUrl.orEmpty().ifBlank { demoPartnerFor("COUPLE").second }
+    val coupleUid = wallData?.cpPartnerUid.orEmpty().ifBlank { demoPartnerFor("COUPLE").third }
+    val friendName = wallData?.friendPartnerName.orEmpty().ifBlank { demoPartnerFor("FRIEND").first }
+    val friendAvatarUrl = wallData?.friendPartnerAvatarUrl.orEmpty().ifBlank { demoPartnerFor("FRIEND").second }
+    val friendUid = wallData?.friendPartnerUid.orEmpty().ifBlank { demoPartnerFor("FRIEND").third }
+    val brotherName = wallData?.brotherPartnerName.orEmpty().ifBlank { demoPartnerFor("BROTHER").first }
+    val brotherAvatarUrl = wallData?.brotherPartnerAvatarUrl.orEmpty().ifBlank { demoPartnerFor("BROTHER").second }
+    val brotherUid = wallData?.brotherPartnerUid.orEmpty().ifBlank { demoPartnerFor("BROTHER").third }
+    val sisterName = wallData?.sisterPartnerName.orEmpty().ifBlank { demoPartnerFor("SISTER").first }
+    val sisterAvatarUrl = wallData?.sisterPartnerAvatarUrl.orEmpty().ifBlank { demoPartnerFor("SISTER").second }
+    val sisterUid = wallData?.sisterPartnerUid.orEmpty().ifBlank { demoPartnerFor("SISTER").third }
     val displayCountry = wallData?.country.orEmpty()
     val displayLevel = (wallData?.level ?: 1).coerceAtLeast(1)
     val displayVipLevel = wallData?.vipLevel ?: 0
@@ -532,8 +549,72 @@ fun UserProfileScreen(
                         }
                     }
 
-                    // CP partner is shown in the Relationship card below (Couple slot).
-                    Spacer(modifier = Modifier.height(6.dp))
+                    // Pending incoming relationship requests (notification): confirm / decline
+                    if (isMe && pendingRelationshipRequests.isNotEmpty()) {
+                        pendingRelationshipRequests.forEach { req ->
+                            RelationshipRequestBanner(
+                                request = req,
+                                isResponding = respondingRequestId == req.id,
+                                onAccept = {
+                                    respondingRequestId = req.id
+                                    relScope.launch {
+                                        val ok = onRespondRelationshipRequest(req.id, true)
+                                        respondingRequestId = null
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) {
+                                                appStr("Relationship confirmed!", "रिलेशनशिप कन्फर्म हो गया!")
+                                            } else {
+                                                appStr("Could not confirm. Try again.", "कन्फर्म नहीं हो सका। फिर कोशिश करें।")
+                                            },
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                onDecline = {
+                                    respondingRequestId = req.id
+                                    relScope.launch {
+                                        val ok = onRespondRelationshipRequest(req.id, false)
+                                        respondingRequestId = null
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) {
+                                                appStr("Request declined. Coins refunded to sender.", "रिक्वेस्ट रिजेक्ट हो गई। कॉइन्स भेजने वाले को वापिस मिल गए।")
+                                            } else {
+                                                appStr("Could not decline. Try again.", "रिजेक्ट नहीं हो सका। फिर कोशिश करें।")
+                                            },
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
+                    }
+
+                    // First-page long Relationship Couple box:
+                    // You (CP photo) + partner photo | Brother / Sister / Friend quick request tiles
+                    Spacer(modifier = Modifier.height(4.dp))
+                    RelationshipCoupleBanner(
+                        isMe = isMe,
+                        myName = displayName,
+                        myAvatarUrl = displayAvatarUrl,
+                        coupleName = coupleName,
+                        coupleAvatarUrl = coupleAvatarUrl,
+                        coupleUid = coupleUid,
+                        friendName = friendName,
+                        friendAvatarUrl = friendAvatarUrl,
+                        friendUid = friendUid,
+                        brotherName = brotherName,
+                        brotherAvatarUrl = brotherAvatarUrl,
+                        brotherUid = brotherUid,
+                        sisterName = sisterName,
+                        sisterAvatarUrl = sisterAvatarUrl,
+                        sisterUid = sisterUid,
+                        onOpenProfile = onOpenGifterProfile,
+                        onAddSlot = { relSheetType = it }
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     // Wealth Level Badge + UID + Copy icon
                     Row(
@@ -657,75 +738,6 @@ fun UserProfileScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Pending incoming relationship requests (notification): confirm / decline
-                    if (isMe && pendingRelationshipRequests.isNotEmpty()) {
-                        pendingRelationshipRequests.forEach { req ->
-                            RelationshipRequestBanner(
-                                request = req,
-                                isResponding = respondingRequestId == req.id,
-                                onAccept = {
-                                    respondingRequestId = req.id
-                                    relScope.launch {
-                                        val ok = onRespondRelationshipRequest(req.id, true)
-                                        respondingRequestId = null
-                                        Toast.makeText(
-                                            context,
-                                            if (ok) {
-                                                appStr("Relationship confirmed!", "रिलेशनशिप कन्फर्म हो गया!")
-                                            } else {
-                                                appStr("Could not confirm. Try again.", "कन्फर्म नहीं हो सका। फिर कोशिश करें।")
-                                            },
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                },
-                                onDecline = {
-                                    respondingRequestId = req.id
-                                    relScope.launch {
-                                        val ok = onRespondRelationshipRequest(req.id, false)
-                                        respondingRequestId = null
-                                        Toast.makeText(
-                                            context,
-                                            if (ok) {
-                                                appStr("Request declined. Coins refunded to sender.", "रिक्वेस्ट रिजेक्ट हो गई। कॉइन्स भेजने वाले को वापिस मिल गए।")
-                                            } else {
-                                                appStr("Could not decline. Try again.", "रिजेक्ट नहीं हो सका। फिर कोशिश करें।")
-                                            },
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                }
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                        }
-                    }
-
-                    // Relationship card (fixed below VIP + Wealth stats): Couple | Friend | Bro | Sister
-                    fun demoPartnerFor(type: String): Triple<String, String, String> {
-                        val d = demoPartners[type]
-                        return Triple(d?.name.orEmpty(), d?.avatarUrl.orEmpty(), d?.uid.orEmpty())
-                    }
-                    RelationshipCard(
-                        isMe = isMe,
-                        coupleName = wallData?.cpPartnerName.orEmpty().ifBlank { demoPartnerFor("COUPLE").first },
-                        coupleAvatarUrl = wallData?.cpPartnerAvatarUrl.orEmpty().ifBlank { demoPartnerFor("COUPLE").second },
-                        coupleUid = wallData?.cpPartnerUid.orEmpty().ifBlank { demoPartnerFor("COUPLE").third },
-                        friendName = wallData?.friendPartnerName.orEmpty().ifBlank { demoPartnerFor("FRIEND").first },
-                        friendAvatarUrl = wallData?.friendPartnerAvatarUrl.orEmpty().ifBlank { demoPartnerFor("FRIEND").second },
-                        friendUid = wallData?.friendPartnerUid.orEmpty().ifBlank { demoPartnerFor("FRIEND").third },
-                        brotherName = wallData?.brotherPartnerName.orEmpty().ifBlank { demoPartnerFor("BROTHER").first },
-                        brotherAvatarUrl = wallData?.brotherPartnerAvatarUrl.orEmpty().ifBlank { demoPartnerFor("BROTHER").second },
-                        brotherUid = wallData?.brotherPartnerUid.orEmpty().ifBlank { demoPartnerFor("BROTHER").third },
-                        sisterName = wallData?.sisterPartnerName.orEmpty().ifBlank { demoPartnerFor("SISTER").first },
-                        sisterAvatarUrl = wallData?.sisterPartnerAvatarUrl.orEmpty().ifBlank { demoPartnerFor("SISTER").second },
-                        sisterUid = wallData?.sisterPartnerUid.orEmpty().ifBlank { demoPartnerFor("SISTER").third },
-                        onOpenProfile = onOpenGifterProfile,
-                        onAddSlot = { relSheetType = it }
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
 
                     // Bio Line
                     Text(
@@ -1548,8 +1560,10 @@ private fun WallStatColumn(
 }
 
 @Composable
-private fun RelationshipCard(
+private fun RelationshipCoupleBanner(
     isMe: Boolean,
+    myName: String,
+    myAvatarUrl: String,
     coupleName: String,
     coupleAvatarUrl: String,
     coupleUid: String,
@@ -1565,13 +1579,15 @@ private fun RelationshipCard(
     onOpenProfile: (String) -> Unit,
     onAddSlot: (String) -> Unit
 ) {
+    val lavender = Color(0xFFB9A7F2)
+    val darkInk = Color(0xFF1E1B2E)
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = Color.Transparent,
-        border = BorderStroke(1.dp, Color(0xFFB9A7F2).copy(alpha = 0.7f))
+        border = BorderStroke(1.dp, lavender.copy(alpha = 0.75f))
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
@@ -1583,97 +1599,146 @@ private fun RelationshipCard(
                         )
                     )
                 )
-                .padding(horizontal = 14.dp, vertical = 14.dp)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Relationship",
-                    color = Color(0xFF1E1B2E),
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = "Relationship",
-                    tint = Color(0xFF1E1B2E),
-                    modifier = Modifier.size(26.dp)
-                )
+            // LEFT: Couple / CP — own profile photo + partner photo side by side
+            Column(modifier = Modifier.weight(1.15f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Couple",
+                        color = darkInk,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Surface(shape = RoundedCornerShape(50), color = Color(0xFFEC4899)) {
+                        Text(
+                            text = "50,000 💎",
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    // Own profile photo in CP
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        AvatarWithFrame(
+                            name = myName,
+                            avatarIndex = 0,
+                            svgaSource = null,
+                            size = 50.dp,
+                            avatarUrl = myAvatarUrl,
+                            photoBorderWidth = 2.dp,
+                            photoBorderColor = Color(0xFFEC4899),
+                            photoScale = 1f
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = if (isMe) "You" else "User",
+                            color = darkInk,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.Favorite,
+                        contentDescription = "Couple",
+                        tint = Color(0xFFEC4899),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    // Partner photo once set, otherwise + to send a Couple request
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (coupleName.isNotBlank()) {
+                            AvatarWithFrame(
+                                name = coupleName,
+                                avatarIndex = 0,
+                                svgaSource = null,
+                                size = 50.dp,
+                                avatarUrl = coupleAvatarUrl,
+                                photoBorderWidth = 2.dp,
+                                photoBorderColor = Color(0xFFEC4899),
+                                photoScale = 1f,
+                                onClick = if (coupleUid.isNotBlank()) {
+                                    { onOpenProfile(coupleUid) }
+                                } else null
+                            )
+                        } else {
+                            RelationshipEmptyAvatar(
+                                size = 50.dp,
+                                onClick = if (isMe) {
+                                    { onAddSlot("COUPLE") }
+                                } else null
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = coupleName.ifBlank { if (isMe) "Tap +" else "Single" },
+                            color = darkInk,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.width(10.dp))
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(84.dp)
+                    .background(lavender.copy(alpha = 0.65f))
+            )
+            Spacer(modifier = Modifier.width(10.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.Top
+            // RIGHT: Brother / Sister / Friend quick request tiles (photo once set)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                // Couple slot = CP partner (real data when set; empty + own profile -> add flow)
-                RelationshipSlot(
-                    label = "Lv. 1 Couple",
-                    pillColors = listOf(Color(0xFFEC4899), Color(0xFFA855F7)),
-                    modifier = Modifier.weight(1f),
-                    avatar = {
-                        RelationshipSlotAvatar(
-                            name = coupleName,
-                            avatarUrl = coupleAvatarUrl,
-                            partnerUid = coupleUid,
-                            canAdd = isMe,
-                            onAdd = { onAddSlot("COUPLE") },
-                            onOpenProfile = onOpenProfile
-                        )
-                    }
+                RelationshipMiniSlot(
+                    label = "Brother",
+                    name = brotherName,
+                    avatarUrl = brotherAvatarUrl,
+                    partnerUid = brotherUid,
+                    accent = Color(0xFF2DD4BF),
+                    canAdd = isMe,
+                    onAdd = { onAddSlot("BROTHER") },
+                    onOpenProfile = onOpenProfile
                 )
-
-                RelationshipSlot(
-                    label = "Lv. 1 Friend",
-                    pillColors = listOf(Color(0xFF38BDF8), Color(0xFF818CF8)),
-                    modifier = Modifier.weight(1f),
-                    avatar = {
-                        RelationshipSlotAvatar(
-                            name = friendName,
-                            avatarUrl = friendAvatarUrl,
-                            partnerUid = friendUid,
-                            canAdd = isMe,
-                            onAdd = { onAddSlot("FRIEND") },
-                            onOpenProfile = onOpenProfile
-                        )
-                    }
+                RelationshipMiniSlot(
+                    label = "Sister",
+                    name = sisterName,
+                    avatarUrl = sisterAvatarUrl,
+                    partnerUid = sisterUid,
+                    accent = Color(0xFFFB923C),
+                    canAdd = isMe,
+                    onAdd = { onAddSlot("SISTER") },
+                    onOpenProfile = onOpenProfile
                 )
-
-                RelationshipSlot(
-                    label = "Lv. 1 Bro",
-                    pillColors = listOf(Color(0xFF2DD4BF), Color(0xFF4ADE80)),
-                    modifier = Modifier.weight(1f),
-                    avatar = {
-                        RelationshipSlotAvatar(
-                            name = brotherName,
-                            avatarUrl = brotherAvatarUrl,
-                            partnerUid = brotherUid,
-                            canAdd = isMe,
-                            onAdd = { onAddSlot("BROTHER") },
-                            onOpenProfile = onOpenProfile
-                        )
-                    }
-                )
-
-                RelationshipSlot(
-                    label = "Lv. 1 Sister",
-                    pillColors = listOf(Color(0xFFFB923C), Color(0xFFFACC15)),
-                    modifier = Modifier.weight(1f),
-                    avatar = {
-                        RelationshipSlotAvatar(
-                            name = sisterName,
-                            avatarUrl = sisterAvatarUrl,
-                            partnerUid = sisterUid,
-                            canAdd = isMe,
-                            onAdd = { onAddSlot("SISTER") },
-                            onOpenProfile = onOpenProfile
-                        )
-                    }
+                RelationshipMiniSlot(
+                    label = "Friend",
+                    name = friendName,
+                    avatarUrl = friendAvatarUrl,
+                    partnerUid = friendUid,
+                    accent = Color(0xFF38BDF8),
+                    canAdd = isMe,
+                    onAdd = { onAddSlot("FRIEND") },
+                    onOpenProfile = onOpenProfile
                 )
             }
         }
@@ -1681,40 +1746,75 @@ private fun RelationshipCard(
 }
 
 @Composable
-private fun RelationshipSlotAvatar(
+private fun RelationshipMiniSlot(
+    label: String,
     name: String,
     avatarUrl: String,
     partnerUid: String,
+    accent: Color,
     canAdd: Boolean,
     onAdd: () -> Unit,
     onOpenProfile: (String) -> Unit
 ) {
-    if (name.isNotBlank()) {
-        AvatarWithFrame(
-            name = name,
-            avatarIndex = 0,
-            svgaSource = null,
-            size = 54.dp,
-            avatarUrl = avatarUrl,
-            photoBorderWidth = 2.dp,
-            photoBorderColor = Color.White,
-            photoScale = 1f,
-            onClick = if (partnerUid.isNotBlank()) {
-                { onOpenProfile(partnerUid) }
-            } else {
-                null
-            }
-        )
-    } else {
-        RelationshipEmptyAvatar(onClick = if (canAdd) onAdd else null)
+    val darkInk = Color(0xFF1E1B2E)
+    val clickAction: (() -> Unit)? = when {
+        partnerUid.isNotBlank() -> { { onOpenProfile(partnerUid) } }
+        canAdd -> onAdd
+        else -> null
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = 0.72f))
+            .then(if (clickAction != null) Modifier.clickable(onClick = clickAction) else Modifier)
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (name.isNotBlank()) {
+            AvatarWithFrame(
+                name = name,
+                avatarIndex = 0,
+                svgaSource = null,
+                size = 32.dp,
+                avatarUrl = avatarUrl,
+                photoBorderWidth = 1.5.dp,
+                photoBorderColor = accent,
+                photoScale = 1f
+            )
+        } else {
+            RelationshipEmptyAvatar(size = 32.dp, iconSize = 16.dp, onClick = null)
+        }
+        Spacer(modifier = Modifier.width(6.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                color = accent,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1
+            )
+            Text(
+                text = name.ifBlank { if (canAdd) "Tap to add" else "—" },
+                color = darkInk,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
 @Composable
-private fun RelationshipEmptyAvatar(onClick: (() -> Unit)? = null) {
+private fun RelationshipEmptyAvatar(
+    size: Dp = 54.dp,
+    iconSize: Dp = 24.dp,
+    onClick: (() -> Unit)? = null
+) {
     Box(
         modifier = Modifier
-            .size(54.dp)
+            .size(size)
             .clip(CircleShape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .background(Color.White.copy(alpha = 0.75f))
@@ -1725,41 +1825,8 @@ private fun RelationshipEmptyAvatar(onClick: (() -> Unit)? = null) {
             imageVector = Icons.Rounded.PersonAddAlt1,
             contentDescription = "Add relationship",
             tint = Color(0xFF7C6BB0),
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(iconSize)
         )
-    }
-}
-
-@Composable
-private fun RelationshipSlot(
-    label: String,
-    pillColors: List<Color>,
-    modifier: Modifier = Modifier,
-    avatar: @Composable () -> Unit
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        avatar()
-        Spacer(modifier = Modifier.height(3.dp))
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = Color.Transparent,
-            border = BorderStroke(1.2.dp, Color.White)
-        ) {
-            Text(
-                text = label,
-                color = Color.White,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .background(Brush.horizontalGradient(pillColors))
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
-            )
-        }
     }
 }
 
