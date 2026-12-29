@@ -1241,7 +1241,7 @@ fun RoomScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .zIndex(15f)
+                    .zIndex(98f)
             ) {
                 key(activeLaunchGift.id) {
                     GiftLaunchToStageOverlay(
@@ -1254,14 +1254,15 @@ fun RoomScreen(
             }
         }
 
-        // Phase 1B: Gift Stage Playback (all gifts full screen)
+        // Phase 1B: Gift Stage Playback (100vw x 100vh, top-left 0,0, cover crop, z-index 99,
+        // pointer-events none — equivalent to .gift-box / .svga-box / canvas full-screen CSS)
         if (activeStageGift != null) {
             GiftStageCenterPlayer(
                 stageGift = activeStageGift,
                 onCompleted = onStageGiftCompleted,
                 modifier = Modifier
                     .fillMaxSize()
-                    .zIndex(15f)
+                    .zIndex(99f)
             )
         }
 
