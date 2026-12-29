@@ -252,30 +252,32 @@ jobs:
           )"
             echo "Loaded ${#DART_DEFINES_ARGS[@]} Firebase dart-define entries from google-services.json"
           fi
-          flutter build apk --debug "${DART_DEFINES_ARGS[@]}"
+          flutter build apk --debug --split-per-abi "${DART_DEFINES_ARGS[@]}"
           mkdir -p dist
-          cp build/app/outputs/apk/debug/app-debug.apk dist/ora-live-debug.apk
+          for apk in build/app/outputs/apk/debug/app-*-debug.apk; do
+            abi=$(basename "$apk" | sed -E 's/^app-(.+)-debug\.apk$/\1/')
+            cp "$apk" "dist/ora-live-${abi}-debug.apk"
+          done
+          ls -lh dist/
 
       - name: Verify APK signing & Google Services resources
         run: |
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           APKSIGNER=$(find "$SDK_DIR/build-tools" -name "apksigner" 2>/dev/null | sort -V | tail -n 1 || true)
-          if [ -n "$APKSIGNER" ]; then
-            echo "Using apksigner: $APKSIGNER"
-            CERT_OUT=$("$APKSIGNER" verify --print-certs dist/ora-live-debug.apk)
+          for apk in dist/*.apk; do
+            echo "Verifying $apk..."
+            if [ -n "$APKSIGNER" ]; then
+              echo "Using apksigner: $APKSIGNER"
+              CERT_OUT=$("$APKSIGNER" verify --print-certs "$apk")
+            else
+              CERT_OUT=$(keytool -printcert -jarfile "$apk" || true)
+            fi
             echo "$CERT_OUT"
             echo "$CERT_OUT" | tr -d ':' | grep -qi "81f3abb9a81880fd0990264935b546248825960a" || {
-              echo "::error::APK SHA1 does not match fixed keystore 81f3abb9..."
+              echo "::error::$apk SHA1 does not match fixed keystore 81f3abb9..."
               exit 1
             }
-          else
-            CERT_OUT=$(keytool -printcert -jarfile dist/ora-live-debug.apk || true)
-            echo "$CERT_OUT"
-            echo "$CERT_OUT" | tr -d ':' | grep -qi "81f3abb9a81880fd0990264935b546248825960a" || {
-              echo "::error::APK SHA1 does not match fixed keystore 81f3abb9..."
-              exit 1
-            }
-          fi
+          done
           GS_VALUES=$(find build/app/intermediates build/app/generated -name "values.xml" 2>/dev/null | grep -i "google" | head -n 1 || true)
           if [ -n "$GS_VALUES" ]; then
             echo "Found generated Google Services XML: $GS_VALUES"
@@ -288,15 +290,20 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ora-live-debug-apk
-          path: dist/ora-live-debug.apk
+          path: dist/*.apk
+
+      - name: Remove legacy fat APK from release if present
+        run: gh release delete-asset latest-debug ora-live-debug.apk -y || true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish Debug APK Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-debug
           name: "Ora Live Debug APK (Latest)"
-          body: "Automated debug APK build from main branch."
+          body: "Automated per-ABI debug APK builds from main branch (use arm64-v8a for most phones)."
           prerelease: true
-          files: dist/ora-live-debug.apk
+          files: dist/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
