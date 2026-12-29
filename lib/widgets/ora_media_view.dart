@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -158,21 +159,34 @@ class _OraVideoLayerState extends State<_OraVideoLayer> {
   }
 }
 
-/// 9-Slice Chat Bubble container that computes exact pixel centerSlice
-/// from uploaded bubble texture dimensions so corners never stretch.
+class _OraBubbleImageCache {
+  static final Map<String, ui.Image> _images = {};
+}
+
+/// Auto 9-Slice Chat Bubble container ported from AuraLive `drawAutoNineSlice`:
+/// Works with ANY single PNG/WebP uploaded to R2 `chat-bubbles/`, automatically
+/// scaling corners & borders proportionally so they never clip or distort,
+/// supports [mirrorHorizontal] for outgoing DM bubbles using the SAME single PNG,
+/// and also supports `.svga`, `.mp4`, `.webm`, and `.json` Lottie chat bubbles.
 class NineSliceBubbleContainer extends StatefulWidget {
   final String? imageUrl;
   final NineSliceConfig? nineSlice;
+  final bool mirrorHorizontal;
   final bool isGift;
   final bool isSystem;
+  final bool isMineFallback;
+  final EdgeInsetsGeometry? padding;
   final Widget child;
 
   const NineSliceBubbleContainer({
     super.key,
     this.imageUrl,
     this.nineSlice,
+    this.mirrorHorizontal = false,
     this.isGift = false,
     this.isSystem = false,
+    this.isMineFallback = false,
+    this.padding,
     required this.child,
   });
 
@@ -182,42 +196,53 @@ class NineSliceBubbleContainer extends StatefulWidget {
 }
 
 class _NineSliceBubbleContainerState extends State<NineSliceBubbleContainer> {
-  ui.Size? _imgSize;
+  ui.Image? _decodedImage;
   ImageStream? _stream;
   ImageStreamListener? _listener;
 
   @override
   void initState() {
     super.initState();
-    _resolveSize();
+    _loadImage();
   }
 
   @override
   void didUpdateWidget(covariant NineSliceBubbleContainer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.imageUrl != widget.imageUrl) {
-      _imgSize = null;
-      _resolveSize();
+      _loadImage();
     }
   }
 
-  void _resolveSize() {
+  void _loadImage() {
     _detach();
-    final url = widget.imageUrl;
-    if (url == null || url.isEmpty) return;
-    final kind = inferMediaTypeFromUrl(url);
-    if (kind != 'image') return;
+    final url = widget.imageUrl?.trim();
+    if (url == null || url.isEmpty) {
+      _decodedImage = null;
+      return;
+    }
+    if (inferMediaTypeFromUrl(url) != 'image') {
+      _decodedImage = null;
+      return;
+    }
+    final cached = _OraBubbleImageCache._images[url];
+    if (cached != null) {
+      _decodedImage = cached;
+      return;
+    }
+
     final provider = NetworkImage(url);
     final stream = provider.resolve(ImageConfiguration.empty);
     final listener = ImageStreamListener(
       (info, _) {
-        if (!mounted) return;
-        setState(() {
-          _imgSize = ui.Size(
-            info.image.width.toDouble(),
-            info.image.height.toDouble(),
-          );
-        });
+        final cloned = info.image.clone();
+        if (_OraBubbleImageCache._images.length > 48) {
+          _OraBubbleImageCache._images.clear();
+        }
+        _OraBubbleImageCache._images[url] = cloned;
+        if (mounted) {
+          setState(() => _decodedImage = cloned);
+        }
       },
       onError: (_, __) {},
     );
@@ -242,43 +267,182 @@ class _NineSliceBubbleContainerState extends State<NineSliceBubbleContainer> {
 
   @override
   Widget build(BuildContext context) {
-    final url = widget.imageUrl;
-    final sz = _imgSize;
-    final ns = widget.nineSlice ?? const NineSliceConfig();
+    final url = widget.imageUrl?.trim() ?? '';
+    final hasUrl = url.isNotEmpty;
+    final kind = hasUrl ? inferMediaTypeFromUrl(url) : 'none';
+    final img = _decodedImage;
+    final pad = widget.padding ??
+        const EdgeInsets.symmetric(horizontal: 15, vertical: 9);
 
-    if (url != null && url.isNotEmpty && sz != null && sz.width > 6 && sz.height > 6) {
-      final l = (sz.width * ns.left).clamp(1.0, sz.width * 0.45);
-      final t = (sz.height * ns.top).clamp(1.0, sz.height * 0.45);
-      final r = (sz.width * (1.0 - ns.right)).clamp(l + 1.0, sz.width - 1.0);
-      final b = (sz.height * (1.0 - ns.bottom)).clamp(t + 1.0, sz.height - 1.0);
+    if (hasUrl && kind != 'image') {
       return Container(
         margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(
-          image: DecorationImage(
-            image: NetworkImage(url),
-            centerSlice: Rect.fromLTRB(l, t, r, b),
-            fit: BoxFit.fill,
-          ),
+        child: Stack(
+          alignment: Alignment.centerLeft,
+          children: [
+            Positioned.fill(
+              child: Transform(
+                alignment: Alignment.center,
+                transform: widget.mirrorHorizontal
+                    ? (Matrix4.identity()..scaleByDouble(-1.0, 1.0, 1.0, 1.0))
+                    : Matrix4.identity(),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: OraMediaView(
+                    url: url,
+                    mediaType: kind,
+                    fit: BoxFit.fill,
+                  ),
+                ),
+              ),
+            ),
+            Padding(padding: pad, child: widget.child),
+          ],
         ),
-        child: widget.child,
+      );
+    }
+
+    if (hasUrl && img != null) {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 6),
+        child: CustomPaint(
+          painter: _AutoNineSlicePainter(
+            image: img,
+            nineSlice: widget.nineSlice ?? const NineSliceConfig(),
+            mirrorHorizontal: widget.mirrorHorizontal,
+          ),
+          child: Padding(padding: pad, child: widget.child),
+        ),
       );
     }
 
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      padding: widget.padding ??
+          const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        gradient: widget.isGift ? OraColors.brandGrad : null,
-        color: widget.isGift
+        gradient: (widget.isGift || widget.isMineFallback)
+            ? OraColors.brandGrad
+            : null,
+        color: (widget.isGift || widget.isMineFallback)
             ? null
             : (widget.isSystem ? ac(Colors.black, 0.35) : ac(Colors.white, 0.1)),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: widget.isGift ? OraColors.goldLight : ac(Colors.white, 0.14),
+          color: widget.isGift
+              ? OraColors.goldLight
+              : (widget.isMineFallback ? Colors.transparent : ac(Colors.white, 0.14)),
         ),
       ),
       child: widget.child,
     );
   }
+}
+
+class _AutoNineSlicePainter extends CustomPainter {
+  final ui.Image image;
+  final NineSliceConfig nineSlice;
+  final bool mirrorHorizontal;
+
+  _AutoNineSlicePainter({
+    required this.image,
+    required this.nineSlice,
+    required this.mirrorHorizontal,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final srcW = image.width.toDouble();
+    final srcH = image.height.toDouble();
+    final destW = size.width;
+    final destH = size.height;
+    if (srcW < 4 || srcH < 4 || destW <= 1 || destH <= 1) return;
+
+    final capSrcL = (srcW * nineSlice.left).clamp(1.0, srcW / 2 - 1);
+    final capSrcR = (srcW * nineSlice.right).clamp(1.0, srcW - capSrcL - 1);
+    final capSrcMidW = math.max(1.0, srcW - capSrcL - capSrcR);
+
+    final capSrcT = (srcH * nineSlice.top).clamp(1.0, srcH / 2 - 1);
+    final capSrcB = (srcH * nineSlice.bottom).clamp(1.0, srcH - capSrcT - 1);
+    final capSrcMidH = math.max(1.0, srcH - capSrcT - capSrcB);
+
+    const singleLineRefPx = 46.0;
+    final preferredScale = (singleLineRefPx / srcH).clamp(0.45, 1.35);
+    final maxScaleW = destW / (capSrcL + capSrcR + 2.0);
+    final maxScaleH = destH / (capSrcT + capSrcB + 2.0);
+    final capScale =
+        math.min(preferredScale, math.min(maxScaleW, maxScaleH)).clamp(0.12, 2.0);
+
+    final dstL = (capSrcL * capScale).clamp(1.0, math.max(1.0, destW / 2 - 1));
+    final dstR = (capSrcR * capScale).clamp(1.0, math.max(1.0, destW - dstL - 1));
+    final dstMidW = math.max(0.0, destW - dstL - dstR);
+
+    final dstT = (capSrcT * capScale).clamp(1.0, math.max(1.0, destH / 2 - 1));
+    final dstB = (capSrcB * capScale).clamp(1.0, math.max(1.0, destH - dstT - 1));
+    final dstMidH = math.max(0.0, destH - dstT - dstB);
+
+    final paint = Paint()..filterQuality = FilterQuality.high;
+
+    void patch(
+      double sx,
+      double sy,
+      double sw,
+      double sh,
+      double dx,
+      double dy,
+      double dw,
+      double dh,
+    ) {
+      if (sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return;
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(sx, sy, sw, sh),
+        Rect.fromLTWH(dx, dy, dw, dh),
+        paint,
+      );
+    }
+
+    canvas.save();
+    if (mirrorHorizontal) {
+      canvas.translate(destW / 2, destH / 2);
+      canvas.scale(-1.0, 1.0);
+      canvas.translate(-destW / 2, -destH / 2);
+    }
+
+    final sx1 = capSrcL;
+    final sx2 = capSrcL + capSrcMidW;
+    final sy1 = capSrcT;
+    final sy2 = capSrcT + capSrcMidH;
+
+    final dx1 = dstL;
+    final dx2 = dstL + dstMidW;
+    final dy1 = dstT;
+    final dy2 = dstT + dstMidH;
+
+    // Top row
+    patch(0, 0, capSrcL, capSrcT, 0, 0, dstL, dstT);
+    patch(sx1, 0, capSrcMidW, capSrcT, dx1, 0, dstMidW, dstT);
+    patch(sx2, 0, capSrcR, capSrcT, dx2, 0, dstR, dstT);
+
+    // Middle row
+    patch(0, sy1, capSrcL, capSrcMidH, 0, dy1, dstL, dstMidH);
+    patch(sx1, sy1, capSrcMidW, capSrcMidH, dx1, dy1, dstMidW, dstMidH);
+    patch(sx2, sy1, capSrcR, capSrcMidH, dx2, dy1, dstR, dstMidH);
+
+    // Bottom row
+    patch(0, sy2, capSrcL, capSrcB, 0, dy2, dstL, dstB);
+    patch(sx1, sy2, capSrcMidW, capSrcB, dx1, dy2, dstMidW, dstB);
+    patch(sx2, sy2, capSrcR, capSrcB, dx2, dy2, dstR, dstB);
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _AutoNineSlicePainter old) =>
+      old.image != image ||
+      old.mirrorHorizontal != mirrorHorizontal ||
+      old.nineSlice.left != nineSlice.left ||
+      old.nineSlice.top != nineSlice.top ||
+      old.nineSlice.right != nineSlice.right ||
+      old.nineSlice.bottom != nineSlice.bottom;
 }

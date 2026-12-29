@@ -255,6 +255,8 @@ class RoomEntryEvent {
   final String id;
   final String userName;
   final String? userPhotoUrl;
+  final String? frameUrl;
+  final int vipLevel;
   final String? mediaUrl;
   final String mediaType;
 
@@ -262,9 +264,94 @@ class RoomEntryEvent {
     required this.id,
     required this.userName,
     this.userPhotoUrl,
+    this.frameUrl,
+    this.vipLevel = 0,
     this.mediaUrl,
     this.mediaType = 'image',
   });
+}
+
+class VipTier {
+  final int level;
+  final String name;
+  final String rankTitle;
+  final int requiredNoblePoints;
+  final int dailyBonusCoins;
+  final int birthdayCoins;
+  final int primaryColorHex;
+  final int secondaryColorHex;
+  final List<String> perks;
+
+  const VipTier({
+    required this.level,
+    required this.name,
+    required this.rankTitle,
+    required this.requiredNoblePoints,
+    required this.dailyBonusCoins,
+    required this.birthdayCoins,
+    required this.primaryColorHex,
+    required this.secondaryColorHex,
+    required this.perks,
+  });
+}
+
+class VipPrivilege {
+  final String id;
+  final String title;
+  final String subtitle;
+  final int minVipLevel;
+  final bool isWide;
+
+  const VipPrivilege({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.minVipLevel,
+    this.isWide = false,
+  });
+}
+
+class RechargePack {
+  final String id;
+  final int coins;
+  final String priceInr;
+  final int noblePoints;
+
+  const RechargePack({
+    required this.id,
+    required this.coins,
+    required this.priceInr,
+    required this.noblePoints,
+  });
+}
+
+class WalletTransaction {
+  final String id;
+  final String title;
+  final int coinsDelta;
+  final int timestampMs;
+
+  const WalletTransaction({
+    required this.id,
+    required this.title,
+    required this.coinsDelta,
+    required this.timestampMs,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'coinsDelta': coinsDelta,
+        'timestampMs': timestampMs,
+      };
+
+  factory WalletTransaction.fromJson(Map<String, dynamic> j) =>
+      WalletTransaction(
+        id: (j['id'] as String?) ?? '',
+        title: (j['title'] as String?) ?? '',
+        coinsDelta: (j['coinsDelta'] as num?)?.toInt() ?? 0,
+        timestampMs: (j['timestampMs'] as num?)?.toInt() ?? 0,
+      );
 }
 
 class MomentPost {
@@ -411,7 +498,12 @@ class UserProfile {
   int coins;
   int diamonds;
   int vipLevel;
+  int noblePoints;
   int sendingXp;
+  String familyName;
+  bool hideVipBadge;
+  bool showEntryAnnouncement;
+  int lastVipBonusDay;
   String? activeFrameId;
   String? activeFrameUrl;
   String? activeEntryId;
@@ -425,6 +517,8 @@ class UserProfile {
   int friends;
   List<String> ownedItemIds;
   Map<String, String> relationships;
+  Map<String, int> receivedGifts;
+  Map<String, int> topGifters;
 
   UserProfile({
     required this.uid,
@@ -437,9 +531,14 @@ class UserProfile {
     this.coverB64,
     this.coverUrl,
     this.coins = 500,
-    this.diamonds = 50,
-    this.vipLevel = 1,
+    this.diamonds = 0,
+    this.vipLevel = 0,
+    this.noblePoints = 0,
     this.sendingXp = 0,
+    this.familyName = '',
+    this.hideVipBadge = false,
+    this.showEntryAnnouncement = true,
+    this.lastVipBonusDay = 0,
     this.activeFrameId,
     this.activeFrameUrl,
     this.activeEntryId,
@@ -453,8 +552,12 @@ class UserProfile {
     this.friends = 0,
     List<String>? ownedItemIds,
     Map<String, String>? relationships,
+    Map<String, int>? receivedGifts,
+    Map<String, int>? topGifters,
   })  : ownedItemIds = ownedItemIds ?? [],
-        relationships = relationships ?? {};
+        relationships = relationships ?? {},
+        receivedGifts = receivedGifts ?? {},
+        topGifters = topGifters ?? {};
 
   factory UserProfile.fromCloud(Map<String, dynamic> j) => UserProfile(
         uid: (j['uid'] as String?) ?? '',
@@ -466,8 +569,13 @@ class UserProfile {
         coverUrl: j['coverUrl'] as String?,
         coins: (j['coins'] as num?)?.toInt() ?? 500,
         diamonds: (j['diamonds'] as num?)?.toInt() ?? 0,
-        vipLevel: (j['vipLevel'] as num?)?.toInt() ?? 1,
+        vipLevel: (j['vipLevel'] as num?)?.toInt() ?? 0,
+        noblePoints: (j['noblePoints'] as num?)?.toInt() ?? 0,
         sendingXp: (j['sendingXp'] as num?)?.toInt() ?? 0,
+        familyName: (j['familyName'] as String?) ?? '',
+        hideVipBadge: (j['hideVipBadge'] as bool?) ?? false,
+        showEntryAnnouncement: (j['showEntryAnnouncement'] as bool?) ?? true,
+        lastVipBonusDay: (j['lastVipBonusDay'] as num?)?.toInt() ?? 0,
         activeFrameId: j['activeFrameId'] as String?,
         activeFrameUrl: j['activeFrameUrl'] as String?,
         activeEntryId: j['activeEntryId'] as String?,
@@ -482,11 +590,17 @@ class UserProfile {
         ownedItemIds: List<String>.from((j['ownedItemIds'] as List?) ?? []),
         relationships:
             Map<String, String>.from((j['relationships'] as Map?) ?? {}),
+        receivedGifts: ((j['receivedGifts'] as Map?) ?? {})
+            .map((k, v) => MapEntry(k.toString(), (v as num?)?.toInt() ?? 0)),
+        topGifters: ((j['topGifters'] as Map?) ?? {})
+            .map((k, v) => MapEntry(k.toString(), (v as num?)?.toInt() ?? 0)),
       );
 
   int get sendingLevel => (sendingXp ~/ 100) + 1;
-  int get vipThreshold => vipLevel == 1
-      ? 500
-      : (vipLevel == 2 ? 1500 : (vipLevel == 3 ? 3500 : 8000));
-  double get vipProgress => (sendingXp / vipThreshold).clamp(0.0, 1.0);
+  int get vipThreshold => vipLevel <= 1
+      ? 165000
+      : (vipLevel == 2
+          ? 350000
+          : (vipLevel == 3 ? 700000 : (vipLevel == 4 ? 1500000 : 3000000)));
+  double get vipProgress => (noblePoints / vipThreshold).clamp(0.0, 1.0);
 }

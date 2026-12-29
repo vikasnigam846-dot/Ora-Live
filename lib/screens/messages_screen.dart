@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../state/ora_store.dart';
 import '../theme/ora_theme.dart';
 import '../widgets/avatar_with_frame.dart';
+import '../widgets/ora_media_view.dart';
 
 class MessagesScreen extends StatefulWidget {
   final OraStore store;
@@ -93,27 +94,25 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     return Align(
                       alignment:
                           mine ? Alignment.centerRight : Alignment.centerLeft,
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
+                      child: ConstrainedBox(
                         constraints: BoxConstraints(
                           maxWidth: MediaQuery.of(context).size.width * 0.74,
                         ),
-                        decoration: BoxDecoration(
-                          gradient: mine ? OraColors.brandGrad : null,
-                          color: mine ? null : pal.card,
-                          borderRadius: BorderRadius.circular(18),
-                          border: mine ? null : Border.all(color: pal.border),
-                        ),
-                        child: Text(
-                          m.text,
-                          style: TextStyle(
-                            color: mine ? Colors.white : pal.ink,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
+                        child: NineSliceBubbleContainer(
+                          imageUrl: mine ? store.user.activeBubbleUrl : null,
+                          mirrorHorizontal: mine,
+                          isMineFallback: mine,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          child: Text(
+                            m.text,
+                            style: TextStyle(
+                              color: mine ? Colors.white : pal.ink,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ),

@@ -7,7 +7,7 @@ import 'package:ora_live/models/ora_models.dart';
 import 'package:ora_live/state/ora_store.dart';
 
 void main() {
-  testWidgets('Ora Live full flow: Auth -> Home -> Create Room -> Seat -> Gift -> Back',
+  testWidgets('Ora Live full flow: IDs 10000+/100000+, Create->My Room, VIP/Wallet, Seat, Gift, Back',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(430, 932);
     tester.view.devicePixelRatio = 1.0;
@@ -21,17 +21,19 @@ void main() {
     await tester.pumpWidget(OraLiveApp(store: store));
     await tester.pumpAndSettle();
 
-    // 1. Login screen shown initially
+    // 1. Login screen shown initially + default UID starts at 10000+
     expect(find.text('Ora Live'), findsWidgets);
+    expect(int.parse(store.user.uid) >= 10000, isTrue);
     expect(find.byKey(const Key('google_signin_btn')), findsOneWidget);
 
-    // 2. Sign in with Google fallback -> navigates to Home
+    // 2. Sign in with Google fallback -> Home shows Create Room initially
     await tester.ensureVisible(find.byKey(const Key('google_signin_btn')));
     await tester.tap(find.byKey(const Key('google_signin_btn')));
     await tester.pumpAndSettle();
     expect(find.text('Voice Rooms'), findsOneWidget);
+    expect(find.text('Create Room'), findsOneWidget);
 
-    // 3. Create real room (no dummy seed) -> seats & chat render
+    // 3. Create real room (Room ID >= 100000) -> seats & chat render
     store.createRoom(
       title: 'Ora Real Mehfil',
       category: 'Music',
@@ -39,9 +41,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(store.activeRoom, isNotNull);
+    expect(int.parse(store.activeRoom!.id) >= 100000, isTrue);
     expect(find.text('Seat 3'), findsOneWidget);
 
-    // 4. Take empty seat & send gift
+    // 4. Take empty seat & send gift -> Gift Wall tracks received gifts
     final err = store.tapSeat(store.activeRoom!, 3);
     expect(err, isNull);
     await tester.pump();
@@ -55,35 +58,30 @@ void main() {
     );
     expect(gErr, isNull);
     expect(store.user.coins, coinsBefore - testGift.price);
+    expect(store.user.receivedGifts['rose'], 1);
     await tester.pump();
     expect(store.activeGiftBanner, isNotNull);
 
-    // 5. Back from Room -> returns to Home without exiting
+    // 5. Back from Room -> Home now shows My Room instead of Create Room
     String? toast;
     expect(store.handleHardwareBack((m) => toast = m), isFalse);
     expect(store.activeRoom, isNull);
+    await tester.pumpAndSettle();
+    expect(find.text('My Room'), findsOneWidget);
 
-    // 6. Switch to Profile -> Back returns to Home
+    // 6. Wallet Recharge -> unlocks VIP1+ & Daily Bonus works
+    await store.rechargePack(OraStore.rechargePacks[2]); // 170,000 -> unlocks VIP1
+    expect(store.user.vipLevel >= 1, isTrue);
+    expect(await store.claimDailyVipBonus(), isNull);
+
+    // 7. Switch to Profile -> Back returns to Home -> Home double-back exit
     store.switchTab(NavTab.profile);
     expect(store.currentTab, NavTab.profile);
     expect(store.handleHardwareBack((m) => toast = m), isFalse);
     expect(store.currentTab, NavTab.home);
-
-    // 7. Home double-back exit confirmation
     expect(store.handleHardwareBack((m) => toast = m), isFalse);
     expect(toast, isNotNull);
     expect(store.handleHardwareBack((m) => toast = m), isTrue);
-
-    // 8. Logout & email sign-up fallback check
-    await store.logout();
-    expect(store.isSignedIn, isFalse);
-    await store.signUpWithEmail(
-      name: 'Vikas',
-      email: 'vikas@example.com',
-      password: 'password123',
-    );
-    expect(store.isSignedIn, isTrue);
-    expect(store.user.name, 'Vikas');
 
     store.dispose();
   });

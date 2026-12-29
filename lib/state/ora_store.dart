@@ -16,6 +16,8 @@ class OraStore extends ChangeNotifier {
   static const String _kProfile = 'ora_profile_v1';
   static const String _kDark = 'ora_dark_v1';
   static const String _kBackConfirm = 'ora_back_confirm_v1';
+  static const String _kJoinedRooms = 'ora_joined_rooms_v1';
+  static const String _kTxHistory = 'ora_tx_history_v1';
   static const String _googleWebClientId = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_ID',
   );
@@ -56,14 +58,157 @@ class OraStore extends ChangeNotifier {
   String messageQuery = '';
   String? activeDmPeer;
 
-  UserProfile user = UserProfile(uid: '1001', name: 'Aap');
+  UserProfile user = UserProfile(uid: '10000', name: 'Aap');
 
   final List<VoiceRoom> rooms = [];
   final List<MomentPost> moments = [];
   final List<DirectChat> chats = [];
   final List<UserProfile> directoryUsers = [];
+  final List<WalletTransaction> transactions = [];
   final Set<String> followedUsers = {};
   final Set<String> joinedRoomIds = {};
+
+  static const List<VipTier> vipTiers = [
+    VipTier(
+      level: 1,
+      name: 'VIP1 • Bronze Noble',
+      rankTitle: 'Baron',
+      requiredNoblePoints: 165000,
+      dailyBonusCoins: 15,
+      birthdayCoins: 500,
+      primaryColorHex: 0xFFD97706,
+      secondaryColorHex: 0xFF92400E,
+      perks: ['Exclusive Car & Entry Effect', 'Exclusive Tiara & Nameplate', 'Daily +15 Bonus Coins'],
+    ),
+    VipTier(
+      level: 2,
+      name: 'VIP2 • Silver Noble',
+      rankTitle: 'Viscount',
+      requiredNoblePoints: 350000,
+      dailyBonusCoins: 30,
+      birthdayCoins: 1000,
+      primaryColorHex: 0xFF94A3B8,
+      secondaryColorHex: 0xFF475569,
+      perks: ['Profile Background Skin', 'Birthday Gift Pack (1,000)', 'Daily +30 Bonus Coins'],
+    ),
+    VipTier(
+      level: 3,
+      name: 'VIP3 • Gold Noble',
+      rankTitle: 'Earl',
+      requiredNoblePoints: 700000,
+      dailyBonusCoins: 50,
+      birthdayCoins: 2000,
+      primaryColorHex: 0xFFFACC15,
+      secondaryColorHex: 0xFFB45309,
+      perks: ['Exclusive Colorful Nickname', 'Priority VIP Support', 'Daily +50 Bonus Coins'],
+    ),
+    VipTier(
+      level: 4,
+      name: 'VIP4 • Platinum Noble',
+      rankTitle: 'Marquis',
+      requiredNoblePoints: 1500000,
+      dailyBonusCoins: 80,
+      birthdayCoins: 3500,
+      primaryColorHex: 0xFF38BDF8,
+      secondaryColorHex: 0xFF7C3AED,
+      perks: ['Exclusive Chat Skin', 'Anti-Mute Noble Aura', 'Daily +80 Bonus Coins'],
+    ),
+    VipTier(
+      level: 5,
+      name: 'VIP5 • Diamond Noble',
+      rankTitle: 'Duke',
+      requiredNoblePoints: 3000000,
+      dailyBonusCoins: 120,
+      birthdayCoins: 5000,
+      primaryColorHex: 0xFF60A5FA,
+      secondaryColorHex: 0xFFEC4899,
+      perks: ['Exclusive Card Skin (11/11)', 'Mystery Visit Stealth Mode', 'Daily +120 Bonus Coins'],
+    ),
+    VipTier(
+      level: 6,
+      name: 'VIP6 • Royal Noble',
+      rankTitle: 'Prince',
+      requiredNoblePoints: 6000000,
+      dailyBonusCoins: 200,
+      birthdayCoins: 8000,
+      primaryColorHex: 0xFFF43F5E,
+      secondaryColorHex: 0xFF9333EA,
+      perks: ['Kick Protection Shield', 'Sovereign Combo Glow', 'Daily +200 Bonus Coins'],
+    ),
+    VipTier(
+      level: 7,
+      name: 'VIP7 • Emperor Noble',
+      rankTitle: 'Emperor',
+      requiredNoblePoints: 10000000,
+      dailyBonusCoins: 350,
+      birthdayCoins: 15000,
+      primaryColorHex: 0xFFFDE047,
+      secondaryColorHex: 0xFFEA580C,
+      perks: ['Emperor Sovereign Aura (All 11/11 + 18/18)', 'Supreme Room Spotlight', 'Daily +350 Bonus Coins'],
+    ),
+  ];
+
+  static const List<VipPrivilege> vipStylePrivileges = [
+    VipPrivilege(id: 'style_car', title: 'Exclusive Car', subtitle: 'Royal luxury car arrival banner in rooms', minVipLevel: 1),
+    VipPrivilege(id: 'style_identity', title: 'Noble identity verification', subtitle: 'Glowing dragon crest verification emblem', minVipLevel: 1),
+    VipPrivilege(id: 'style_nameplate', title: 'Exclusive Nameplate', subtitle: 'Metallic VIP badge beside your name', minVipLevel: 1),
+    VipPrivilege(id: 'style_royal_entry', title: 'Royal entry announcement', subtitle: 'Ornate full-width royal room arrival strip', minVipLevel: 1, isWide: true),
+    VipPrivilege(id: 'style_tiara', title: 'Exclusive Tiara', subtitle: 'Animated Noble Avatar Frame', minVipLevel: 1),
+    VipPrivilege(id: 'style_taillight', title: 'Exclusive Taillight', subtitle: 'Golden winged tail aura trail in rooms', minVipLevel: 1),
+    VipPrivilege(id: 'style_entry_effect', title: 'Exclusive Entry Effect', subtitle: 'Full-room grand entrance banner & show', minVipLevel: 1, isWide: true),
+    VipPrivilege(id: 'style_profile_bg', title: 'Profile Background', subtitle: 'Mystic royal cover theme on profile', minVipLevel: 2),
+    VipPrivilege(id: 'style_colorful_nick', title: 'Exclusive Colorful Nickname', subtitle: 'Shimmering gold display name in rooms', minVipLevel: 3),
+    VipPrivilege(id: 'style_chat_skin', title: 'Exclusive Chat Skin', subtitle: 'Luxury Noble 9-slice room chat bubble', minVipLevel: 4),
+    VipPrivilege(id: 'style_card_skin', title: 'Exclusive Card Skin', subtitle: 'Frosted royal crown border on user profile card', minVipLevel: 5, isWide: true),
+  ];
+
+  static const List<VipPrivilege> vipFeaturePrivileges = [
+    VipPrivilege(id: 'feat_daily', title: 'Daily Noble Allowance', subtitle: 'Claim free bonus coins daily in VIP Center', minVipLevel: 1),
+    VipPrivilege(id: 'feat_seat', title: 'Priority Mic Join', subtitle: 'Highlighted VIP ring when taking a room seat', minVipLevel: 1),
+    VipPrivilege(id: 'feat_badge_toggle', title: 'Hide/Show Noble Badge', subtitle: 'Toggle VIP badge visibility in Settings', minVipLevel: 1),
+    VipPrivilege(id: 'feat_entry', title: 'VIP Room Entry Banner', subtitle: 'Full-room Noble rank entry announcement', minVipLevel: 1),
+    VipPrivilege(id: 'feat_gift_tag', title: 'VIP Gift Broadcast Tag', subtitle: 'Crown VIP tag on room gift announcements', minVipLevel: 1),
+    VipPrivilege(id: 'feat_bday', title: 'Birthday Coin Gift', subtitle: 'Unlock exclusive Birthday coin reward pack', minVipLevel: 2),
+    VipPrivilege(id: 'feat_family', title: 'Family Activity Bonus', subtitle: 'Highlighted Noble status in Family list', minVipLevel: 2),
+    VipPrivilege(id: 'feat_moments', title: 'Priority Moments Highlight', subtitle: 'Elevated visibility on Discover Moments', minVipLevel: 2),
+    VipPrivilege(id: 'feat_halo', title: 'Noble Profile Halo', subtitle: 'Golden Noble tier badge on Profile Wall', minVipLevel: 3),
+    VipPrivilege(id: 'feat_pin', title: 'Room Spotlight Badge', subtitle: 'Elevated VIP tag on Home room cards', minVipLevel: 3),
+    VipPrivilege(id: 'feat_cs', title: 'VIP Priority Support', subtitle: 'Faster support handling', minVipLevel: 3),
+    VipPrivilege(id: 'feat_antimute', title: 'Anti-Mute Noble Aura', subtitle: 'Noble protection emblem on seat', minVipLevel: 4),
+    VipPrivilege(id: 'feat_lounge', title: 'Noble Lounge Tag', subtitle: 'Royal tag on owned rooms', minVipLevel: 4),
+    VipPrivilege(id: 'feat_stealth', title: 'Stealth / Mystery Visit', subtitle: 'Browse rooms quietly with badge hidden', minVipLevel: 5),
+    VipPrivilege(id: 'feat_fam_star', title: 'Noble Star Halo', subtitle: 'Special glow in Family members', minVipLevel: 5),
+    VipPrivilege(id: 'feat_shield', title: 'Kick Protection Shield', subtitle: 'Royal Protection crest in public rooms', minVipLevel: 6),
+    VipPrivilege(id: 'feat_combo', title: 'Sovereign Combo Glow', subtitle: 'Enhanced crown flair on gift banners', minVipLevel: 6),
+    VipPrivilege(id: 'feat_emperor', title: 'Emperor Sovereign Aura', subtitle: 'Unlock all 11 Style + 18 Feature privileges', minVipLevel: 7),
+  ];
+
+  static const List<RechargePack> rechargePacks = [
+    RechargePack(id: 'p_37500', coins: 37500, priceInr: 'INR 520.48', noblePoints: 37500),
+    RechargePack(id: 'p_127500', coins: 127500, priceInr: 'INR 1561.43', noblePoints: 127500),
+    RechargePack(id: 'p_170000', coins: 170000, priceInr: 'INR 2081.91', noblePoints: 170000),
+    RechargePack(id: 'p_255000', coins: 255000, priceInr: 'INR 3122.87', noblePoints: 255000),
+    RechargePack(id: 'p_475000', coins: 475000, priceInr: 'INR 5204.78', noblePoints: 475000),
+    RechargePack(id: 'p_950000', coins: 950000, priceInr: 'INR 10409.56', noblePoints: 950000),
+    RechargePack(id: 'p_1900000', coins: 1900000, priceInr: 'INR 20819.12', noblePoints: 1900000),
+    RechargePack(id: 'p_2850000', coins: 2850000, priceInr: 'INR 31228.68', noblePoints: 2850000),
+    RechargePack(id: 'p_4750000', coins: 4750000, priceInr: 'INR 52047.80', noblePoints: 4750000),
+  ];
+
+  VoiceRoom? get myCreatedRoom {
+    for (final r in rooms) {
+      if (r.isMine || r.hostUid == user.uid) return r;
+    }
+    return null;
+  }
+
+  List<VoiceRoom> get myJoinedRooms => rooms
+      .where(
+        (r) =>
+            joinedRoomIds.contains(r.id) &&
+            !(r.isMine || r.hostUid == user.uid),
+      )
+      .toList();
 
   /// Live dynamic items fetched from Cloudflare R2 (`ora-live-media`).
   static List<StoreItem> storeItems = [];
@@ -105,8 +250,10 @@ class OraStore extends ChangeNotifier {
     if (raw != null && raw.isNotEmpty) {
       try {
         final m = jsonDecode(raw) as Map<String, dynamic>;
+        final rawUid = (m['uid'] as String?) ?? '10000';
+        final validUid = (int.tryParse(rawUid) ?? 0) >= 10000 ? rawUid : '10000';
         user = UserProfile(
-          uid: (m['uid'] as String?) ?? '1001',
+          uid: validUid,
           name: (m['name'] as String?) ?? 'Aap',
           email: (m['email'] as String?) ?? '',
           bio: (m['bio'] as String?) ?? 'Music, dosti aur Ora Live mehfil ✨',
@@ -116,9 +263,14 @@ class OraStore extends ChangeNotifier {
           coverB64: m['coverB64'] as String?,
           coverUrl: m['coverUrl'] as String?,
           coins: (m['coins'] as int?) ?? 500,
-          diamonds: (m['diamonds'] as int?) ?? 50,
-          vipLevel: (m['vipLevel'] as int?) ?? 1,
+          diamonds: (m['diamonds'] as int?) ?? 0,
+          vipLevel: (m['vipLevel'] as int?) ?? 0,
+          noblePoints: (m['noblePoints'] as int?) ?? 0,
           sendingXp: (m['sendingXp'] as int?) ?? 0,
+          familyName: (m['familyName'] as String?) ?? '',
+          hideVipBadge: (m['hideVipBadge'] as bool?) ?? false,
+          showEntryAnnouncement: (m['showEntryAnnouncement'] as bool?) ?? true,
+          lastVipBonusDay: (m['lastVipBonusDay'] as int?) ?? 0,
           activeFrameId: m['activeFrameId'] as String?,
           activeFrameUrl: m['activeFrameUrl'] as String?,
           activeEntryId: m['activeEntryId'] as String?,
@@ -133,7 +285,28 @@ class OraStore extends ChangeNotifier {
           ownedItemIds: List<String>.from((m['ownedItemIds'] as List?) ?? []),
           relationships:
               Map<String, String>.from((m['relationships'] as Map?) ?? {}),
+          receivedGifts: ((m['receivedGifts'] as Map?) ?? {})
+              .map((k, v) => MapEntry(k.toString(), (v as num?)?.toInt() ?? 0)),
+          topGifters: ((m['topGifters'] as Map?) ?? {})
+              .map((k, v) => MapEntry(k.toString(), (v as num?)?.toInt() ?? 0)),
         );
+      } catch (_) {}
+    }
+
+    joinedRoomIds
+      ..clear()
+      ..addAll(prefs.getStringList(_kJoinedRooms) ?? []);
+    final txRaw = prefs.getString(_kTxHistory);
+    if (txRaw != null && txRaw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(txRaw) as List;
+        transactions
+          ..clear()
+          ..addAll(
+            decoded
+                .whereType<Map<String, dynamic>>()
+                .map(WalletTransaction.fromJson),
+          );
       } catch (_) {}
     }
 
@@ -215,7 +388,7 @@ class OraStore extends ChangeNotifier {
       h ^= c;
       h = (h * 16777619) & 0x7FFFFFFF;
     }
-    final numId = 1001 + (h % 899000);
+    final numId = 10000 + (h % 890000);
     return numId.toString();
   }
 
@@ -334,7 +507,12 @@ class OraStore extends ChangeNotifier {
         'coins': user.coins,
         'diamonds': user.diamonds,
         'vipLevel': user.vipLevel,
+        'noblePoints': user.noblePoints,
         'sendingXp': user.sendingXp,
+        'familyName': user.familyName,
+        'hideVipBadge': user.hideVipBadge,
+        'showEntryAnnouncement': user.showEntryAnnouncement,
+        'lastVipBonusDay': user.lastVipBonusDay,
         'activeFrameId': user.activeFrameId,
         'activeFrameUrl': user.activeFrameUrl,
         'activeEntryId': user.activeEntryId,
@@ -348,7 +526,14 @@ class OraStore extends ChangeNotifier {
         'friends': user.friends,
         'ownedItemIds': user.ownedItemIds,
         'relationships': user.relationships,
+        'receivedGifts': user.receivedGifts,
+        'topGifters': user.topGifters,
       }),
+    );
+    await prefs.setStringList(_kJoinedRooms, joinedRoomIds.toList());
+    await prefs.setString(
+      _kTxHistory,
+      jsonEncode(transactions.map((t) => t.toJson()).toList()),
     );
   }
 
@@ -384,6 +569,19 @@ class OraStore extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kAuth, true);
 
+    if (cloudEnabled) {
+      final authKey = email.trim().isNotEmpty ? email.trim() : user.uid;
+      final resolved = await cloud.resolveUserUid(
+        authKey: authKey,
+        email: user.email,
+        name: user.name,
+        photoUrl: user.photoUrl,
+      );
+      if (resolved != null && (int.tryParse(resolved) ?? 0) >= 10000) {
+        user.uid = resolved;
+      }
+    }
+
     final cloudUser = cloudEnabled ? await cloud.fetchUser(user.uid) : null;
     if (cloudUser != null) {
       if ((cloudUser.photoUrl ?? '').isNotEmpty && user.photoUrl == null) {
@@ -394,7 +592,12 @@ class OraStore extends ChangeNotifier {
       }
       if (cloudUser.bio.isNotEmpty) user.bio = cloudUser.bio;
       user.coins = cloudUser.coins;
+      user.diamonds = cloudUser.diamonds;
       user.vipLevel = cloudUser.vipLevel;
+      user.noblePoints = cloudUser.noblePoints;
+      user.familyName = cloudUser.familyName;
+      user.hideVipBadge = cloudUser.hideVipBadge;
+      user.showEntryAnnouncement = cloudUser.showEntryAnnouncement;
       user.activeFrameId = cloudUser.activeFrameId ?? user.activeFrameId;
       user.activeFrameUrl = cloudUser.activeFrameUrl ?? user.activeFrameUrl;
       user.activeEntryId = cloudUser.activeEntryId ?? user.activeEntryId;
@@ -402,6 +605,12 @@ class OraStore extends ChangeNotifier {
       user.activeBubbleId = cloudUser.activeBubbleId ?? user.activeBubbleId;
       user.activeBubbleUrl = cloudUser.activeBubbleUrl ?? user.activeBubbleUrl;
       user.ownedItemIds = cloudUser.ownedItemIds;
+      if (cloudUser.receivedGifts.isNotEmpty) {
+        user.receivedGifts = cloudUser.receivedGifts;
+      }
+      if (cloudUser.topGifters.isNotEmpty) {
+        user.topGifters = cloudUser.topGifters;
+      }
     }
 
     await _saveProfile();
@@ -695,6 +904,28 @@ class OraStore extends ChangeNotifier {
       room.memberUids.add(user.uid);
     }
     room.memberProfiles[user.uid] = user;
+
+    // Trigger full-room Entry effect immediately on entering the room
+    final entryItem = findCatalogItem(user.activeEntryId);
+    final entryUrl = user.activeEntryUrl ?? entryItem?.url;
+    if ((entryUrl != null && entryUrl.isNotEmpty) ||
+        (user.vipLevel >= 1 && user.showEntryAnnouncement)) {
+      _showEntryBanner(
+        RoomEntryEvent(
+          id: 'loc_ent_${DateTime.now().microsecondsSinceEpoch}',
+          userName: user.name,
+          userPhotoUrl: user.photoUrl,
+          frameUrl: user.activeFrameUrl,
+          vipLevel: user.vipLevel,
+          mediaUrl: entryUrl,
+          mediaType: entryItem?.mediaType ??
+              (entryUrl != null && entryUrl.toLowerCase().endsWith('.svga')
+                  ? 'svga'
+                  : 'image'),
+        ),
+      );
+    }
+
     notifyListeners();
 
     if (cloudEnabled) {
@@ -707,6 +938,9 @@ class OraStore extends ChangeNotifier {
     final updated = await cloud.postRoomAction(room.id, 'join', {
       'uid': user.uid,
       'name': user.name,
+      'vipLevel': user.vipLevel,
+      'frameUrl': user.activeFrameUrl,
+      'photoUrl': user.photoUrl,
       'entryUrl': user.activeEntryUrl ?? entryItem?.url,
       'entryMediaType': entryItem?.mediaType,
     });
@@ -804,6 +1038,9 @@ class OraStore extends ChangeNotifier {
         RoomEntryEvent(
           id: eid,
           userName: (evt['name'] as String?) ?? 'User',
+          userPhotoUrl: evt['photoUrl'] as String?,
+          frameUrl: evt['frameUrl'] as String?,
+          vipLevel: (evt['vipLevel'] as num?)?.toInt() ?? 0,
           mediaUrl: evt['mediaUrl'] as String?,
           mediaType: (evt['mediaType'] as String?) ?? 'image',
         ),
@@ -887,6 +1124,65 @@ class OraStore extends ChangeNotifier {
     }
   }
 
+  String _nextLocalRoomId() {
+    var maxId = 99999;
+    for (final r in rooms) {
+      final n = int.tryParse(r.id) ?? 0;
+      if (n >= 100000 && n > maxId) maxId = n;
+    }
+    return (maxId + 1).toString();
+  }
+
+  Future<VoiceRoom> createRoomAsync({
+    required String title,
+    required String category,
+    required int seatCount,
+    String pin = '',
+    String? coverB64,
+  }) async {
+    String id = _nextLocalRoomId();
+    final frameItem = findCatalogItem(user.activeFrameId);
+    String? roomPhotoUrl;
+    if (cloudEnabled) {
+      final created = await cloud.createOrUpdateRoom({
+        'id': 'auto',
+        'title': title.trim(),
+        'hostUid': user.uid,
+        'hostName': user.name,
+        'hostPhotoUrl': user.photoUrl,
+        'hostFrameId': user.activeFrameId,
+        'hostFrameUrl': user.activeFrameUrl ?? frameItem?.url,
+        'category': category,
+        'seatCount': seatCount,
+      });
+      if (created != null && (int.tryParse(created.id) ?? 0) >= 100000) {
+        id = created.id;
+      }
+      if (coverB64 != null && coverB64.isNotEmpty) {
+        try {
+          final raw = coverB64.contains(',') ? coverB64.split(',').last : coverB64;
+          roomPhotoUrl = await cloud.uploadMedia(
+            key: 'users/${user.uid}/rooms/$id/photo.jpg',
+            bytes: base64Decode(raw),
+          );
+          if (roomPhotoUrl != null) {
+            await cloud.postRoomAction(id, 'settings', {'photoUrl': roomPhotoUrl});
+          }
+        } catch (_) {}
+      }
+    }
+    return _insertAndEnterRoom(
+      id: id,
+      title: title,
+      category: category,
+      seatCount: seatCount,
+      pin: pin,
+      coverB64: coverB64,
+      photoUrl: roomPhotoUrl,
+      skipCloudCreate: true,
+    );
+  }
+
   VoiceRoom createRoom({
     required String title,
     required String category,
@@ -894,7 +1190,28 @@ class OraStore extends ChangeNotifier {
     String pin = '',
     String? coverB64,
   }) {
-    final id = (100001 + DateTime.now().millisecondsSinceEpoch % 890000).toString();
+    final id = _nextLocalRoomId();
+    return _insertAndEnterRoom(
+      id: id,
+      title: title,
+      category: category,
+      seatCount: seatCount,
+      pin: pin,
+      coverB64: coverB64,
+      skipCloudCreate: false,
+    );
+  }
+
+  VoiceRoom _insertAndEnterRoom({
+    required String id,
+    required String title,
+    required String category,
+    required int seatCount,
+    String pin = '',
+    String? coverB64,
+    String? photoUrl,
+    required bool skipCloudCreate,
+  }) {
     final total = seatCount + 1;
     final frameItem = findCatalogItem(user.activeFrameId);
     final seats = List.generate(
@@ -921,7 +1238,8 @@ class OraStore extends ChangeNotifier {
       pin: pin.trim(),
       seatCount: seatCount,
       themeIndex: 0,
-      coverB64: coverB64, // Room card & avatar ONLY (never room wallpaper)
+      coverB64: coverB64,
+      photoUrl: photoUrl,
       isMine: true,
       seats: seats,
       messages: [
@@ -939,7 +1257,7 @@ class OraStore extends ChangeNotifier {
     rooms.insert(0, room);
     enterRoom(room);
 
-    if (cloudEnabled) {
+    if (cloudEnabled && !skipCloudCreate) {
       unawaited(() async {
         String? roomPhotoUrl = room.photoUrl;
         if (coverB64 != null && coverB64.isNotEmpty) {
@@ -1090,7 +1408,7 @@ class OraStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void toggleJoinRoom(VoiceRoom room) {
+  Future<void> toggleJoinRoom(VoiceRoom room) async {
     if (joinedRoomIds.contains(room.id)) {
       joinedRoomIds.remove(room.id);
     } else {
@@ -1108,6 +1426,7 @@ class OraStore extends ChangeNotifier {
         ),
       );
     }
+    await _saveProfile();
     notifyListeners();
   }
 
@@ -1161,6 +1480,26 @@ class OraStore extends ChangeNotifier {
     user.coins -= gift.price;
     user.sendingXp += gift.price;
     user.diamonds += gift.price > 5 ? gift.price ~/ 5 : 1;
+    if (recipient == user.name) {
+      user.receivedGifts[gift.id] = (user.receivedGifts[gift.id] ?? 0) + 1;
+      user.topGifters[user.name] = (user.topGifters[user.name] ?? 0) + gift.price;
+    } else {
+      for (final p in room.memberProfiles.values) {
+        if (p.name == recipient) {
+          p.receivedGifts[gift.id] = (p.receivedGifts[gift.id] ?? 0) + 1;
+          p.topGifters[user.name] = (p.topGifters[user.name] ?? 0) + gift.price;
+        }
+      }
+    }
+    transactions.insert(
+      0,
+      WalletTransaction(
+        id: 'tx_gift_${DateTime.now().microsecondsSinceEpoch}',
+        title: 'Gift: ${gift.name} -> $recipient',
+        coinsDelta: -gift.price,
+        timestampMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
     _appendRoomMsg(
       room,
       RoomMessage(
@@ -1396,6 +1735,100 @@ class OraStore extends ChangeNotifier {
 
   Future<void> addCoins(int amount) async {
     user.coins += amount;
+    await _saveProfile();
+    unawaited(_syncProfileToCloud());
+    notifyListeners();
+  }
+
+  void _recalcVipFromNoblePoints() {
+    var best = user.vipLevel;
+    for (final t in vipTiers) {
+      if (user.noblePoints >= t.requiredNoblePoints && t.level > best) {
+        best = t.level;
+      }
+    }
+    user.vipLevel = best.clamp(0, 7);
+  }
+
+  Future<void> rechargePack(RechargePack pack) async {
+    user.coins += pack.coins;
+    user.noblePoints += pack.noblePoints;
+    _recalcVipFromNoblePoints();
+    transactions.insert(
+      0,
+      WalletTransaction(
+        id: 'tx_rcg_${DateTime.now().microsecondsSinceEpoch}',
+        title: 'GooglePay Recharge (+${pack.coins} Coins)',
+        coinsDelta: pack.coins,
+        timestampMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+    await _saveProfile();
+    unawaited(_syncProfileToCloud());
+    notifyListeners();
+  }
+
+  Future<String?> exchangeDiamondsToCoins(int diamondAmount) async {
+    if (diamondAmount <= 0) return 'Sahi amount daalein.';
+    if (user.diamonds < diamondAmount) {
+      return 'Aapke paas itne Crystals/Diamonds nahi hain.';
+    }
+    user.diamonds -= diamondAmount;
+    user.coins += diamondAmount;
+    transactions.insert(
+      0,
+      WalletTransaction(
+        id: 'tx_ex_${DateTime.now().microsecondsSinceEpoch}',
+        title: 'Exchange $diamondAmount Crystals -> Coins',
+        coinsDelta: diamondAmount,
+        timestampMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+    await _saveProfile();
+    unawaited(_syncProfileToCloud());
+    notifyListeners();
+    return null;
+  }
+
+  Future<String?> claimDailyVipBonus() async {
+    if (user.vipLevel < 1) {
+      return 'Daily bonus ke liye kam se kam VIP1 activate karein.';
+    }
+    final today = DateTime.now().millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+    if (user.lastVipBonusDay == today) {
+      return 'Aaj ka Daily Noble Bonus pehle hi claim ho chuka hai.';
+    }
+    final tier = vipTiers.firstWhere(
+      (t) => t.level == user.vipLevel.clamp(1, 7),
+      orElse: () => vipTiers.first,
+    );
+    user.lastVipBonusDay = today;
+    user.coins += tier.dailyBonusCoins;
+    transactions.insert(
+      0,
+      WalletTransaction(
+        id: 'tx_vip_${DateTime.now().microsecondsSinceEpoch}',
+        title: 'VIP${tier.level} Daily Bonus (+${tier.dailyBonusCoins} Coins)',
+        coinsDelta: tier.dailyBonusCoins,
+        timestampMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+    await _saveProfile();
+    unawaited(_syncProfileToCloud());
+    notifyListeners();
+    return null;
+  }
+
+  Future<void> updateVipPreferences({bool? hideBadge, bool? showEntry}) async {
+    if (hideBadge != null) user.hideVipBadge = hideBadge;
+    if (showEntry != null) user.showEntryAnnouncement = showEntry;
+    await _saveProfile();
+    unawaited(_syncProfileToCloud());
+    notifyListeners();
+  }
+
+  Future<void> setFamilyName(String name) async {
+    user.familyName = name.trim();
     await _saveProfile();
     unawaited(_syncProfileToCloud());
     notifyListeners();

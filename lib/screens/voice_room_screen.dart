@@ -9,6 +9,7 @@ import '../widgets/avatar_with_frame.dart';
 import '../widgets/gift_banner_overlay.dart';
 import '../widgets/ora_media_view.dart';
 import '../widgets/room_seat_tile.dart';
+import 'user_profile_wall_screen.dart';
 
 class VoiceRoomScreen extends StatefulWidget {
   final OraStore store;
@@ -1240,13 +1241,27 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
                         ],
                       ),
                     ),
-                    AvatarWithFrame(
-                      name: targetName,
-                      photoB64: isSelf ? store.user.photoB64 : null,
-                      photoUrl: isSelf ? store.user.photoUrl : prof?.photoUrl,
-                      frameId: isSelf ? store.user.activeFrameId : prof?.activeFrameId,
-                      frameUrl: isSelf ? store.user.activeFrameUrl : prof?.activeFrameUrl,
-                      size: 88,
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => UserProfileWallScreen(
+                              store: store,
+                              profile: prof ?? UserProfile(uid: 'Member', name: targetName),
+                              isMe: isSelf,
+                            ),
+                          ),
+                        );
+                      },
+                      child: AvatarWithFrame(
+                        name: targetName,
+                        photoB64: isSelf ? store.user.photoB64 : null,
+                        photoUrl: isSelf ? store.user.photoUrl : prof?.photoUrl,
+                        frameId: isSelf ? store.user.activeFrameId : prof?.activeFrameId,
+                        frameUrl: isSelf ? store.user.activeFrameUrl : prof?.activeFrameUrl,
+                        size: 88,
+                      ),
                     ),
                   ],
                 ),
@@ -1862,45 +1877,119 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
                   right: 0,
                   child: GiftBannerOverlay(event: store.activeGiftBanner!),
                 ),
-              if (store.activeEntryEvent != null)
+              if (store.activeEntryEvent != null) ...[
+                if (store.activeEntryEvent!.mediaUrl != null &&
+                    store.activeEntryEvent!.mediaUrl!.isNotEmpty)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: Container(
+                        color: ac(Colors.black, 0.22),
+                        alignment: Alignment.center,
+                        child: OraMediaView(
+                          url: store.activeEntryEvent!.mediaUrl!,
+                          mediaType: store.activeEntryEvent!.mediaType,
+                          width: MediaQuery.of(context).size.width * 0.92,
+                          height: MediaQuery.of(context).size.height * 0.65,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    ),
+                  ),
                 Positioned(
-                  top: 112,
+                  top: 66,
                   left: 16,
                   right: 16,
                   child: IgnorePointer(
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        gradient: OraColors.brandGrad,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: OraColors.goldLight, width: 1.4),
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 1.0, end: 0.0),
+                      duration: const Duration(milliseconds: 420),
+                      curve: Curves.easeOutCubic,
+                      builder: (_, frac, child) => Transform.translate(
+                        offset: Offset(frac * 220, 0),
+                        child: child,
                       ),
-                      child: Row(
-                        children: [
-                          if (store.activeEntryEvent!.mediaUrl != null &&
-                              store.activeEntryEvent!.mediaUrl!.isNotEmpty)
-                            OraMediaView(
-                              url: store.activeEntryEvent!.mediaUrl!,
-                              mediaType: store.activeEntryEvent!.mediaType,
-                              width: 48,
-                              height: 48,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          gradient: OraColors.brandGrad,
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(color: OraColors.goldLight, width: 1.5),
+                          boxShadow: [
+                            BoxShadow(
+                              color: ac(OraColors.gold, 0.45),
+                              blurRadius: 18,
                             ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              '✨ ${store.activeEntryEvent!.userName} ne Royal Entry li!',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 13.5,
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            AvatarWithFrame(
+                              name: store.activeEntryEvent!.userName,
+                              photoUrl: store.activeEntryEvent!.userPhotoUrl,
+                              frameUrl: store.activeEntryEvent!.frameUrl,
+                              size: 40,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          store.activeEntryEvent!.userName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: OraColors.goldLight,
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 13.5,
+                                          ),
+                                        ),
+                                      ),
+                                      if (store.activeEntryEvent!.vipLevel >= 1) ...[
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 1,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            gradient: OraColors.goldGrad,
+                                            borderRadius: BorderRadius.circular(99),
+                                          ),
+                                          child: Text(
+                                            'VIP${store.activeEntryEvent!.vipLevel}',
+                                            style: const TextStyle(
+                                              color: Color(0xFF281500),
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  const Text(
+                                    'Royal Entry ke saath room me aaye ✨',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
+              ],
             ],
           ),
         ),

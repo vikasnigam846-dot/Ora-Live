@@ -8,6 +8,7 @@ import '../models/ora_models.dart';
 import '../state/ora_store.dart';
 import '../theme/ora_theme.dart';
 import '../widgets/avatar_with_frame.dart';
+import 'my_rooms_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final OraStore store;
@@ -315,7 +316,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       final title = nameCtrl.text.trim();
                       if (title.isEmpty) return;
                       Navigator.pop(ctx);
-                      widget.store.createRoom(
+                      widget.store.createRoomAsync(
                         title: title,
                         category: category,
                         seatCount: seats,
@@ -350,12 +351,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openMyRoom() {
-    final mine = widget.store.rooms.where((r) => r.isMine).toList();
-    if (mine.isNotEmpty) {
-      widget.store.enterRoom(mine.first);
-    } else {
+    if (widget.store.myCreatedRoom == null) {
       _openCreateRoomSheet();
+      return;
     }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MyRoomsScreen(
+          store: widget.store,
+          onCreateRoom: _openCreateRoomSheet,
+        ),
+      ),
+    );
   }
 
   @override
@@ -420,14 +427,22 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ],
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.mic_rounded, color: Colors.white, size: 16),
-                                SizedBox(width: 4),
+                                Icon(
+                                  store.myCreatedRoom != null
+                                      ? Icons.mic_rounded
+                                      : Icons.add_rounded,
+                                  color: Colors.white,
+                                  size: 16,
+                                ),
+                                const SizedBox(width: 4),
                                 Text(
-                                  'My Room',
-                                  style: TextStyle(
+                                  store.myCreatedRoom != null
+                                      ? 'My Room'
+                                      : 'Create Room',
+                                  style: const TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.w800,
                                     fontSize: 12.5,
@@ -436,16 +451,6 @@ class _HomeScreenState extends State<HomeScreen> {
                               ],
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        IconButton(
-                          onPressed: _openCreateRoomSheet,
-                          style: IconButton.styleFrom(
-                            backgroundColor: pal.card,
-                            side: BorderSide(color: pal.border),
-                          ),
-                          icon: Icon(Icons.add_rounded, color: pal.accent),
-                          tooltip: 'Create Room',
                         ),
                       ],
                     ),

@@ -360,8 +360,31 @@ export class OraLiveHub extends DurableObject {
           data TEXT NOT NULL,
           updated_at INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS counters (
+          key TEXT PRIMARY KEY,
+          val INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS auth_map (
+          auth_key TEXT PRIMARY KEY,
+          uid TEXT NOT NULL
+        );
       `);
+      this.ctx.storage.sql.exec("INSERT OR IGNORE INTO counters (key, val) VALUES ('next_uid', 10000)");
+      this.ctx.storage.sql.exec("INSERT OR IGNORE INTO counters (key, val) VALUES ('next_room_id', 100000)");
     });
+  }
+
+  _allocSeq(key, minVal) {
+    const rows = this.ctx.storage.sql
+      .exec("SELECT val FROM counters WHERE key = ?", key)
+      .toArray();
+    const current = rows.length ? Math.max(Number(rows[0].val), minVal) : minVal;
+    this.ctx.storage.sql.exec(
+      "INSERT OR REPLACE INTO counters (key, val) VALUES (?, ?)",
+      key,
+      current + 1
+    );
+    return String(current);
   }
 
   _getUser(uid) {
@@ -437,7 +460,11 @@ export class OraLiveHub extends DurableObject {
           gender: u.gender || "m",
           photoUrl: u.photoUrl || null,
           coverUrl: u.coverUrl || null,
-          vipLevel: u.vipLevel || 1,
+          vipLevel: u.vipLevel ?? 0,
+          noblePoints: u.noblePoints || 0,
+          familyName: u.familyName || "",
+          receivedGifts: u.receivedGifts || {},
+          topGifters: u.topGifters || {},
           activeFrameId: u.activeFrameId || null,
           activeFrameUrl: u.activeFrameUrl || null,
           activeEntryId: u.activeEntryId || null,
@@ -445,6 +472,7 @@ export class OraLiveHub extends DurableObject {
           activeBubbleId: u.activeBubbleId || null,
           activeBubbleUrl: u.activeBubbleUrl || null,
           activeVipBadgeUrl: u.activeVipBadgeUrl || null,
+          hideVipBadge: Boolean(u.hideVipBadge),
           followers: u.followers || 0,
           following: u.following || 0,
           friends: u.friends || 0,
@@ -494,6 +522,42 @@ export class OraLiveHub extends DurableObject {
       return new Response(null, { status: 101, webSocket: client });
     }
 
+    if (path === "/users/resolve" && request.method === "POST") {
+      const body = await request.json();
+      const authKey = String(body.authKey || body.email || "").trim().toLowerCase();
+      if (!authKey) return jsonRes({ ok: false, error: "authKey required" }, 400);
+
+      const mapped = this.ctx.storage.sql
+        .exec("SELECT uid FROM auth_map WHERE auth_key = ?", authKey)
+        .toArray();
+      let uid;
+      if (mapped.length && Number(mapped[0].uid) >= 10000) {
+        uid = mapped[0].uid;
+      } else {
+        uid = this._allocSeq("next_uid", 10000);
+        this.ctx.storage.sql.exec(
+          "INSERT OR REPLACE INTO auth_map (auth_key, uid) VALUES (?, ?)",
+          authKey,
+          uid
+        );
+      }
+
+      let user = this._getUser(uid);
+      if (!user) {
+        user = await this._putUser({
+          uid,
+          name: body.name || "Ora User",
+          email: body.email || "",
+          photoUrl: body.photoUrl || null,
+          coins: 500,
+          diamonds: 0,
+          vipLevel: 0,
+          noblePoints: 0,
+        });
+      }
+      return jsonRes({ ok: true, uid, user });
+    }
+
     if (request.method === "GET" && path === "/users") {
       const q = (url.searchParams.get("q") || "").trim().toLowerCase();
       const rows = this.ctx.storage.sql
@@ -539,7 +603,9 @@ export class OraLiveHub extends DurableObject {
 
     if (request.method === "POST" && path === "/rooms") {
       const body = await request.json();
-      const id = String(body.id || Math.floor(100000 + Math.random() * 899999));
+      const id = (!body.id || body.id === "auto")
+        ? this._allocSeq("next_room_id", 100000)
+        : String(body.id);
       const seatCount = Number(body.seatCount || 8) === 12 ? 12 : 8;
       const existing = this._getRoom(id);
       const room = existing

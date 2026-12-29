@@ -95,6 +95,24 @@ class OraCloudService {
         .toList();
   }
 
+  Future<String?> resolveUserUid({
+    required String authKey,
+    required String email,
+    required String name,
+    String? photoUrl,
+  }) async {
+    final res = await _postJson('/users/resolve', {
+      'authKey': authKey,
+      'email': email,
+      'name': name,
+      'photoUrl': photoUrl,
+    });
+    if (res != null && res['ok'] == true) {
+      return res['uid'] as String?;
+    }
+    return null;
+  }
+
   Future<UserProfile?> syncUser(UserProfile u) async {
     final res = await _postJson('/users/${Uri.encodeComponent(u.uid)}/sync', {
       'uid': u.uid,
@@ -107,7 +125,12 @@ class OraCloudService {
       'coins': u.coins,
       'diamonds': u.diamonds,
       'vipLevel': u.vipLevel,
+      'noblePoints': u.noblePoints,
       'sendingXp': u.sendingXp,
+      'familyName': u.familyName,
+      'hideVipBadge': u.hideVipBadge,
+      'showEntryAnnouncement': u.showEntryAnnouncement,
+      'lastVipBonusDay': u.lastVipBonusDay,
       'activeFrameId': u.activeFrameId,
       'activeFrameUrl': u.activeFrameUrl,
       'activeEntryId': u.activeEntryId,
@@ -121,6 +144,8 @@ class OraCloudService {
       'friends': u.friends,
       'ownedItemIds': u.ownedItemIds,
       'relationships': u.relationships,
+      'receivedGifts': u.receivedGifts,
+      'topGifters': u.topGifters,
     });
     if (res != null && res['ok'] == true && res['user'] is Map<String, dynamic>) {
       return UserProfile.fromCloud(res['user'] as Map<String, dynamic>);

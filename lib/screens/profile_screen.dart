@@ -9,6 +9,9 @@ import '../state/ora_store.dart';
 import '../theme/ora_theme.dart';
 import '../widgets/avatar_with_frame.dart';
 import '../widgets/ora_media_view.dart';
+import 'noble_vip_screen.dart';
+import 'user_profile_wall_screen.dart';
+import 'wallet_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   final OraStore store;
@@ -212,7 +215,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _openWalletPage() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => _WalletSubPage(store: widget.store),
+        builder: (_) => WalletScreen(store: widget.store),
+      ),
+    );
+  }
+
+  void _openNobleVipPage() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NobleVipScreen(store: widget.store),
+      ),
+    );
+  }
+
+  void _openProfileWallPage() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => UserProfileWallScreen(
+          store: widget.store,
+          profile: widget.store.user,
+          isMe: true,
+        ),
       ),
     );
   }
@@ -338,42 +361,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         onTap: () => _openStorePage(bagOnly: true),
       ),
       _ProfileGridItem(
-        icon: Icons.mic_rounded,
-        label: 'My Room',
-        color: const Color(0xFF6366F1),
-        onTap: () {
-          final mine = store.rooms.where((r) => r.isMine).toList();
-          if (mine.isNotEmpty) {
-            store.enterRoom(mine.first);
-          } else {
-            store.switchTab(NavTab.home);
-            _toast('Home par My Room ya + se apna room banayein');
-          }
-        },
-      ),
-      _ProfileGridItem(
-        icon: Icons.auto_awesome_rounded,
-        label: 'Frames',
-        color: const Color(0xFFF59E0B),
-        onTap: () => _openStorePage(initialCat: StoreCategory.frame),
-      ),
-      _ProfileGridItem(
-        icon: Icons.workspace_premium_rounded,
-        label: 'VIP',
-        color: OraColors.rose,
-        onTap: () => _toast('VIP Level ${user.vipLevel} active'),
-      ),
-      _ProfileGridItem(
         icon: Icons.settings_rounded,
         label: 'Settings',
         color: OraColors.sky,
         onTap: _openSettingsPage,
-      ),
-      _ProfileGridItem(
-        icon: Icons.logout_rounded,
-        label: 'Logout',
-        color: const Color(0xFFEF4444),
-        onTap: store.logout,
       ),
     ];
 
@@ -436,12 +427,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Column(
                   children: [
-                    AvatarWithFrame(
-                      name: user.name,
-                      photoB64: user.photoB64,
-                      photoUrl: user.photoUrl,
-                      frameId: user.activeFrameId,
-                      size: 94,
+                    GestureDetector(
+                      onTap: _openProfileWallPage,
+                      child: AvatarWithFrame(
+                        name: user.name,
+                        photoB64: user.photoB64,
+                        photoUrl: user.photoUrl,
+                        frameId: user.activeFrameId,
+                        frameUrl: user.activeFrameUrl,
+                        size: 94,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -581,7 +576,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       children: [
                         Expanded(
                           child: GestureDetector(
-                            onTap: () => _openStorePage(),
+                            onTap: _openNobleVipPage,
                             child: Container(
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
@@ -600,7 +595,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'VIP Level ${user.vipLevel}',
+                                        user.vipLevel > 0
+                                            ? 'VIP${user.vipLevel} Noble'
+                                            : 'Become Noble',
                                         style: const TextStyle(
                                           color: Colors.white,
                                           fontWeight: FontWeight.w900,
@@ -608,7 +605,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         ),
                                       ),
                                       const Text(
-                                        'Store & Frames',
+                                        'VIP 1 - VIP 7 Perks',
                                         style: TextStyle(
                                           color: Colors.white70,
                                           fontSize: 11,
@@ -1010,149 +1007,6 @@ class _ProfileGridItem {
     required this.color,
     required this.onTap,
   });
-}
-
-class _WalletSubPage extends StatelessWidget {
-  final OraStore store;
-
-  const _WalletSubPage({required this.store});
-
-  @override
-  Widget build(BuildContext context) {
-    final pal = OraPalette(store.isDark);
-    const packs = [
-      (100, '₹49'),
-      (500, '₹199'),
-      (1200, '₹499'),
-      (3000, '₹999'),
-    ];
-
-    return AnimatedBuilder(
-      animation: store,
-      builder: (_, __) => Scaffold(
-        backgroundColor: pal.bg,
-        appBar: AppBar(
-          backgroundColor: pal.card,
-          foregroundColor: pal.ink,
-          elevation: 0,
-          title: const Text(
-            'Wallet & Coins',
-            style: TextStyle(fontWeight: FontWeight.w900),
-          ),
-        ),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: OraColors.luxuryHeroGrad,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: ac(OraColors.gold, 0.5)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Available Balance',
-                    style: TextStyle(color: Colors.white70, fontSize: 13),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '🪙 ${store.user.coins} Coins',
-                    style: const TextStyle(
-                      color: OraColors.goldLight,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '💎 ${store.user.diamonds} Diamonds',
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              'Buy Coins',
-              style: TextStyle(
-                color: pal.ink,
-                fontSize: 17,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 10),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: packs.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 1.45,
-              ),
-              itemBuilder: (_, i) {
-                final (coins, price) = packs[i];
-                return GestureDetector(
-                  onTap: () async {
-                    await store.addCoins(coins);
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('🪙 +$coins Coins add ho gaye!')),
-                      );
-                    }
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: pal.card,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: pal.border),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          '🪙 $coins',
-                          style: const TextStyle(
-                            color: OraColors.gold,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: OraColors.brandGrad,
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Text(
-                            price,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _StoreSubPage extends StatefulWidget {
