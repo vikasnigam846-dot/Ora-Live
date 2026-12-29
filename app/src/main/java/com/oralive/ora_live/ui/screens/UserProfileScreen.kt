@@ -44,7 +44,11 @@ import androidx.compose.material.icons.rounded.PersonAddAlt1
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -60,7 +64,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -79,6 +86,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.oralive.ora_live.data.DiscoverUser
+import com.oralive.ora_live.data.FirebaseRoomRepository
+import com.oralive.ora_live.data.RelationshipRequest
 import com.oralive.ora_live.data.MomentPost
 import com.oralive.ora_live.data.ProfileStoreData
 import com.oralive.ora_live.data.RoomCatalog
@@ -128,13 +137,21 @@ fun UserProfileScreen(
     onMessageClick: () -> Unit,
     onChangeCoverPhoto: () -> Unit = {},
     onOpenFamily: (String?) -> Unit = {},
-    onOpenGifterProfile: (String) -> Unit = {}
+    onOpenGifterProfile: (String) -> Unit = {},
+    myDiamondBalance: Int = 0,
+    pendingRelationshipRequests: List<RelationshipRequest> = emptyList(),
+    onResolveUser: suspend (String) -> FirebaseRoomRepository.PartnerChatMeta? = { null },
+    onSendRelationshipRequest: suspend (String, String) -> String = { _, _ -> "ERROR" },
+    onRespondRelationshipRequest: suspend (String, Boolean) -> Boolean = { _, _ -> false }
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val colors = AuraTheme.colors
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = About me, 1 = Trends
     var showAllGiftersSheet by remember { mutableStateOf(false) }
+    val relScope = rememberCoroutineScope()
+    var relSheetType by remember { mutableStateOf<String?>(null) }
+    var respondingRequestId by remember { mutableStateOf<String?>(null) }
 
     val displayName = wallData?.name?.ifBlank { null } ?: user.name.ifBlank { "Ora User" }
     val displayUid = wallData?.uid?.ifBlank { null } ?: user.uid
@@ -640,12 +657,66 @@ fun UserProfileScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Relationship card (fixed below VIP + Wealth stats): Couple | Friend | Bro | Bro
+                    // Pending incoming relationship requests (notification): confirm / decline
+                    if (isMe && pendingRelationshipRequests.isNotEmpty()) {
+                        pendingRelationshipRequests.forEach { req ->
+                            RelationshipRequestBanner(
+                                request = req,
+                                isResponding = respondingRequestId == req.id,
+                                onAccept = {
+                                    respondingRequestId = req.id
+                                    relScope.launch {
+                                        val ok = onRespondRelationshipRequest(req.id, true)
+                                        respondingRequestId = null
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) {
+                                                appStr("Relationship confirmed!", "रिलेशनशिप कन्फर्म हो गया!")
+                                            } else {
+                                                appStr("Could not confirm. Try again.", "कन्फर्म नहीं हो सका। फिर कोशिश करें।")
+                                            },
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                onDecline = {
+                                    respondingRequestId = req.id
+                                    relScope.launch {
+                                        val ok = onRespondRelationshipRequest(req.id, false)
+                                        respondingRequestId = null
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) {
+                                                appStr("Request declined. Coins refunded to sender.", "रिक्वेस्ट रिजेक्ट हो गई। कॉइन्स भेजने वाले को वापिस मिल गए।")
+                                            } else {
+                                                appStr("Could not decline. Try again.", "रिजेक्ट नहीं हो सका। फिर कोशिश करें।")
+                                            },
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
+                    }
+
+                    // Relationship card (fixed below VIP + Wealth stats): Couple | Friend | Bro | Sister
                     RelationshipCard(
-                        cpPartnerName = wallData?.cpPartnerName.orEmpty(),
-                        cpPartnerAvatarUrl = wallData?.cpPartnerAvatarUrl.orEmpty(),
-                        cpPartnerUid = wallData?.cpPartnerUid.orEmpty(),
-                        onOpenProfile = onOpenGifterProfile
+                        isMe = isMe,
+                        coupleName = wallData?.cpPartnerName.orEmpty(),
+                        coupleAvatarUrl = wallData?.cpPartnerAvatarUrl.orEmpty(),
+                        coupleUid = wallData?.cpPartnerUid.orEmpty(),
+                        friendName = wallData?.friendPartnerName.orEmpty(),
+                        friendAvatarUrl = wallData?.friendPartnerAvatarUrl.orEmpty(),
+                        friendUid = wallData?.friendPartnerUid.orEmpty(),
+                        brotherName = wallData?.brotherPartnerName.orEmpty(),
+                        brotherAvatarUrl = wallData?.brotherPartnerAvatarUrl.orEmpty(),
+                        brotherUid = wallData?.brotherPartnerUid.orEmpty(),
+                        sisterName = wallData?.sisterPartnerName.orEmpty(),
+                        sisterAvatarUrl = wallData?.sisterPartnerAvatarUrl.orEmpty(),
+                        sisterUid = wallData?.sisterPartnerUid.orEmpty(),
+                        onOpenProfile = onOpenGifterProfile,
+                        onAddSlot = { relSheetType = it }
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -1122,6 +1193,312 @@ fun UserProfileScreen(
             }
         }
     }
+
+    val relTypeForSheet = relSheetType
+    if (relTypeForSheet != null) {
+        ModalBottomSheet(
+            onDismissRequest = { relSheetType = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = WallOliveMid,
+            contentColor = Color.White
+        ) {
+            RelationshipApplySheetContent(
+                type = relTypeForSheet,
+                myUserId = wallData?.userId.orEmpty(),
+                myBalance = myDiamondBalance,
+                onDismiss = { relSheetType = null },
+                onResolveUser = onResolveUser,
+                onSend = onSendRelationshipRequest
+            )
+        }
+    }
+}
+
+private fun relationshipTypeLabel(type: String): String = when (type.trim().uppercase()) {
+    "COUPLE", "CP" -> "CP / Couple"
+    "FRIEND" -> "Friend"
+    "BROTHER", "BRO" -> "Brother"
+    "SISTER" -> "Sister"
+    else -> "Relationship"
+}
+
+private fun formatCoinsAmount(amount: Long): String =
+    String.format(Locale.US, "%,d", amount)
+
+@Composable
+private fun RelationshipRequestBanner(
+    request: RelationshipRequest,
+    isResponding: Boolean,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = WallCardFill,
+        border = BorderStroke(1.dp, WallBrightGold.copy(alpha = 0.6f))
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AvatarWithFrame(
+                    name = request.fromName,
+                    avatarIndex = 0,
+                    svgaSource = null,
+                    size = 44.dp,
+                    avatarUrl = request.fromAvatarUrl
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = request.fromName,
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = appStr(
+                            "${request.fromName} sent ${relationshipTypeLabel(request.type)} relationship request (${formatCoinsAmount(request.price)} coins)",
+                            "${request.fromName} ne ${relationshipTypeLabel(request.type)} relationship request bheji hai (${formatCoinsAmount(request.price)} coins)"
+                        ),
+                        color = Color.White.copy(alpha = 0.72f),
+                        fontSize = 11.sp
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = onAccept,
+                    enabled = !isResponding,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = if (isResponding) {
+                            appStr("Please wait…", "रुकें…")
+                        } else {
+                            appStr("Confirm", "कन्फर्म करें")
+                        },
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                TextButton(
+                    onClick = onDecline,
+                    enabled = !isResponding
+                ) {
+                    Text(
+                        text = appStr("Decline", "रिजेक्ट करें"),
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RelationshipApplySheetContent(
+    type: String,
+    myUserId: String,
+    myBalance: Int,
+    onDismiss: () -> Unit,
+    onResolveUser: suspend (String) -> FirebaseRoomRepository.PartnerChatMeta?,
+    onSend: suspend (String, String) -> String
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var uidInput by remember(type) { mutableStateOf("") }
+    var isSearching by remember(type) { mutableStateOf(false) }
+    var hasSearched by remember(type) { mutableStateOf(false) }
+    var foundUser by remember(type) {
+        mutableStateOf<FirebaseRoomRepository.PartnerChatMeta?>(null)
+    }
+    var isSending by remember(type) { mutableStateOf(false) }
+    val price = FirebaseRoomRepository.relationshipPriceForType(type)
+    val typeLabel = relationshipTypeLabel(type)
+    val isSelfFound = foundUser != null &&
+        myUserId.isNotBlank() && foundUser?.userId == myUserId
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Text(
+            text = appStr("Set $typeLabel Relationship", "$typeLabel relationship लगाएँ"),
+            color = Color.White,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = appStr(
+                "Price: ${formatCoinsAmount(price)} coins • Your balance: ${formatCoinsAmount(myBalance.toLong())} coins",
+                "कीमत: ${formatCoinsAmount(price)} कॉइन्स • आपका बैलेंस: ${formatCoinsAmount(myBalance.toLong())} कॉइन्स"
+            ),
+            color = WallBrightGold,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = appStr(
+                "Request will go to that user as notification + message. Relationship will be set only when they Confirm from their profile.",
+                "रिक्वेस्ट उस यूज़र को नोटिफिकेशन + मैसेज के साथ जाएगी। जब वो अपनी प्रोफाइल से Confirm करेगा, तभी relationship लगेगा।"
+            ),
+            color = Color.White.copy(alpha = 0.72f),
+            fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = uidInput,
+                onValueChange = { uidInput = it },
+                label = { Text(appStr("Enter UID", "UID डालें")) },
+                placeholder = { Text("e.g. 10025") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Button(
+                onClick = {
+                    val q = uidInput.trim()
+                    if (q.isBlank() || isSearching) return@Button
+                    isSearching = true
+                    scope.launch {
+                        val meta = onResolveUser(q)
+                        foundUser = meta
+                        hasSearched = true
+                        isSearching = false
+                    }
+                },
+                enabled = !isSearching && uidInput.trim().isNotBlank()
+            ) {
+                Text(
+                    text = if (isSearching) appStr("Searching…", "ढूँढ रहे हैं…") else appStr("Search", "ढूँढें"),
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        if (hasSearched && foundUser == null && !isSearching) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = appStr("User not found. Please check the UID.", "यूज़र नहीं मिला। UID चेक करें।"),
+                color = Color(0xFFFCA5A5),
+                fontSize = 12.sp
+            )
+        }
+
+        val found = foundUser
+        if (found != null) {
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AvatarWithFrame(
+                    name = found.name,
+                    avatarIndex = 0,
+                    svgaSource = null,
+                    size = 46.dp,
+                    avatarUrl = found.avatarUrl
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = found.name,
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (found.uid.isNotBlank()) {
+                        Text(
+                            text = "UID:${found.uid}",
+                            color = Color.White.copy(alpha = 0.62f),
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            if (isSelfFound) {
+                Text(
+                    text = appStr("You cannot add yourself.", "आप खुद को relationship में नहीं जोड़ सकते।"),
+                    color = Color(0xFFFCA5A5),
+                    fontSize = 12.sp
+                )
+            } else {
+                Button(
+                    onClick = {
+                        if (isSending) return@Button
+                        isSending = true
+                        scope.launch {
+                            val code = onSend(found.userId, type)
+                            isSending = false
+                            val msg = when (code) {
+                                "OK" -> appStr(
+                                    "Request sent! Relationship will be set when ${found.name} confirms.",
+                                    "रिक्वेस्ट भेज दी गई! ${found.name} के confirm करने पर relationship लगेगा।"
+                                )
+                                "LOW_BALANCE" -> appStr(
+                                    "Not enough coins. This needs ${formatCoinsAmount(price)} coins.",
+                                    "कॉइन्स कम हैं। इसके लिए ${formatCoinsAmount(price)} कॉइन्स चाहिए।"
+                                )
+                                "DUPLICATE" -> appStr(
+                                    "Request already sent, or relationship already exists.",
+                                    "रिक्वेस्ट पहले से भेजी हुई है, या relationship पहले से है।"
+                                )
+                                "SELF" -> appStr(
+                                    "You cannot add yourself.",
+                                    "आप खुद को relationship में नहीं जोड़ सकते।"
+                                )
+                                "TARGET_NOT_FOUND" -> appStr(
+                                    "User not found. Please check the UID.",
+                                    "यूज़र नहीं मिला। UID चेक करें।"
+                                )
+                                "BLOCKED" -> appStr(
+                                    "Cannot send request to this user.",
+                                    "इस यूज़र को रिक्वेस्ट नहीं भेज सकते।"
+                                )
+                                else -> appStr(
+                                    "Could not send request. Try again.",
+                                    "रिक्वेस्ट नहीं भेजी जा सकी। फिर कोशिश करें।"
+                                )
+                            }
+                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            if (code == "OK") onDismiss()
+                        }
+                    },
+                    enabled = !isSending,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (isSending) {
+                            appStr("Sending…", "भेज रहे हैं…")
+                        } else {
+                            appStr(
+                                "Send request • ${formatCoinsAmount(price)} coins",
+                                "रिक्वेस्ट भेजें • ${formatCoinsAmount(price)} कॉइन्स"
+                            )
+                        },
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+    }
 }
 
 @Composable
@@ -1148,10 +1525,21 @@ private fun WallStatColumn(
 
 @Composable
 private fun RelationshipCard(
-    cpPartnerName: String,
-    cpPartnerAvatarUrl: String,
-    cpPartnerUid: String,
-    onOpenProfile: (String) -> Unit
+    isMe: Boolean,
+    coupleName: String,
+    coupleAvatarUrl: String,
+    coupleUid: String,
+    friendName: String,
+    friendAvatarUrl: String,
+    friendUid: String,
+    brotherName: String,
+    brotherAvatarUrl: String,
+    brotherUid: String,
+    sisterName: String,
+    sisterAvatarUrl: String,
+    sisterUid: String,
+    onOpenProfile: (String) -> Unit,
+    onAddSlot: (String) -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -1199,31 +1587,20 @@ private fun RelationshipCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.Top
             ) {
-                // Couple slot = CP partner (real data when set)
+                // Couple slot = CP partner (real data when set; empty + own profile -> add flow)
                 RelationshipSlot(
                     label = "Lv. 1 Couple",
                     pillColors = listOf(Color(0xFFEC4899), Color(0xFFA855F7)),
                     modifier = Modifier.weight(1f),
                     avatar = {
-                        if (cpPartnerName.isNotBlank()) {
-                            AvatarWithFrame(
-                                name = cpPartnerName,
-                                avatarIndex = 0,
-                                svgaSource = null,
-                                size = 54.dp,
-                                avatarUrl = cpPartnerAvatarUrl,
-                                photoBorderWidth = 2.dp,
-                                photoBorderColor = Color.White,
-                                photoScale = 1f,
-                                onClick = if (cpPartnerUid.isNotBlank()) {
-                                    { onOpenProfile(cpPartnerUid) }
-                                } else {
-                                    null
-                                }
-                            )
-                        } else {
-                            RelationshipEmptyAvatar()
-                        }
+                        RelationshipSlotAvatar(
+                            name = coupleName,
+                            avatarUrl = coupleAvatarUrl,
+                            partnerUid = coupleUid,
+                            canAdd = isMe,
+                            onAdd = { onAddSlot("COUPLE") },
+                            onOpenProfile = onOpenProfile
+                        )
                     }
                 )
 
@@ -1231,21 +1608,48 @@ private fun RelationshipCard(
                     label = "Lv. 1 Friend",
                     pillColors = listOf(Color(0xFF38BDF8), Color(0xFF818CF8)),
                     modifier = Modifier.weight(1f),
-                    avatar = { RelationshipEmptyAvatar() }
+                    avatar = {
+                        RelationshipSlotAvatar(
+                            name = friendName,
+                            avatarUrl = friendAvatarUrl,
+                            partnerUid = friendUid,
+                            canAdd = isMe,
+                            onAdd = { onAddSlot("FRIEND") },
+                            onOpenProfile = onOpenProfile
+                        )
+                    }
                 )
 
                 RelationshipSlot(
                     label = "Lv. 1 Bro",
                     pillColors = listOf(Color(0xFF2DD4BF), Color(0xFF4ADE80)),
                     modifier = Modifier.weight(1f),
-                    avatar = { RelationshipEmptyAvatar() }
+                    avatar = {
+                        RelationshipSlotAvatar(
+                            name = brotherName,
+                            avatarUrl = brotherAvatarUrl,
+                            partnerUid = brotherUid,
+                            canAdd = isMe,
+                            onAdd = { onAddSlot("BROTHER") },
+                            onOpenProfile = onOpenProfile
+                        )
+                    }
                 )
 
                 RelationshipSlot(
-                    label = "Lv. 1 Bro",
-                    pillColors = listOf(Color(0xFF2DD4BF), Color(0xFF4ADE80)),
+                    label = "Lv. 1 Sister",
+                    pillColors = listOf(Color(0xFFFB923C), Color(0xFFFACC15)),
                     modifier = Modifier.weight(1f),
-                    avatar = { RelationshipEmptyAvatar() }
+                    avatar = {
+                        RelationshipSlotAvatar(
+                            name = sisterName,
+                            avatarUrl = sisterAvatarUrl,
+                            partnerUid = sisterUid,
+                            canAdd = isMe,
+                            onAdd = { onAddSlot("SISTER") },
+                            onOpenProfile = onOpenProfile
+                        )
+                    }
                 )
             }
         }
@@ -1253,11 +1657,42 @@ private fun RelationshipCard(
 }
 
 @Composable
-private fun RelationshipEmptyAvatar() {
+private fun RelationshipSlotAvatar(
+    name: String,
+    avatarUrl: String,
+    partnerUid: String,
+    canAdd: Boolean,
+    onAdd: () -> Unit,
+    onOpenProfile: (String) -> Unit
+) {
+    if (name.isNotBlank()) {
+        AvatarWithFrame(
+            name = name,
+            avatarIndex = 0,
+            svgaSource = null,
+            size = 54.dp,
+            avatarUrl = avatarUrl,
+            photoBorderWidth = 2.dp,
+            photoBorderColor = Color.White,
+            photoScale = 1f,
+            onClick = if (partnerUid.isNotBlank()) {
+                { onOpenProfile(partnerUid) }
+            } else {
+                null
+            }
+        )
+    } else {
+        RelationshipEmptyAvatar(onClick = if (canAdd) onAdd else null)
+    }
+}
+
+@Composable
+private fun RelationshipEmptyAvatar(onClick: (() -> Unit)? = null) {
     Box(
         modifier = Modifier
             .size(54.dp)
             .clip(CircleShape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .background(Color.White.copy(alpha = 0.75f))
             .border(2.dp, Color.White, CircleShape),
         contentAlignment = Alignment.Center

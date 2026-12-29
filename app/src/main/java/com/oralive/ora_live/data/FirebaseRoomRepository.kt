@@ -103,6 +103,19 @@ data class TopGifterEntry(
     val totalDiamonds: Long = 0L
 )
 
+/** One pending/applied relationship request (Couple/CP, Friend, Brother, Sister). */
+data class RelationshipRequest(
+    val id: String = "",
+    val fromUid: String = "",
+    val fromName: String = "",
+    val fromAvatarUrl: String = "",
+    val toUid: String = "",
+    val type: String = "",
+    val price: Long = 0L,
+    val status: String = "",
+    val createdAt: Long = 0L
+)
+
 data class UserProfileWallData(
     val userId: String,
     val uid: String,
@@ -126,6 +139,15 @@ data class UserProfileWallData(
     val cpPartnerName: String = "",
     val cpPartnerAvatarUrl: String = "",
     val cpPoints: Long = 0L,
+    val friendPartnerUid: String = "",
+    val friendPartnerName: String = "",
+    val friendPartnerAvatarUrl: String = "",
+    val brotherPartnerUid: String = "",
+    val brotherPartnerName: String = "",
+    val brotherPartnerAvatarUrl: String = "",
+    val sisterPartnerUid: String = "",
+    val sisterPartnerName: String = "",
+    val sisterPartnerAvatarUrl: String = "",
     val receivedGifts: Map<String, Int> = emptyMap(),
     val topGifters: List<TopGifterEntry> = emptyList()
 )
@@ -200,6 +222,7 @@ object FirebaseRoomRepository {
     private const val COL_FOLLOWS = "follows"
     private const val COL_CHATS = "chats"
     private const val COL_USER_BLOCKS = "userBlocks"
+    private const val COL_RELATIONSHIP_REQUESTS = "relationshipRequests"
     private const val SUB_DM_MESSAGES = "messages"
 
     private const val SUB_SEATS = "seats"
@@ -1323,6 +1346,15 @@ object FirebaseRoomRepository {
                 cpPartnerName = userSnap?.getString("cpPartnerName").orEmpty(),
                 cpPartnerAvatarUrl = userSnap?.getString("cpPartnerAvatarUrl").orEmpty(),
                 cpPoints = userSnap?.getLong("cpPoints") ?: 0L,
+                friendPartnerUid = userSnap?.getString("friendPartnerUid").orEmpty(),
+                friendPartnerName = userSnap?.getString("friendPartnerName").orEmpty(),
+                friendPartnerAvatarUrl = userSnap?.getString("friendPartnerAvatarUrl").orEmpty(),
+                brotherPartnerUid = userSnap?.getString("brotherPartnerUid").orEmpty(),
+                brotherPartnerName = userSnap?.getString("brotherPartnerName").orEmpty(),
+                brotherPartnerAvatarUrl = userSnap?.getString("brotherPartnerAvatarUrl").orEmpty(),
+                sisterPartnerUid = userSnap?.getString("sisterPartnerUid").orEmpty(),
+                sisterPartnerName = userSnap?.getString("sisterPartnerName").orEmpty(),
+                sisterPartnerAvatarUrl = userSnap?.getString("sisterPartnerAvatarUrl").orEmpty(),
                 receivedGifts = receivedGifts,
                 topGifters = topGifters
             )
@@ -1565,6 +1597,245 @@ object FirebaseRoomRepository {
             )
             batch.commit().await()
             true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    // ---- Relationship requests (Couple/CP, Friend, Brother, Sister) ----
+    // Flow: sender applies (coins deducted) -> request doc + confirm DM message to the other user
+    // (in-app notification) -> other user accepts on own profile -> relationship set on BOTH profiles.
+    // Decline -> coins refunded to sender.
+
+    fun relationshipPriceForType(type: String): Long = when (type.trim().uppercase()) {
+        "COUPLE", "CP" -> 50_000L
+        "FRIEND" -> 10_000L
+        "BROTHER", "BRO" -> 10_000L
+        "SISTER" -> 10_000L
+        else -> 0L
+    }
+
+    private fun relationshipFieldPrefix(type: String): String = when (type.trim().uppercase()) {
+        "COUPLE", "CP" -> "cpPartner"
+        "FRIEND" -> "friendPartner"
+        "BROTHER", "BRO" -> "brotherPartner"
+        "SISTER" -> "sisterPartner"
+        else -> "cpPartner"
+    }
+
+    private fun relationshipTypeLabel(type: String): String = when (type.trim().uppercase()) {
+        "COUPLE", "CP" -> "CP/Couple"
+        "FRIEND" -> "Friend"
+        "BROTHER", "BRO" -> "Brother"
+        "SISTER" -> "Sister"
+        else -> "Relationship"
+    }
+
+    /**
+     * Creates a pending relationship request and deducts coins (diamond balance) from the sender.
+     * Returns: OK / LOW_BALANCE / DUPLICATE / SELF / TARGET_NOT_FOUND / BLOCKED / ERROR.
+     * On success also sends a confirm DM message to the other user.
+     */
+    suspend fun createRelationshipRequestInFirestore(
+        context: Context,
+        targetUserIdOrUid: String,
+        type: String
+    ): String {
+        val fs = getFirestore(context) ?: return "ERROR"
+        val fromUid = currentAuthUid()
+        if (fromUid.isBlank()) return "ERROR"
+        val cleanType = type.trim().uppercase()
+        val price = relationshipPriceForType(cleanType)
+        if (price <= 0L) return "ERROR"
+        val targetMeta = fetchPartnerChatMeta(context, targetUserIdOrUid)
+            ?: return "TARGET_NOT_FOUND"
+        val toUid = targetMeta.userId
+        if (toUid.isBlank() || toUid == fromUid) return "SELF"
+        return try {
+            if (isEitherUserBlocked(context, fromUid, toUid)) return "BLOCKED"
+            val prefix = relationshipFieldPrefix(cleanType)
+            val fromRef = fs.collection(COL_USERS).document(fromUid)
+            val requestId = "${sanitizeKey(fromUid)}_${sanitizeKey(toUid)}_$cleanType"
+            val requestRef = fs.collection(COL_RELATIONSHIP_REQUESTS).document(requestId)
+            val now = System.currentTimeMillis()
+            logWrite("createRelationshipRequestInFirestore", "$COL_RELATIONSHIP_REQUESTS/$requestId")
+            val txResult = fs.runTransaction { tx ->
+                val existing = tx.get(requestRef)
+                if (existing.exists()) {
+                    val st = existing.getString("status").orEmpty()
+                    if (st == "PENDING" || st == "ACCEPTED") {
+                        throw IllegalStateException("DUPLICATE")
+                    }
+                }
+                val fromSnap = tx.get(fromRef)
+                if (!fromSnap.exists()) throw IllegalStateException("ERROR")
+                if (fromSnap.getString("${prefix}Uid").orEmpty().isNotBlank()) {
+                    throw IllegalStateException("DUPLICATE")
+                }
+                val currentDiamonds = fromSnap.getLong("diamond") ?: 0L
+                if (currentDiamonds < price) throw IllegalStateException("LOW_BALANCE")
+                val fromName = fromSnap.getString("name").orEmpty().ifBlank { "Ora User" }
+                val fromAvatar = fromSnap.getString("photo").orEmpty()
+                tx.update(fromRef, mapOf("diamond" to (currentDiamonds - price)))
+                tx.set(
+                    requestRef,
+                    mapOf(
+                        "fromUid" to fromUid,
+                        "fromName" to fromName,
+                        "fromAvatarUrl" to fromAvatar,
+                        "toUid" to toUid,
+                        "toName" to targetMeta.name,
+                        "toAvatarUrl" to targetMeta.avatarUrl,
+                        "type" to cleanType,
+                        "price" to price,
+                        "status" to "PENDING",
+                        "createdAt" to now
+                    )
+                )
+                "OK"
+            }.await()
+            if (txResult == "OK") {
+                // Confirm message (DM) so the other user knows + can confirm from own profile.
+                val mySnap = runCatching {
+                    fs.collection(COL_USERS).document(fromUid).get().await()
+                }.getOrNull()
+                val fromName = mySnap?.getString("name").orEmpty().ifBlank { "Ora User" }
+                val fromAvatar = mySnap?.getString("photo").orEmpty()
+                val priceLabel = String.format(Locale.US, "%,d", price)
+                runCatching {
+                    sendDirectMessage(
+                        context = context,
+                        myUid = fromUid,
+                        myName = fromName,
+                        myPhoto = fromAvatar,
+                        otherUid = toUid,
+                        otherName = targetMeta.name,
+                        otherPhoto = targetMeta.avatarUrl,
+                        text = "Hi ${targetMeta.name}! $fromName ne aapko apna " +
+                            "${relationshipTypeLabel(cleanType)} relationship lagane ki request bheji hai " +
+                            "($priceLabel coins). Please apni profile par Relationship card me " +
+                            "Confirm karke relationship confirm karein."
+                    )
+                }
+            }
+            txResult
+        } catch (e: Exception) {
+            val msg = e.message.orEmpty()
+            when {
+                msg.contains("LOW_BALANCE") -> "LOW_BALANCE"
+                msg.contains("DUPLICATE") -> "DUPLICATE"
+                else -> "ERROR"
+            }
+        }
+    }
+
+    /** Pending incoming relationship requests for the signed-in user (in-app notifications). */
+    suspend fun fetchPendingRelationshipRequests(context: Context): List<RelationshipRequest> {
+        val fs = getFirestore(context) ?: return emptyList()
+        val myUid = currentAuthUid()
+        if (myUid.isBlank()) return emptyList()
+        return try {
+            val snap = fs.collection(COL_RELATIONSHIP_REQUESTS)
+                .whereEqualTo("toUid", myUid)
+                .whereEqualTo("status", "PENDING")
+                .get().await()
+            snap.documents.mapNotNull { doc ->
+                RelationshipRequest(
+                    id = doc.id,
+                    fromUid = doc.getString("fromUid").orEmpty(),
+                    fromName = doc.getString("fromName").orEmpty().ifBlank { "Ora User" },
+                    fromAvatarUrl = doc.getString("fromAvatarUrl").orEmpty(),
+                    toUid = doc.getString("toUid").orEmpty(),
+                    type = doc.getString("type").orEmpty(),
+                    price = doc.getLong("price") ?: 0L,
+                    status = doc.getString("status").orEmpty(),
+                    createdAt = doc.getLong("createdAt") ?: 0L
+                )
+            }.sortedBy { it.createdAt }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Recipient-side confirm/decline. Accept sets the partner fields on BOTH users' docs;
+     * decline marks DECLINED and refunds the coins to the sender.
+     */
+    suspend fun respondToRelationshipRequest(
+        context: Context,
+        requestId: String,
+        accept: Boolean
+    ): Boolean {
+        val fs = getFirestore(context) ?: return false
+        val myUid = currentAuthUid()
+        if (myUid.isBlank() || requestId.isBlank()) return false
+        return try {
+            val requestRef = fs.collection(COL_RELATIONSHIP_REQUESTS).document(requestId)
+            logWrite(
+                "respondToRelationshipRequest",
+                "$COL_RELATIONSHIP_REQUESTS/$requestId accept=$accept"
+            )
+            fs.runTransaction { tx ->
+                val req = tx.get(requestRef)
+                if (!req.exists()) throw IllegalStateException("NOT_FOUND")
+                if (req.getString("toUid").orEmpty() != myUid) {
+                    throw IllegalStateException("FORBIDDEN")
+                }
+                if (req.getString("status").orEmpty() != "PENDING") {
+                    throw IllegalStateException("DONE")
+                }
+                val type = req.getString("type").orEmpty().uppercase()
+                val prefix = relationshipFieldPrefix(type)
+                val price = req.getLong("price") ?: relationshipPriceForType(type)
+                val fromUid = req.getString("fromUid").orEmpty()
+                val fromName = req.getString("fromName").orEmpty()
+                val fromAvatar = req.getString("fromAvatarUrl").orEmpty()
+                val toName = req.getString("toName").orEmpty()
+                val toAvatar = req.getString("toAvatarUrl").orEmpty()
+                if (fromUid.isBlank()) throw IllegalStateException("ERROR")
+                val fromRef = fs.collection(COL_USERS).document(fromUid)
+                val myRef = fs.collection(COL_USERS).document(myUid)
+                if (accept) {
+                    val fromSnap = tx.get(fromRef)
+                    val mySnap = tx.get(myRef)
+                    val fromExisting = fromSnap.getString("${prefix}Uid").orEmpty()
+                    val myExisting = mySnap.getString("${prefix}Uid").orEmpty()
+                    if (fromExisting.isNotBlank() && fromExisting != myUid) {
+                        throw IllegalStateException("ALREADY_SET")
+                    }
+                    if (myExisting.isNotBlank() && myExisting != fromUid) {
+                        throw IllegalStateException("ALREADY_SET")
+                    }
+                    tx.update(requestRef, mapOf("status" to "ACCEPTED"))
+                    tx.update(
+                        fromRef,
+                        mapOf(
+                            "${prefix}Uid" to myUid,
+                            "${prefix}Name" to toName,
+                            "${prefix}AvatarUrl" to toAvatar
+                        )
+                    )
+                    tx.update(
+                        myRef,
+                        mapOf(
+                            "${prefix}Uid" to fromUid,
+                            "${prefix}Name" to fromName,
+                            "${prefix}AvatarUrl" to fromAvatar
+                        )
+                    )
+                } else {
+                    val fromSnap = tx.get(fromRef)
+                    tx.update(requestRef, mapOf("status" to "DECLINED"))
+                    if (fromSnap.exists() && price > 0L) {
+                        val currentDiamonds = fromSnap.getLong("diamond") ?: 0L
+                        tx.update(
+                            fromRef,
+                            mapOf("diamond" to (currentDiamonds + price))
+                        )
+                    }
+                }
+                true
+            }.await()
         } catch (_: Exception) {
             false
         }

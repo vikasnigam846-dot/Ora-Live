@@ -3881,6 +3881,16 @@ fun AuraNavGraph(
                     wallData = FirebaseRoomRepository.fetchUserProfileWallData(context, rawUserId)
                 }
 
+                var pendingRelRequests by remember(rawUserId) {
+                    mutableStateOf<List<com.oralive.ora_live.data.RelationshipRequest>>(emptyList())
+                }
+                LaunchedEffect(rawUserId, isMe) {
+                    if (isMe) {
+                        pendingRelRequests =
+                            FirebaseRoomRepository.fetchPendingRelationshipRequests(context)
+                    }
+                }
+
                 val coverPickerLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.GetContent()
                 ) { uri ->
@@ -3953,6 +3963,15 @@ fun AuraNavGraph(
                             cpPartnerName = base?.cpPartnerName.orEmpty(),
                             cpPartnerAvatarUrl = base?.cpPartnerAvatarUrl.orEmpty(),
                             cpPoints = base?.cpPoints ?: 0L,
+                            friendPartnerUid = base?.friendPartnerUid.orEmpty(),
+                            friendPartnerName = base?.friendPartnerName.orEmpty(),
+                            friendPartnerAvatarUrl = base?.friendPartnerAvatarUrl.orEmpty(),
+                            brotherPartnerUid = base?.brotherPartnerUid.orEmpty(),
+                            brotherPartnerName = base?.brotherPartnerName.orEmpty(),
+                            brotherPartnerAvatarUrl = base?.brotherPartnerAvatarUrl.orEmpty(),
+                            sisterPartnerUid = base?.sisterPartnerUid.orEmpty(),
+                            sisterPartnerName = base?.sisterPartnerName.orEmpty(),
+                            sisterPartnerAvatarUrl = base?.sisterPartnerAvatarUrl.orEmpty(),
                             receivedGifts = base?.receivedGifts ?: emptyMap(),
                             topGifters = base?.topGifters ?: emptyList()
                         )
@@ -4005,6 +4024,34 @@ fun AuraNavGraph(
                     },
                     onOpenGifterProfile = { gifterId ->
                         navController.navigate(Screen.UserProfileRoute.createRoute(gifterId))
+                    },
+                    myDiamondBalance = currentProfile.diamonds,
+                    pendingRelationshipRequests = pendingRelRequests,
+                    onResolveUser = { query ->
+                        FirebaseRoomRepository.fetchPartnerChatMeta(context, query)
+                    },
+                    onSendRelationshipRequest = { targetId, relType ->
+                        FirebaseRoomRepository.createRelationshipRequestInFirestore(
+                            context = context,
+                            targetUserIdOrUid = targetId,
+                            type = relType
+                        )
+                    },
+                    onRespondRelationshipRequest = { reqId, accept ->
+                        val ok = FirebaseRoomRepository.respondToRelationshipRequest(
+                            context = context,
+                            requestId = reqId,
+                            accept = accept
+                        )
+                        if (ok) {
+                            pendingRelRequests =
+                                FirebaseRoomRepository.fetchPendingRelationshipRequests(context)
+                            wallData = FirebaseRoomRepository.fetchUserProfileWallData(
+                                context,
+                                rawUserId
+                            )
+                        }
+                        ok
                     }
                 )
             }
