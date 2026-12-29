@@ -385,9 +385,10 @@ class OraStore extends ChangeNotifier {
         final syncKey = '$titleNow|$playingNow';
         if (_lastSyncedMusicKey != syncKey) {
           _lastSyncedMusicKey = syncKey;
-          r.music = RoomMusic(
+          r.music = RoomMusicState(
             title: titleNow,
             isPlaying: playingNow,
+            djUid: user.uid,
             djName: user.name,
             positionMs: agora.musicPositionMs,
             durationMs: agora.musicDurationMs,
@@ -518,9 +519,10 @@ class OraStore extends ChangeNotifier {
       title: song.title,
     );
     if (err == null && room != null) {
-      room.music = RoomMusic(
+      room.music = RoomMusicState(
         title: song.title,
         isPlaying: true,
+        djUid: user.uid,
         djName: user.name,
         positionMs: 0,
         durationMs: song.durationMs,
@@ -570,7 +572,7 @@ class OraStore extends ChangeNotifier {
     await agora.stopMusic();
     final room = activeRoom ?? minimizedRoom;
     if (room != null) {
-      room.music = const RoomMusic();
+      room.music = RoomMusicState();
     }
     notifyListeners();
   }
