@@ -3891,6 +3891,12 @@ fun AuraNavGraph(
                     }
                 }
 
+                suspend fun refreshMyBalanceAfterRelationship() {
+                    FirebaseRoomRepository.fetchMyDiamondBalance(context)?.let { balance ->
+                        userPreferences.setRemoteDiamondBalance(balance)
+                    }
+                }
+
                 val coverPickerLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.GetContent()
                 ) { uri ->
@@ -4031,11 +4037,13 @@ fun AuraNavGraph(
                         FirebaseRoomRepository.fetchPartnerChatMeta(context, query)
                     },
                     onSendRelationshipRequest = { targetId, relType ->
-                        FirebaseRoomRepository.createRelationshipRequestInFirestore(
+                        val code = FirebaseRoomRepository.createRelationshipRequestInFirestore(
                             context = context,
                             targetUserIdOrUid = targetId,
                             type = relType
                         )
+                        if (code == "OK") refreshMyBalanceAfterRelationship()
+                        code
                     },
                     onRespondRelationshipRequest = { reqId, accept ->
                         val ok = FirebaseRoomRepository.respondToRelationshipRequest(
@@ -4044,6 +4052,7 @@ fun AuraNavGraph(
                             accept = accept
                         )
                         if (ok) {
+                            if (!accept) refreshMyBalanceAfterRelationship()
                             pendingRelRequests =
                                 FirebaseRoomRepository.fetchPendingRelationshipRequests(context)
                             wallData = FirebaseRoomRepository.fetchUserProfileWallData(

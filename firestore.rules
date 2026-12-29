@@ -65,6 +65,75 @@ service cloud.firestore {
       return string(100000 + (uidNum - 10000));
     }
 
+    // Relationship requests (Couple/CP, Friend, Brother, Sister)
+    function relRequestRef(reqId) {
+      return /databases/$(database)/documents/relationshipRequests/$(reqId);
+    }
+
+    function relationshipRequestId(fromUid, toUid, type) {
+      return fromUid + '_' + toUid + '_' + type;
+    }
+
+    // The recipient (request.auth.uid) has a PENDING request from userId of this type.
+    function hasPendingRelRequest(userId, type) {
+      return exists(relRequestRef(relationshipRequestId(request.auth.uid, userId, type)))
+        && get(relRequestRef(relationshipRequestId(request.auth.uid, userId, type))).data.fromUid == userId
+        && get(relRequestRef(relationshipRequestId(request.auth.uid, userId, type))).data.toUid == request.auth.uid
+        && get(relRequestRef(relationshipRequestId(request.auth.uid, userId, type))).data.status == 'PENDING';
+    }
+
+    // Recipient confirming a request updates ONLY the sender's matching partner fields.
+    function isRelationshipPartnerWrite(userId) {
+      return isSignedIn()
+        && isNotBanned()
+        && request.auth.uid != userId
+        && (
+          (
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['cpPartnerUid', 'cpPartnerName', 'cpPartnerAvatarUrl'])
+            && request.resource.data.cpPartnerUid == request.auth.uid
+            && hasPendingRelRequest(userId, 'COUPLE')
+          ) || (
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['friendPartnerUid', 'friendPartnerName', 'friendPartnerAvatarUrl'])
+            && request.resource.data.friendPartnerUid == request.auth.uid
+            && hasPendingRelRequest(userId, 'FRIEND')
+          ) || (
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['brotherPartnerUid', 'brotherPartnerName', 'brotherPartnerAvatarUrl'])
+            && request.resource.data.brotherPartnerUid == request.auth.uid
+            && hasPendingRelRequest(userId, 'BROTHER')
+          ) || (
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['sisterPartnerUid', 'sisterPartnerName', 'sisterPartnerAvatarUrl'])
+            && request.resource.data.sisterPartnerUid == request.auth.uid
+            && hasPendingRelRequest(userId, 'SISTER')
+          )
+        );
+    }
+
+    // Recipient declining a request refunds ONLY the sender's diamond balance by the exact price.
+    function isExactRelationshipRefund(userId, type) {
+      return hasPendingRelRequest(userId, type)
+        && request.resource.data.diamond == resource.data.diamond
+          + get(relRequestRef(relationshipRequestId(request.auth.uid, userId, type))).data.price;
+    }
+
+    function isRelationshipRefundWrite(userId) {
+      return isSignedIn()
+        && isNotBanned()
+        && request.auth.uid != userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['diamond'])
+        && request.resource.data.diamond >= 0
+        && request.resource.data.diamond <= 1000000000
+        && (
+          isExactRelationshipRefund(userId, 'COUPLE')
+          || isExactRelationshipRefund(userId, 'FRIEND')
+          || isExactRelationshipRefund(userId, 'BROTHER')
+          || isExactRelationshipRefund(userId, 'SISTER')
+        );
+    }
+
     // Sequential UID & Family ID Counters
     match /counters/{counterId} {
       allow read: if isSignedIn();
@@ -127,8 +196,36 @@ service cloud.firestore {
         // Diamonds may decrease (gifts/purchases) or increase (in-app recharge).
         // A production app should move recharges to a server; this keeps the client wallet persistent.
         && request.resource.data.diamond >= 0
-        && request.resource.data.diamond <= 1000000000;
+        && request.resource.data.diamond <= 1000000000
+        // Recipient-side relationship confirm / decline refund (strictly limited field diffs).
+        || isRelationshipPartnerWrite(userId)
+        || isRelationshipRefundWrite(userId);
 
+      allow delete: if false;
+    }
+
+    // Relationship requests: sender creates while paying, recipient confirms/declines.
+    match /relationshipRequests/{requestId} {
+      allow read: if isSignedIn()
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow create: if isSignedIn()
+        && isNotBanned()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid != request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.toUid))
+        && request.resource.data.status == 'PENDING'
+        && request.resource.data.type in ['COUPLE', 'FRIEND', 'BROTHER', 'SISTER']
+        && request.resource.data.price is int
+        && request.resource.data.price >= 0;
+      allow update: if isSignedIn()
+        && isNotBanned()
+        && resource.data.status == 'PENDING'
+        && request.resource.data.fromUid == resource.data.fromUid
+        && request.resource.data.toUid == resource.data.toUid
+        && request.resource.data.type == resource.data.type
+        && request.resource.data.price == resource.data.price
+        && resource.data.toUid == request.auth.uid
+        && request.resource.data.status in ['ACCEPTED', 'DECLINED'];
       allow delete: if false;
     }
 

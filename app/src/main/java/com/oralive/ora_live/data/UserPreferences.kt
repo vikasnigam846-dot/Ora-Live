@@ -347,6 +347,17 @@ class UserPreferences(private val context: Context) {
         )
     }
 
+    /** Syncs the local diamond balance with Firestore after a relationship payment or refund. */
+    suspend fun setRemoteDiamondBalance(diamonds: Int) {
+        context.auraDataStore.edit { prefs ->
+            val pendingSpend = decodePendingSettlements(prefs[Keys.PENDING_GIFT_SETTLEMENTS_JSON] ?: "[]")
+                .sumOf { it.totalDiamonds }
+                .toInt()
+                .coerceAtLeast(0)
+            prefs[Keys.DIAMONDS] = (diamonds - pendingSpend).coerceAtLeast(0)
+        }
+    }
+
     suspend fun setThemeMode(mode: AppThemeMode) {
         context.auraDataStore.edit { prefs ->
             prefs[Keys.THEME_MODE] = mode.storageValue

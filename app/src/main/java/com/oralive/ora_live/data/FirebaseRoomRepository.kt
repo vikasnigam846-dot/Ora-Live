@@ -1672,6 +1672,11 @@ object FirebaseRoomRepository {
                 if (fromSnap.getString("${prefix}Uid").orEmpty().isNotBlank()) {
                     throw IllegalStateException("DUPLICATE")
                 }
+                val toRef = fs.collection(COL_USERS).document(toUid)
+                val toSnap = tx.get(toRef)
+                if (toSnap.exists() && toSnap.getString("${prefix}Uid").orEmpty().isNotBlank()) {
+                    throw IllegalStateException("DUPLICATE")
+                }
                 val currentDiamonds = fromSnap.getLong("diamond") ?: 0L
                 if (currentDiamonds < price) throw IllegalStateException("LOW_BALANCE")
                 val fromName = fromSnap.getString("name").orEmpty().ifBlank { "Ora User" }
@@ -1734,6 +1739,20 @@ object FirebaseRoomRepository {
                 msg.contains("DUPLICATE") -> "DUPLICATE"
                 else -> "ERROR"
             }
+        }
+    }
+
+    /** Authoritative diamond balance of the signed-in user (for refreshing local wallet after a relationship request). */
+    suspend fun fetchMyDiamondBalance(context: Context): Int? {
+        val fs = getFirestore(context) ?: return null
+        val myUid = currentAuthUid()
+        if (myUid.isBlank()) return null
+        return try {
+            val snap = fs.collection(COL_USERS).document(myUid).get().await()
+            if (snap.exists()) (snap.getLong("diamond") ?: 0L).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+            else null
+        } catch (_: Exception) {
+            null
         }
     }
 
