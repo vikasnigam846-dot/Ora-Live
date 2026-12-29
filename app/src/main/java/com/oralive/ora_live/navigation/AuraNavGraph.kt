@@ -99,6 +99,7 @@ import com.oralive.ora_live.data.RoomCatalog
 import com.oralive.ora_live.data.RoomEmojiCatalog
 import com.oralive.ora_live.data.RoomGift
 import com.oralive.ora_live.data.RoomGiftCatalog
+import com.oralive.ora_live.data.RelationshipDemoStore
 import com.oralive.ora_live.data.RoomModerationState
 import com.oralive.ora_live.data.ShopCategory
 import com.oralive.ora_live.data.UserPreferences
@@ -3891,6 +3892,9 @@ fun AuraNavGraph(
                     }
                 }
 
+                val demoRelRequests by RelationshipDemoStore.requests.collectAsState()
+                val demoRelPartners by RelationshipDemoStore.partners.collectAsState()
+
                 suspend fun refreshMyBalanceAfterRelationship() {
                     FirebaseRoomRepository.fetchMyDiamondBalance(context)?.let { balance ->
                         userPreferences.setRemoteDiamondBalance(balance)
@@ -4032,7 +4036,15 @@ fun AuraNavGraph(
                         navController.navigate(Screen.UserProfileRoute.createRoute(gifterId))
                     },
                     myDiamondBalance = currentProfile.diamonds,
-                    pendingRelationshipRequests = pendingRelRequests,
+                    pendingRelationshipRequests = pendingRelRequests + demoRelRequests,
+                    demoPartners = demoRelPartners,
+                    onStartDemo = { relType ->
+                        RelationshipDemoStore.createDemoRequest(
+                            type = relType,
+                            toUid = currentProfile.uid,
+                            toName = currentProfile.name
+                        )
+                    },
                     onResolveUser = { query ->
                         FirebaseRoomRepository.fetchPartnerChatMeta(context, query)
                     },
@@ -4046,21 +4058,25 @@ fun AuraNavGraph(
                         code
                     },
                     onRespondRelationshipRequest = { reqId, accept ->
-                        val ok = FirebaseRoomRepository.respondToRelationshipRequest(
-                            context = context,
-                            requestId = reqId,
-                            accept = accept
-                        )
-                        if (ok) {
-                            if (!accept) refreshMyBalanceAfterRelationship()
-                            pendingRelRequests =
-                                FirebaseRoomRepository.fetchPendingRelationshipRequests(context)
-                            wallData = FirebaseRoomRepository.fetchUserProfileWallData(
-                                context,
-                                rawUserId
+                        if (reqId.startsWith("demo_")) {
+                            RelationshipDemoStore.respondDemoRequest(reqId, accept)
+                        } else {
+                            val ok = FirebaseRoomRepository.respondToRelationshipRequest(
+                                context = context,
+                                requestId = reqId,
+                                accept = accept
                             )
+                            if (ok) {
+                                if (!accept) refreshMyBalanceAfterRelationship()
+                                pendingRelRequests =
+                                    FirebaseRoomRepository.fetchPendingRelationshipRequests(context)
+                                wallData = FirebaseRoomRepository.fetchUserProfileWallData(
+                                    context,
+                                    rawUserId
+                                )
+                            }
+                            ok
                         }
-                        ok
                     }
                 )
             }

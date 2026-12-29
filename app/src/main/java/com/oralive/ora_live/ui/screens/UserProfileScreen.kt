@@ -140,9 +140,11 @@ fun UserProfileScreen(
     onOpenGifterProfile: (String) -> Unit = {},
     myDiamondBalance: Int = 0,
     pendingRelationshipRequests: List<RelationshipRequest> = emptyList(),
+    demoPartners: Map<String, com.oralive.ora_live.data.RelationshipDemoStore.DemoPartner> = emptyMap(),
     onResolveUser: suspend (String) -> FirebaseRoomRepository.PartnerChatMeta? = { null },
     onSendRelationshipRequest: suspend (String, String) -> String = { _, _ -> "ERROR" },
-    onRespondRelationshipRequest: suspend (String, Boolean) -> Boolean = { _, _ -> false }
+    onRespondRelationshipRequest: suspend (String, Boolean) -> Boolean = { _, _ -> false },
+    onStartDemo: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -701,20 +703,24 @@ fun UserProfileScreen(
                     }
 
                     // Relationship card (fixed below VIP + Wealth stats): Couple | Friend | Bro | Sister
+                    fun demoPartnerFor(type: String): Triple<String, String, String> {
+                        val d = demoPartners[type]
+                        return Triple(d?.name.orEmpty(), d?.avatarUrl.orEmpty(), d?.uid.orEmpty())
+                    }
                     RelationshipCard(
                         isMe = isMe,
-                        coupleName = wallData?.cpPartnerName.orEmpty(),
-                        coupleAvatarUrl = wallData?.cpPartnerAvatarUrl.orEmpty(),
-                        coupleUid = wallData?.cpPartnerUid.orEmpty(),
-                        friendName = wallData?.friendPartnerName.orEmpty(),
-                        friendAvatarUrl = wallData?.friendPartnerAvatarUrl.orEmpty(),
-                        friendUid = wallData?.friendPartnerUid.orEmpty(),
-                        brotherName = wallData?.brotherPartnerName.orEmpty(),
-                        brotherAvatarUrl = wallData?.brotherPartnerAvatarUrl.orEmpty(),
-                        brotherUid = wallData?.brotherPartnerUid.orEmpty(),
-                        sisterName = wallData?.sisterPartnerName.orEmpty(),
-                        sisterAvatarUrl = wallData?.sisterPartnerAvatarUrl.orEmpty(),
-                        sisterUid = wallData?.sisterPartnerUid.orEmpty(),
+                        coupleName = wallData?.cpPartnerName.orEmpty().ifBlank { demoPartnerFor("COUPLE").first },
+                        coupleAvatarUrl = wallData?.cpPartnerAvatarUrl.orEmpty().ifBlank { demoPartnerFor("COUPLE").second },
+                        coupleUid = wallData?.cpPartnerUid.orEmpty().ifBlank { demoPartnerFor("COUPLE").third },
+                        friendName = wallData?.friendPartnerName.orEmpty().ifBlank { demoPartnerFor("FRIEND").first },
+                        friendAvatarUrl = wallData?.friendPartnerAvatarUrl.orEmpty().ifBlank { demoPartnerFor("FRIEND").second },
+                        friendUid = wallData?.friendPartnerUid.orEmpty().ifBlank { demoPartnerFor("FRIEND").third },
+                        brotherName = wallData?.brotherPartnerName.orEmpty().ifBlank { demoPartnerFor("BROTHER").first },
+                        brotherAvatarUrl = wallData?.brotherPartnerAvatarUrl.orEmpty().ifBlank { demoPartnerFor("BROTHER").second },
+                        brotherUid = wallData?.brotherPartnerUid.orEmpty().ifBlank { demoPartnerFor("BROTHER").third },
+                        sisterName = wallData?.sisterPartnerName.orEmpty().ifBlank { demoPartnerFor("SISTER").first },
+                        sisterAvatarUrl = wallData?.sisterPartnerAvatarUrl.orEmpty().ifBlank { demoPartnerFor("SISTER").second },
+                        sisterUid = wallData?.sisterPartnerUid.orEmpty().ifBlank { demoPartnerFor("SISTER").third },
                         onOpenProfile = onOpenGifterProfile,
                         onAddSlot = { relSheetType = it }
                     )
@@ -1208,7 +1214,8 @@ fun UserProfileScreen(
                 myBalance = myDiamondBalance,
                 onDismiss = { relSheetType = null },
                 onResolveUser = onResolveUser,
-                onSend = onSendRelationshipRequest
+                onSend = onSendRelationshipRequest,
+                onDemo = { onStartDemo(it); relSheetType = null }
             )
         }
     }
@@ -1310,7 +1317,8 @@ private fun RelationshipApplySheetContent(
     myBalance: Int,
     onDismiss: () -> Unit,
     onResolveUser: suspend (String) -> FirebaseRoomRepository.PartnerChatMeta?,
-    onSend: suspend (String, String) -> String
+    onSend: suspend (String, String) -> String,
+    onDemo: (String) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1389,6 +1397,22 @@ private fun RelationshipApplySheetContent(
                     fontWeight = FontWeight.Bold
                 )
             }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        TextButton(
+            onClick = { onDemo(type) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = appStr(
+                    "DEMO: Show request + confirm flow now (no UID / no rules)",
+                    "DEMO: अभी request + confirm flow देखें (बिना UID / rules)"
+                ),
+                color = WallBrightGold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
 
         if (hasSearched && foundUser == null && !isSearching) {
