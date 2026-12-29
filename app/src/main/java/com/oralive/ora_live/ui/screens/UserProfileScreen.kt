@@ -579,7 +579,11 @@ fun UserProfileScreen(
                                         Toast.makeText(
                                             context,
                                             if (ok) {
-                                                appStr("Request declined. Coins refunded to sender.", "रिक्वेस्ट रिजेक्ट हो गई। कॉइन्स भेजने वाले को वापिस मिल गए।")
+                                                if (req.id.startsWith("demo_")) {
+                                                    appStr("Demo request declined.", "Demo रिक्वेस्ट रिजेक्ट हो गई।")
+                                                } else {
+                                                    appStr("Request declined. Coins refunded to sender.", "रिक्वेस्ट रिजेक्ट हो गई। कॉइन्स भेजने वाले को वापिस मिल गए।")
+                                                }
                                             } else {
                                                 appStr("Could not decline. Try again.", "रिजेक्ट नहीं हो सका। फिर कोशिश करें।")
                                             },
@@ -1581,6 +1585,9 @@ private fun RelationshipCoupleBanner(
 ) {
     val lavender = Color(0xFFB9A7F2)
     val darkInk = Color(0xFF1E1B2E)
+    val couplePriceLabel = formatCoinsAmount(
+        FirebaseRoomRepository.relationshipPriceForType("COUPLE")
+    )
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -1617,7 +1624,7 @@ private fun RelationshipCoupleBanner(
                     )
                     Surface(shape = RoundedCornerShape(50), color = Color(0xFFEC4899)) {
                         Text(
-                            text = "50,000 💎",
+                            text = "$couplePriceLabel 💎",
                             color = Color.White,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -1759,7 +1766,7 @@ private fun RelationshipMiniSlot(
     val darkInk = Color(0xFF1E1B2E)
     val clickAction: (() -> Unit)? = when {
         partnerUid.isNotBlank() -> { { onOpenProfile(partnerUid) } }
-        canAdd -> onAdd
+        name.isBlank() && canAdd -> onAdd
         else -> null
     }
     Row(
