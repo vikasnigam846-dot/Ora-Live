@@ -153,7 +153,7 @@ fun LiveRoomCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = if (room.isLive) "LIVE" else appStr("OFF", "बंद"),
+                            text = if (room.isLive) "LIVE" else appStr("OFFLINE", "ऑफ़लाइन"),
                             color = colors.onGradient,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold

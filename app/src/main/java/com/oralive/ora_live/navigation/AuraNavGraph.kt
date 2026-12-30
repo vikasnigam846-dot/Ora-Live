@@ -1704,6 +1704,11 @@ fun AuraNavGraph(
                 AuraSignalingManager.disconnect()
             }
             persistOwnedRoomModerationOnLeave(sessionSnapshot)
+            if (closingRoomId != null) {
+                coroutineScope.launch(Dispatchers.IO) {
+                    FirebaseRoomRepository.clearLiveSessionData(context, closingRoomId)
+                }
+            }
             settleActiveComboNow(comboToSettle)
         } finally {
             isClosingActiveRoom = false
