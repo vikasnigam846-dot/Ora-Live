@@ -131,7 +131,19 @@ object GiftVideoThumbCache {
                 val bmp = retriever.getFrameAtTime(candidateUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                     ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                     ?: retriever.frameAtTime
-                bmp?.asImageBitmap()?.also { cache[cleanSource] = it }
+                val cleanBmp = if (bmp != null) {
+                    val alphaLayout = AlphaMp4Detector.classifyFrame(bmp)
+                    if (alphaLayout != AlphaMp4Layout.NONE) {
+                        AlphaMp4Detector.extractTransparentThumb(bmp, alphaLayout).also {
+                            if (it !== bmp) bmp.recycle()
+                        }
+                    } else {
+                        bmp
+                    }
+                } else {
+                    null
+                }
+                cleanBmp?.asImageBitmap()?.also { cache[cleanSource] = it }
             } catch (_: Throwable) {
                 null
             } finally {
@@ -495,11 +507,13 @@ fun Mp4GiftTexturePlayer(
     var resolvedPath by remember(cleanSource) { mutableStateOf<String?>(null) }
     var isAssetSource by remember(cleanSource) { mutableStateOf(false) }
     var resolveFailed by remember(cleanSource) { mutableStateOf(false) }
+    var alphaLayout by remember(cleanSource) { mutableStateOf<AlphaMp4Layout?>(null) }
 
     LaunchedEffect(cleanSource) {
         resolvedPath = null
         isAssetSource = false
         resolveFailed = false
+        alphaLayout = null
         when {
             cleanSource.isEmpty() -> {
                 resolveFailed = true
@@ -511,6 +525,7 @@ fun Mp4GiftTexturePlayer(
                         ?: RoomEntryVideoPrefetcher.downloadNow(context, cleanSource)
                 }
                 if (localPath != null) {
+                    alphaLayout = AlphaMp4Detector.detectLayout(context, localPath, isAssetSource = false)
                     resolvedPath = localPath
                 } else {
                     resolveFailed = true
@@ -520,6 +535,7 @@ fun Mp4GiftTexturePlayer(
             cleanSource.startsWith("/") || cleanSource.startsWith("file://", true) -> {
                 val path = cleanSource.removePrefix("file://")
                 if (File(path).exists()) {
+                    alphaLayout = AlphaMp4Detector.detectLayout(context, path, isAssetSource = false)
                     resolvedPath = path
                 } else {
                     resolveFailed = true
@@ -534,6 +550,7 @@ fun Mp4GiftTexturePlayer(
                 }.getOrDefault(false)
                 if (exists) {
                     isAssetSource = true
+                    alphaLayout = AlphaMp4Detector.detectLayout(context, assetPath, isAssetSource = true)
                     resolvedPath = assetPath
                 } else {
                     resolveFailed = true
@@ -552,10 +569,24 @@ fun Mp4GiftTexturePlayer(
     }
 
     val playableSource = resolvedPath
-    if (playableSource == null) {
+    val detectedLayout = alphaLayout
+    if (playableSource == null || detectedLayout == null) {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
             androidx.compose.material3.CircularProgressIndicator(color = AuraPink)
         }
+        return
+    }
+
+    if (detectedLayout != AlphaMp4Layout.NONE) {
+        AlphaMp4TextureView(
+            context = context,
+            playableSource = playableSource,
+            isAssetSource = isAssetSource,
+            alphaLayout = detectedLayout,
+            modifier = modifier,
+            onFinished = onFinished,
+            onError = onError
+        )
         return
     }
 

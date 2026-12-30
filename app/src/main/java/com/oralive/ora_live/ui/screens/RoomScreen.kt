@@ -170,6 +170,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -493,6 +494,8 @@ fun RoomScreen(
             }
         }
     }
+
+    var chatAreaTopOffsetPx by remember { mutableStateOf<Int?>(null) }
 
     Box(
         modifier = Modifier
@@ -891,6 +894,12 @@ fun RoomScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
+                        .onGloballyPositioned { coords ->
+                            val relY = (coords.positionInRoot().y - rootOriginInRoot.y).roundToInt()
+                            if (relY >= 0 && chatAreaTopOffsetPx != relY) {
+                                chatAreaTopOffsetPx = relY
+                            }
+                        }
                 ) {
                     LazyColumn(
                         state = chatListState,
@@ -1362,18 +1371,26 @@ fun RoomScreen(
             }
         }
 
-        // Single sliding "enters in this room" patti shown near top of the room.
+        // Single sliding "enters in this room" patti overlaid directly over the Room Chat entrance.
         val activeEntryBanner = session.entryBannerQueue.firstOrNull()
         if (activeEntryBanner != null) {
+            val chatTopPx = chatAreaTopOffsetPx
             RoomEntryBanner(
                 event = activeEntryBanner,
                 onFinished = onConsumeEntryBanner,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(horizontal = 12.dp)
-                    .padding(top = 110.dp)
-                    .zIndex(35f)
+                modifier = if (chatTopPx != null) {
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = 12.dp)
+                        .offset { IntOffset(x = 0, y = chatTopPx) }
+                        .zIndex(35f)
+                } else {
+                    Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 12.dp)
+                        .padding(top = 96.dp)
+                        .zIndex(35f)
+                }
             )
         }
 
