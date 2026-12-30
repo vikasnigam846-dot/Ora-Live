@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,10 +30,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -40,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.oralive.ora_live.data.ProfileStoreData
+import com.oralive.ora_live.data.ShopCategory
 import com.oralive.ora_live.data.appStr
 import com.oralive.ora_live.room.RoomEntryBannerEvent
 import kotlinx.coroutines.delay
@@ -48,6 +55,9 @@ import kotlin.math.roundToInt
 /**
  * Sliding room entry banner ("entry show") positioned at the Room Chat entrance.
  * Slides in from right -> left with user's avatar, equipped frame, name, and "enters in this room".
+ * When the entering user has equipped an Entry Effect Patti (from Cloudflare R2 Entry Effect/),
+ * renders that SVG / SVGA / PNG / WebP patti as the full sliding background with Avatar + Frame + Name layered cleanly on top;
+ * otherwise renders the default Royal Black + Gold gradient pill.
  */
 @Composable
 fun RoomEntryBanner(
@@ -55,6 +65,7 @@ fun RoomEntryBanner(
     onFinished: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val offsetFraction = remember(event.id) { Animatable(1.05f) }
     var consumed by remember(event.id) { mutableStateOf(false) }
 
@@ -68,39 +79,36 @@ fun RoomEntryBanner(
     DisposableEffect(event.id) {
         onDispose { finishBannerOnce() }
     }
+
     val frameAsset = remember(event.frameId) { ProfileStoreData.frameSvgaForId(event.frameId) }
     val frameColors = remember(event.frameId) {
         ProfileStoreData.frameColorsForId(event.frameId)?.map { Color(it) }
     }
-    val entryEffect = remember(event.entryEffectId) {
+    val entryEffectItem = remember(event.entryEffectId, ProfileStoreData.catalogRevision) {
         event.entryEffectId?.let { id ->
-            ProfileStoreData.shopItemById(id)
+            ProfileStoreData.shopItemById(id)?.takeIf { it.category == ShopCategory.ENTRY_EFFECT }
         }
     }
+    val customPattiUrl = remember(event.entryPattiUrl, entryEffectItem) {
+        val direct = event.entryPattiUrl?.trim().orEmpty()
+        val fromItem = entryEffectItem?.frameAssetName?.trim().orEmpty()
+        direct.ifBlank { fromItem }
+    }
+    val hasCustomPatti = customPattiUrl.startsWith("http://", true) || customPattiUrl.startsWith("https://", true)
 
-    val bannerColors = remember(entryEffect) {
-        val effectColors = entryEffect?.colorHexList?.map { Color(it) }
-        if (effectColors != null && effectColors.size >= 2) {
+    val defaultBgBrush = remember {
+        Brush.horizontalGradient(
             listOf(
-                effectColors[0].copy(alpha = 0.92f),
-                effectColors[1].copy(alpha = 0.86f),
-                Color(0xD91A102B)
+                Color(0xF217171F),
+                Color(0xEE2B200D),
+                Color(0xF217171F)
             )
-        } else {
-            listOf(
-                Color(0xE86D28D9),
-                Color(0xDFEC4899),
-                Color(0xD91A102B)
-            )
-        }
+        )
     }
-    val borderBrush = remember(entryEffect) {
-        val effectColors = entryEffect?.colorHexList?.map { Color(it) }
-        if (effectColors != null && effectColors.size >= 2) {
-            Brush.horizontalGradient(listOf(Color(0xFFFFF3B0), effectColors[0], effectColors[1]))
-        } else {
-            Brush.horizontalGradient(listOf(Color(0xFFFFD700), Color(0xFFEC4899), Color(0xFF38BDF8)))
-        }
+    val defaultBorderBrush = remember {
+        Brush.horizontalGradient(
+            listOf(Color(0xFFF6E27A), Color(0xFFD4AF37), Color(0xFFAA771C))
+        )
     }
 
     LaunchedEffect(event.id) {
@@ -124,106 +132,129 @@ fun RoomEntryBanner(
     ) {
         val travelPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         val xPx = (offsetFraction.value * travelPx).roundToInt()
+        val textHalo = Shadow(
+            color = Color(0xE6000000),
+            offset = Offset(0f, 1.5f),
+            blurRadius = 6f
+        )
 
         Surface(
             modifier = Modifier
                 .align(Alignment.Center)
-                .fillMaxWidth(0.92f)
+                .fillMaxWidth(0.94f)
                 .offset { IntOffset(x = xPx, y = 0) },
-            shape = RoundedCornerShape(50),
+            shape = RoundedCornerShape(if (hasCustomPatti) 18.dp else 50.dp),
             color = Color.Transparent,
-            shadowElevation = 6.dp,
-            border = BorderStroke(1.2.dp, borderBrush)
+            shadowElevation = if (hasCustomPatti) 0.dp else 6.dp,
+            border = if (hasCustomPatti) null else BorderStroke(1.2.dp, defaultBorderBrush)
         ) {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.horizontalGradient(bannerColors))
-                    .padding(horizontal = 8.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AvatarWithFrame(
-                    name = event.userName,
-                    avatarIndex = event.avatarIndex,
-                    svgaSource = frameAsset,
-                    size = 44.dp,
-                    frameColors = frameColors,
-                    photoBorderWidth = 1.2.dp,
-                    photoBorderColor = Color.White.copy(alpha = 0.85f),
-                    avatarUrl = event.avatarUrl
-                )
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Text(
-                            text = event.userName,
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (event.vipLevel >= 1) {
-                            Box(
-                                modifier = Modifier
-                                    .background(Color(0xCC3B1A00), RoundedCornerShape(50))
-                                    .border(0.7.dp, Color(0xFFFFD700), RoundedCornerShape(50))
-                                    .padding(horizontal = 5.dp, vertical = 0.5.dp)
-                            ) {
-                                Text(
-                                    text = "VIP${event.vipLevel}",
-                                    color = Color(0xFFFFEB3B),
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1
-                                )
-                            }
+                    .heightIn(min = if (hasCustomPatti) 64.dp else 54.dp)
+                    .then(
+                        if (hasCustomPatti) {
+                            Modifier.clip(RoundedCornerShape(18.dp))
+                        } else {
+                            Modifier.background(defaultBgBrush)
                         }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (hasCustomPatti) {
+                    val lower = customPattiUrl.substringBefore('?').substringBefore('#').lowercase()
+                    if (lower.endsWith(".svga")) {
+                        SvgaFrameView(
+                            svgaSource = customPattiUrl,
+                            loops = 0,
+                            modifier = Modifier.matchParentSize()
+                        )
+                    } else {
+                        AsyncImage(
+                            model = customPattiUrl,
+                            imageLoader = remember(context) { AuraFrameImageLoader.get(context) },
+                            contentDescription = entryEffectItem?.name ?: "Entry Patti",
+                            contentScale = ContentScale.FillBounds,
+                            modifier = Modifier.matchParentSize()
+                        )
                     }
-
-                    Text(
-                        text = appStr(
-                            "enters in this room",
-                            "रूम में आए"
-                        ),
-                        color = Color(0xFFFFF3B0),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
 
-                Spacer(modifier = Modifier.width(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = if (hasCustomPatti) 14.dp else 8.dp,
+                            vertical = if (hasCustomPatti) 7.dp else 5.dp
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AvatarWithFrame(
+                        name = event.userName,
+                        avatarIndex = event.avatarIndex,
+                        svgaSource = frameAsset,
+                        size = 44.dp,
+                        frameColors = frameColors,
+                        photoBorderWidth = 1.4.dp,
+                        photoBorderColor = Color(0xFFF6E27A),
+                        avatarUrl = event.avatarUrl
+                    )
 
-                val entryAsset = entryEffect?.frameAssetName?.trim().orEmpty()
-                if (entryAsset.endsWith(".svga", ignoreCase = true)) {
-                    SvgaFrameView(
-                        svgaSource = entryAsset,
-                        modifier = Modifier.size(34.dp)
-                    )
-                } else if (entryAsset.startsWith("http://", true) || entryAsset.startsWith("https://", true)) {
-                    AsyncImage(
-                        model = entryAsset,
-                        contentDescription = entryEffect?.name,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(34.dp)
-                    )
-                } else {
-                    Text(
-                        text = entryEffect?.emoji ?: "✨",
-                        fontSize = 16.sp,
-                        modifier = Modifier.padding(end = 4.dp)
-                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text(
+                                text = event.userName,
+                                style = TextStyle(
+                                    color = Color.White,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    shadow = textHalo
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            if (event.vipLevel >= 1) {
+                                Box(
+                                    modifier = Modifier
+                                        .background(Color(0xD9140D02), RoundedCornerShape(50))
+                                        .border(0.8.dp, Color(0xFFD4AF37), RoundedCornerShape(50))
+                                        .padding(horizontal = 5.dp, vertical = 0.5.dp)
+                                ) {
+                                    Text(
+                                        text = "VIP${event.vipLevel}",
+                                        color = Color(0xFFF6E27A),
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = appStr(
+                                "enters in this room",
+                                "रूम में आए"
+                            ),
+                            style = TextStyle(
+                                color = Color(0xFFF6E27A),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                shadow = textHalo
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

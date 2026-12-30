@@ -61,6 +61,8 @@ data class UserProfile(
     val equippedEntryId: String? = null,
     val equippedEntryUrl: String = "",
     val equippedEntryType: String = "",
+    val equippedEntryEffectId: String? = null,
+    val equippedEntryEffectUrl: String = "",
     val equippedBubbleId: String? = null,
     val equippedGiftPattiId: String? = null,
     val followers: Int = 0,
@@ -184,6 +186,8 @@ class UserPreferences(private val context: Context) {
         val EQUIPPED_ENTRY_ID = stringPreferencesKey("equipped_entry_id")
         val EQUIPPED_ENTRY_URL = stringPreferencesKey("equipped_entry_url")
         val EQUIPPED_ENTRY_TYPE = stringPreferencesKey("equipped_entry_type")
+        val EQUIPPED_ENTRY_EFFECT_ID = stringPreferencesKey("equipped_entry_effect_id")
+        val EQUIPPED_ENTRY_EFFECT_URL = stringPreferencesKey("equipped_entry_effect_url")
         val EQUIPPED_BUBBLE_ID = stringPreferencesKey("equipped_bubble_id")
         val EQUIPPED_PATTI_ID = stringPreferencesKey("equipped_patti_id")
         val BACKPACK_ITEM_IDS = stringSetPreferencesKey("backpack_item_ids")
@@ -338,6 +342,8 @@ class UserPreferences(private val context: Context) {
             equippedEntryId = prefs[Keys.EQUIPPED_ENTRY_ID],
             equippedEntryUrl = prefs[Keys.EQUIPPED_ENTRY_URL] ?: "",
             equippedEntryType = prefs[Keys.EQUIPPED_ENTRY_TYPE] ?: "",
+            equippedEntryEffectId = prefs[Keys.EQUIPPED_ENTRY_EFFECT_ID],
+            equippedEntryEffectUrl = prefs[Keys.EQUIPPED_ENTRY_EFFECT_URL] ?: "",
             equippedBubbleId = prefs[Keys.EQUIPPED_BUBBLE_ID],
             equippedGiftPattiId = prefs[Keys.EQUIPPED_PATTI_ID],
             followers = prefs[Keys.FOLLOWERS] ?: 0,
@@ -737,7 +743,7 @@ class UserPreferences(private val context: Context) {
                         prefs[Keys.EQUIPPED_FRAME_ID] = item.id
                     }
                 }
-                ShopCategory.ENTRY, ShopCategory.ENTRY_EFFECT -> {
+                ShopCategory.ENTRY -> {
                     val current = prefs[Keys.EQUIPPED_ENTRY_ID]
                     if (current == item.id) {
                         prefs.remove(Keys.EQUIPPED_ENTRY_ID)
@@ -753,6 +759,21 @@ class UserPreferences(private val context: Context) {
                         } else if (current != item.id) {
                             prefs.remove(Keys.EQUIPPED_ENTRY_URL)
                             prefs.remove(Keys.EQUIPPED_ENTRY_TYPE)
+                        }
+                    }
+                }
+                ShopCategory.ENTRY_EFFECT -> {
+                    val current = prefs[Keys.EQUIPPED_ENTRY_EFFECT_ID]
+                    if (current == item.id) {
+                        prefs.remove(Keys.EQUIPPED_ENTRY_EFFECT_ID)
+                        prefs.remove(Keys.EQUIPPED_ENTRY_EFFECT_URL)
+                    } else {
+                        prefs[Keys.EQUIPPED_ENTRY_EFFECT_ID] = item.id
+                        val url = item.frameAssetName.orEmpty().trim()
+                        if (url.isNotBlank()) {
+                            prefs[Keys.EQUIPPED_ENTRY_EFFECT_URL] = url
+                        } else {
+                            prefs.remove(Keys.EQUIPPED_ENTRY_EFFECT_URL)
                         }
                     }
                 }
@@ -812,6 +833,24 @@ class UserPreferences(private val context: Context) {
                 else prefs.remove(Keys.EQUIPPED_ENTRY_URL)
                 if (nextType.isNotBlank()) prefs[Keys.EQUIPPED_ENTRY_TYPE] = nextType
                 else prefs.remove(Keys.EQUIPPED_ENTRY_TYPE)
+            }
+        }
+    }
+
+    suspend fun equipEntryEffect(effectId: String?, effectUrl: String) {
+        context.auraDataStore.edit { prefs ->
+            val cleanId = effectId?.trim().orEmpty()
+            if (cleanId.isBlank()) {
+                prefs.remove(Keys.EQUIPPED_ENTRY_EFFECT_ID)
+                prefs.remove(Keys.EQUIPPED_ENTRY_EFFECT_URL)
+            } else {
+                val cleanUrl = effectUrl.trim()
+                prefs[Keys.EQUIPPED_ENTRY_EFFECT_ID] = cleanId
+                if (cleanUrl.isNotBlank()) {
+                    prefs[Keys.EQUIPPED_ENTRY_EFFECT_URL] = cleanUrl
+                } else {
+                    prefs.remove(Keys.EQUIPPED_ENTRY_EFFECT_URL)
+                }
             }
         }
     }
@@ -1123,6 +1162,8 @@ class UserPreferences(private val context: Context) {
         username: String = "",
         equippedEntryUrl: String = "",
         equippedEntryType: String = "",
+        equippedEntryEffectId: String? = null,
+        equippedEntryEffectUrl: String = "",
         coverUrl: String = "",
         bio: String = "",
         noblePoints: Long = 0L,
@@ -1198,6 +1239,15 @@ class UserPreferences(private val context: Context) {
             }
             if (!equippedBubbleId.isNullOrBlank()) prefs[Keys.EQUIPPED_BUBBLE_ID] = equippedBubbleId
             if (!equippedGiftPattiId.isNullOrBlank()) prefs[Keys.EQUIPPED_PATTI_ID] = equippedGiftPattiId
+            if (!equippedEntryEffectId.isNullOrBlank()) {
+                prefs[Keys.EQUIPPED_ENTRY_EFFECT_ID] = equippedEntryEffectId
+                if (equippedEntryEffectUrl.isNotBlank()) {
+                    prefs[Keys.EQUIPPED_ENTRY_EFFECT_URL] = equippedEntryEffectUrl.trim()
+                }
+            } else {
+                prefs.remove(Keys.EQUIPPED_ENTRY_EFFECT_ID)
+                prefs.remove(Keys.EQUIPPED_ENTRY_EFFECT_URL)
+            }
         }
     }
 

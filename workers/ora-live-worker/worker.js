@@ -30,6 +30,7 @@ function detectMime(key) {
   if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
   if (lower.endsWith(".webp")) return "image/webp";
   if (lower.endsWith(".gif")) return "image/gif";
+  if (lower.endsWith(".svg")) return "image/svg+xml";
   if (lower.endsWith(".mp4")) return "video/mp4";
   if (lower.endsWith(".webm")) return "video/webm";
   if (lower.endsWith(".svga")) return "application/x-svga";
@@ -45,6 +46,7 @@ function detectMediaType(key) {
   if (lower.endsWith(".mp4")) return "mp4";
   if (lower.endsWith(".webm")) return "webm";
   if (lower.endsWith(".svga")) return "svga";
+  if (lower.endsWith(".svg")) return "svg";
   if (lower.endsWith(".json")) return "lottie";
   return "image";
 }
@@ -290,7 +292,11 @@ async function buildRtmToken007({
 const CATALOG_PREFIXES = [
   { prefix: "frames/", category: "frame", hidden: false },
   { prefix: "entries/", category: "entry", hidden: false },
-  { prefix: "Entry Effect/", category: "entry", hidden: false },
+  { prefix: "Entry Effect/", category: "entry_effect", hidden: false },
+  { prefix: "entry-effect/", category: "entry_effect", hidden: false },
+  { prefix: "entry_effect/", category: "entry_effect", hidden: false },
+  { prefix: "entry-patti/", category: "entry_effect", hidden: false },
+  { prefix: "entry_patti/", category: "entry_effect", hidden: false },
   { prefix: "chat-bubbles/", category: "bubble", hidden: false },
   { prefix: "chat_bubble/", category: "bubble", hidden: false },
   { prefix: "gifts/", category: "gift", hidden: false },
@@ -312,6 +318,9 @@ const CATALOG_PREFIXES = [
   { prefix: "hidden_frames/", category: "frame", hidden: true },
   { prefix: "hidden/entries/", category: "entry", hidden: true },
   { prefix: "hidden_entry/", category: "entry", hidden: true },
+  { prefix: "hidden/entry-effect/", category: "entry_effect", hidden: true },
+  { prefix: "hidden_entry_effect/", category: "entry_effect", hidden: true },
+  { prefix: "hidden/Entry Effect/", category: "entry_effect", hidden: true },
   { prefix: "hidden/chat-bubbles/", category: "bubble", hidden: true },
   { prefix: "hidden_chat_bubble/", category: "bubble", hidden: true },
   { prefix: "hidden/gifts/", category: "gift", hidden: true },
@@ -335,7 +344,7 @@ async function listAllPrefix(bucket, prefix) {
 
 async function scanCatalog(env, origin, { includeHidden = false, unlockIds = new Set() } = {}) {
   const items = [];
-  const allowedExts = [".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".webm", ".svga", ".json"];
+  const allowedExts = [".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".mp4", ".webm", ".svga", ".json"];
 
   for (const cfg of CATALOG_PREFIXES) {
     const objs = await listAllPrefix(env.MEDIA_BUCKET, cfg.prefix);

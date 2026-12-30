@@ -371,7 +371,7 @@ private val AvatarPalettes = listOf(
     listOf(Color(0xFFE11D48), Color(0xFF8B5CF6))
 )
 
-private object AuraFrameImageLoader {
+internal object AuraFrameImageLoader {
     @Volatile
     private var instance: ImageLoader? = null
 
@@ -665,9 +665,14 @@ fun ShopItemVisualPreview(
                             resolvedLocalPath = RoomEntryVideoPrefetcher.cachedPath(context, asset)
                         }
                     }
+                    val isPatti = category == com.oralive.ora_live.data.ShopCategory.ENTRY_EFFECT
+                    val thumbScale = if (isPatti) ContentScale.Fit else ContentScale.Crop
                     Box(
-                        modifier = Modifier
-                            .size(92.dp)
+                        modifier = (if (isPatti) {
+                            Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp)
+                        } else {
+                            Modifier.size(92.dp)
+                        })
                             .clip(RoundedCornerShape(14.dp))
                             .clickable { playingEntry = true },
                         contentAlignment = Alignment.Center
@@ -690,8 +695,9 @@ fun ShopItemVisualPreview(
                             } else {
                                 AsyncImage(
                                     model = asset,
+                                    imageLoader = AuraFrameImageLoader.get(context),
                                     contentDescription = previewLabel,
-                                    contentScale = ContentScale.Crop,
+                                    contentScale = thumbScale,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
@@ -714,8 +720,9 @@ fun ShopItemVisualPreview(
                                 else -> {
                                     AsyncImage(
                                         model = asset,
+                                        imageLoader = AuraFrameImageLoader.get(context),
                                         contentDescription = previewLabel,
-                                        contentScale = ContentScale.Crop,
+                                        contentScale = thumbScale,
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }

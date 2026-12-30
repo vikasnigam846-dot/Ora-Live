@@ -62,6 +62,8 @@ data class FirebaseUserProfile(
     val equippedEntryId: String? = null,
     val equippedEntryUrl: String = "",
     val equippedEntryType: String = "",
+    val equippedEntryEffectId: String? = null,
+    val equippedEntryEffectUrl: String = "",
     val equippedBubbleId: String? = null,
     val equippedGiftPattiId: String? = null,
     val grantedItemIds: Set<String> = emptySet(),
@@ -73,6 +75,7 @@ data class FirebaseUserProfile(
 data class RoomPresenceParticipant(
     val participant: RoomParticipant,
     val entryEffectId: String? = null,
+    val entryPattiUrl: String = "",
     val vipLevel: Int = 0,
     val joinedAt: Long = 0L,
     val lastSeenAt: Long = 0L
@@ -563,6 +566,8 @@ object FirebaseRoomRepository {
                         equippedEntryId = existingSnap.getString("equippedEntryId")?.ifBlank { null },
                         equippedEntryUrl = existingSnap.getString("equippedEntryUrl").orEmpty(),
                         equippedEntryType = existingSnap.getString("equippedEntryType").orEmpty(),
+                        equippedEntryEffectId = existingSnap.getString("equippedEntryEffectId")?.ifBlank { null },
+                        equippedEntryEffectUrl = existingSnap.getString("equippedEntryEffectUrl").orEmpty(),
                         equippedBubbleId = existingSnap.getString("equippedBubbleId")?.ifBlank { null },
                         equippedGiftPattiId = existingSnap.getString("equippedGiftPattiId")?.ifBlank { null },
                         grantedSpecialUid = existingSnap.getString("grantedSpecialUid")?.ifBlank { null },
@@ -604,6 +609,8 @@ object FirebaseRoomRepository {
                             equippedEntryId = userInsideTx.getString("equippedEntryId")?.ifBlank { null },
                             equippedEntryUrl = userInsideTx.getString("equippedEntryUrl").orEmpty(),
                             equippedEntryType = userInsideTx.getString("equippedEntryType").orEmpty(),
+                            equippedEntryEffectId = userInsideTx.getString("equippedEntryEffectId")?.ifBlank { null },
+                            equippedEntryEffectUrl = userInsideTx.getString("equippedEntryEffectUrl").orEmpty(),
                             equippedBubbleId = userInsideTx.getString("equippedBubbleId")?.ifBlank { null },
                             equippedGiftPattiId = userInsideTx.getString("equippedGiftPattiId")?.ifBlank { null },
                             backpackItemIds = readStringSet(userInsideTx, "backpackItemIds")
@@ -714,6 +721,8 @@ object FirebaseRoomRepository {
                 equippedEntryId = snap.getString("equippedEntryId")?.ifBlank { null },
                 equippedEntryUrl = snap.getString("equippedEntryUrl").orEmpty(),
                 equippedEntryType = snap.getString("equippedEntryType").orEmpty(),
+                equippedEntryEffectId = snap.getString("equippedEntryEffectId")?.ifBlank { null },
+                equippedEntryEffectUrl = snap.getString("equippedEntryEffectUrl").orEmpty(),
                 equippedBubbleId = snap.getString("equippedBubbleId")?.ifBlank { null },
                 equippedGiftPattiId = snap.getString("equippedGiftPattiId")?.ifBlank { null },
                 grantedSpecialUid = snap.getString("grantedSpecialUid")?.ifBlank { null },
@@ -756,7 +765,9 @@ object FirebaseRoomRepository {
         equippedBubbleId: String? = null,
         equippedGiftPattiId: String? = null,
         equippedEntryUrl: String? = null,
-        equippedEntryType: String? = null
+        equippedEntryType: String? = null,
+        equippedEntryEffectId: String? = null,
+        equippedEntryEffectUrl: String? = null
     ) {
         val fs = getFirestore(context) ?: return
         val authUid = currentAuthUid()
@@ -780,6 +791,12 @@ object FirebaseRoomRepository {
             if (equippedEntryType != null && (cached == null || cached.equippedEntryType != equippedEntryType)) {
                 updates["equippedEntryType"] = equippedEntryType
             }
+            if (equippedEntryEffectId != null && (cached == null || cached.equippedEntryEffectId.orEmpty() != equippedEntryEffectId)) {
+                updates["equippedEntryEffectId"] = equippedEntryEffectId
+            }
+            if (equippedEntryEffectUrl != null && (cached == null || cached.equippedEntryEffectUrl != equippedEntryEffectUrl)) {
+                updates["equippedEntryEffectUrl"] = equippedEntryEffectUrl
+            }
             if (equippedBubbleId != null && (cached == null || cached.equippedBubbleId.orEmpty() != equippedBubbleId)) {
                 updates["equippedBubbleId"] = equippedBubbleId
             }
@@ -802,6 +819,8 @@ object FirebaseRoomRepository {
                         equippedEntryId = if (equippedEntryId != null) equippedEntryId.ifBlank { null } else existing.equippedEntryId,
                         equippedEntryUrl = equippedEntryUrl ?: existing.equippedEntryUrl,
                         equippedEntryType = equippedEntryType ?: existing.equippedEntryType,
+                        equippedEntryEffectId = if (equippedEntryEffectId != null) equippedEntryEffectId.ifBlank { null } else existing.equippedEntryEffectId,
+                        equippedEntryEffectUrl = equippedEntryEffectUrl ?: existing.equippedEntryEffectUrl,
                         equippedBubbleId = equippedBubbleId?.ifBlank { null } ?: existing.equippedBubbleId,
                         equippedGiftPattiId = equippedGiftPattiId?.ifBlank { null } ?: existing.equippedGiftPattiId
                     )
@@ -2667,7 +2686,8 @@ object FirebaseRoomRepository {
         participant: RoomParticipant,
         networkId: String,
         entryEffectId: String?,
-        vipLevel: Int
+        vipLevel: Int,
+        entryPattiUrl: String = ""
     ) {
         val fs = getFirestore(context) ?: return
         val roomRef = fs.collection(COL_ROOMS).document(roomId)
@@ -2685,6 +2705,7 @@ object FirebaseRoomRepository {
                     "frameId" to participant.frameId.orEmpty(),
                     "bubbleId" to participant.bubbleId.orEmpty(),
                     "entryEffectId" to entryEffectId.orEmpty(),
+                    "entryPattiUrl" to entryPattiUrl.trim(),
                     "vipLevel" to vipLevel,
                     "role" to participant.role.name,
                     "joinedAt" to System.currentTimeMillis(),
@@ -3338,6 +3359,7 @@ object FirebaseRoomRepository {
                         RoomPresenceParticipant(
                             participant = p,
                             entryEffectId = d.getString("entryEffectId")?.ifBlank { null },
+                            entryPattiUrl = d.getString("entryPattiUrl").orEmpty(),
                             vipLevel = (d.getLong("vipLevel") ?: 0L).toInt(),
                             joinedAt = d.getLong("joinedAt") ?: 0L,
                             lastSeenAt = d.getLong("lastSeenAt") ?: 0L

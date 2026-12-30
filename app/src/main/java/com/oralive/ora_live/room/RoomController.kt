@@ -173,6 +173,18 @@ class RoomController(
             entryChatMsg
         )
         val visibleVipLevel = if (currentUser.vipHideBadge) 0 else currentUser.vipLevel
+        val entryPattiId = currentUser.equippedEntryEffectId?.takeIf { it.isNotBlank() }
+            ?: currentUser.equippedEntryId?.takeIf { id ->
+                ProfileStoreData.shopItemById(id)?.category == com.oralive.ora_live.data.ShopCategory.ENTRY_EFFECT
+            }
+        val entryPattiUrl = currentUser.equippedEntryEffectUrl.trim().ifBlank {
+            entryPattiId?.let { id ->
+                ProfileStoreData.shopItemById(id)
+                    ?.takeIf { it.category == com.oralive.ora_live.data.ShopCategory.ENTRY_EFFECT }
+                    ?.frameAssetName
+                    ?.trim()
+            }.orEmpty()
+        }
         val entryBanner = RoomEntryBannerEvent(
             id = System.nanoTime(),
             userId = LOCAL_USER_ID,
@@ -180,7 +192,8 @@ class RoomController(
             avatarIndex = currentUser.avatarIndex,
             avatarUrl = currentUser.avatarUrl,
             frameId = currentUser.equippedFrameId,
-            entryEffectId = currentUser.equippedEntryId,
+            entryEffectId = entryPattiId,
+            entryPattiUrl = entryPattiUrl.ifBlank { null },
             vipLevel = visibleVipLevel
         )
 
@@ -260,7 +273,13 @@ class RoomController(
             }
             // Direct URL from the equipped profile (Firestore/DataStore), NOT from in-memory catalog.
             // Catalog may be empty right after login/reinstall; profile URL is authoritative.
-            val initialEntryUrl: String? = run {
+            // Banner-only ENTRY_EFFECT pattis play inside RoomEntryBanner, never full-screen like rides.
+            val isRideBannerOnly = currentUser.equippedEntryId?.let { id ->
+                ProfileStoreData.shopItemById(id)?.category == com.oralive.ora_live.data.ShopCategory.ENTRY_EFFECT
+            } ?: false
+            val initialEntryUrl: String? = if (isRideBannerOnly) {
+                null
+            } else {
                 val fromProfile = currentUser.equippedEntryUrl.trim()
                 val fromCatalog = ProfileStoreData.entryUrlForId(currentUser.equippedEntryId).orEmpty()
                 fromProfile.ifBlank { fromCatalog }.ifBlank { null }
@@ -311,7 +330,7 @@ class RoomController(
                 return event
             }
 
-            val immediateEvent = if (initialEntryUrl != null || currentUser.equippedEntryId.isNullOrBlank()) {
+            val immediateEvent = if (isRideBannerOnly || initialEntryUrl != null || currentUser.equippedEntryId.isNullOrBlank()) {
                 emitLocalEntry(initialEntryUrl)
             } else {
                 null
@@ -323,13 +342,19 @@ class RoomController(
                         roomId = room.id,
                         participant = meParticipant,
                         networkId = myNetworkId,
-                        entryEffectId = currentUser.equippedEntryId,
-                        vipLevel = visibleVipLevel
+                        entryEffectId = entryPattiId,
+                        vipLevel = visibleVipLevel,
+                        entryPattiUrl = entryPattiUrl
                     )
                 }
                 val finalEvent = immediateEvent ?: run {
                     ProfileStoreData.ensureRemoteCatalogLoaded()
-                    val catalogUrl = ProfileStoreData.entryUrlForId(currentUser.equippedEntryId)
+                    val item = currentUser.equippedEntryId?.let { ProfileStoreData.shopItemById(it) }
+                    val catalogUrl = if (item?.category == com.oralive.ora_live.data.ShopCategory.ENTRY_EFFECT) {
+                        null
+                    } else {
+                        ProfileStoreData.entryUrlForId(currentUser.equippedEntryId)
+                    }
                     emitLocalEntry(catalogUrl)
                 }
                 val signalPayload = org.json.JSONObject().apply {
@@ -1755,7 +1780,19 @@ class RoomController(
         )
         _session.value = updatedState
         val effectiveVipNow = if (profile.vipHideBadge) 0 else profile.vipLevel
-        myEntryEffectId = profile.equippedEntryId
+        val entryPattiIdNow = profile.equippedEntryEffectId?.takeIf { it.isNotBlank() }
+            ?: profile.equippedEntryId?.takeIf { id ->
+                ProfileStoreData.shopItemById(id)?.category == com.oralive.ora_live.data.ShopCategory.ENTRY_EFFECT
+            }
+        val entryPattiUrlNow = profile.equippedEntryEffectUrl.trim().ifBlank {
+            entryPattiIdNow?.let { id ->
+                ProfileStoreData.shopItemById(id)
+                    ?.takeIf { it.category == com.oralive.ora_live.data.ShopCategory.ENTRY_EFFECT }
+                    ?.frameAssetName
+                    ?.trim()
+            }.orEmpty()
+        }
+        myEntryEffectId = entryPattiIdNow
         myVipLevel = effectiveVipNow
         if (profileChanged && appContext != null && myNetworkId.isNotBlank()) {
             val meNow = updatedState.findParticipant(LOCAL_USER_ID)
@@ -1767,8 +1804,9 @@ class RoomController(
                         roomId = updatedRoom.id,
                         participant = meNow,
                         networkId = myNetworkId,
-                        entryEffectId = profile.equippedEntryId,
-                        vipLevel = effectiveVipNow
+                        entryEffectId = entryPattiIdNow,
+                        vipLevel = effectiveVipNow,
+                        entryPattiUrl = entryPattiUrlNow
                     )
                     if (mySeat != null && mySeat.occupant != null) {
                         FirebaseRoomRepository.writeSeatOccupant(
@@ -2344,6 +2382,7 @@ class RoomController(
                         avatarUrl = entry.participant.avatarUrl,
                         frameId = entry.participant.frameId,
                         entryEffectId = entry.entryEffectId,
+                        entryPattiUrl = entry.entryPattiUrl.ifBlank { null },
                         vipLevel = entry.vipLevel
                     )
                 }

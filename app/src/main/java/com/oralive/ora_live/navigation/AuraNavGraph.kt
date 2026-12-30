@@ -1203,22 +1203,28 @@ fun AuraNavGraph(
                 }
                 return@LaunchedEffect
             }
-            // Auto-repair legacy profiles where equippedEntryId exists but URL was never saved.
+            // Auto-repair legacy profiles where equippedEntryId or equippedEntryEffectId exists but URL was never saved.
             var resolvedEntryUrl = fbUser.equippedEntryUrl
             var resolvedEntryType = fbUser.equippedEntryType
-            val repairKey = "${fbUser.ownerUid}:${fbUser.equippedEntryId.orEmpty()}"
-            if (resolvedEntryUrl.isBlank() &&
-                !fbUser.equippedEntryId.isNullOrBlank() &&
+            var resolvedEntryEffectUrl = fbUser.equippedEntryEffectUrl
+            val repairKey = "${fbUser.ownerUid}:${fbUser.equippedEntryId.orEmpty()}:${fbUser.equippedEntryEffectId.orEmpty()}"
+            if ((resolvedEntryUrl.isBlank() && !fbUser.equippedEntryId.isNullOrBlank() ||
+                    resolvedEntryEffectUrl.isBlank() && !fbUser.equippedEntryEffectId.isNullOrBlank()) &&
                 !repairedEntryKeys.contains(repairKey)
             ) {
                 repairedEntryKeys.add(repairKey)
                 ProfileStoreData.ensureRemoteCatalogLoaded()
-                resolvedEntryUrl = ProfileStoreData.entryUrlForId(fbUser.equippedEntryId).orEmpty()
-                resolvedEntryType = RoomController.normalizeEntryMediaType(
-                    resolvedEntryUrl,
-                    fbUser.equippedEntryType
-                )
-                if (resolvedEntryUrl.isNotBlank()) {
+                if (resolvedEntryUrl.isBlank() && !fbUser.equippedEntryId.isNullOrBlank()) {
+                    resolvedEntryUrl = ProfileStoreData.entryUrlForId(fbUser.equippedEntryId).orEmpty()
+                    resolvedEntryType = RoomController.normalizeEntryMediaType(
+                        resolvedEntryUrl,
+                        fbUser.equippedEntryType
+                    )
+                }
+                if (resolvedEntryEffectUrl.isBlank() && !fbUser.equippedEntryEffectId.isNullOrBlank()) {
+                    resolvedEntryEffectUrl = ProfileStoreData.entryUrlForId(fbUser.equippedEntryEffectId).orEmpty()
+                }
+                if (resolvedEntryUrl.isNotBlank() || resolvedEntryEffectUrl.isNotBlank()) {
                     FirebaseRoomRepository.saveUserProfile(
                         context = context,
                         ownerUid = fbUser.ownerUid,
@@ -1226,11 +1232,13 @@ fun AuraNavGraph(
                         avatarUrl = fbUser.avatarUrl,
                         equippedEntryId = fbUser.equippedEntryId.orEmpty(),
                         equippedEntryUrl = resolvedEntryUrl,
-                        equippedEntryType = resolvedEntryType
+                        equippedEntryType = resolvedEntryType,
+                        equippedEntryEffectId = fbUser.equippedEntryEffectId.orEmpty(),
+                        equippedEntryEffectUrl = resolvedEntryEffectUrl
                     )
                     android.util.Log.d(
                         "AuraEntryEvent",
-                        "Repaired missing equipped entry URL: id=${fbUser.equippedEntryId}, url=$resolvedEntryUrl"
+                        "Repaired missing equipped entry URL: id=${fbUser.equippedEntryId}, effectId=${fbUser.equippedEntryEffectId}"
                     )
                 }
             }
@@ -1252,6 +1260,8 @@ fun AuraNavGraph(
                 username = fbUser.username,
                 equippedEntryUrl = resolvedEntryUrl,
                 equippedEntryType = resolvedEntryType,
+                equippedEntryEffectId = fbUser.equippedEntryEffectId,
+                equippedEntryEffectUrl = resolvedEntryEffectUrl,
                 coverUrl = fbUser.coverUrl,
                 bio = fbUser.bio,
                 noblePoints = fbUser.noblePoints,
@@ -1261,6 +1271,7 @@ fun AuraNavGraph(
             val equippedIds = setOfNotNull(
                 fbUser.equippedFrameId,
                 fbUser.equippedEntryId,
+                fbUser.equippedEntryEffectId,
                 fbUser.equippedBubbleId,
                 fbUser.equippedGiftPattiId
             ).filter { it.isNotBlank() }.toSet()
@@ -2898,7 +2909,7 @@ fun AuraNavGraph(
                                         equippedFrameId = if (currentProfile.equippedFrameId == item.id) null else item.id
                                     )
                                 }
-                                ShopCategory.ENTRY, ShopCategory.ENTRY_EFFECT -> {
+                                ShopCategory.ENTRY -> {
                                     val isUnequip = currentProfile.equippedEntryId == item.id
                                     // Always ensure the LIVE Cloudflare R2 catalog is loaded,
                                     // never rely on a stale in-memory ShopItem (frameAssetName can be null).
@@ -2933,6 +2944,25 @@ fun AuraNavGraph(
                                         equippedEntryType = type
                                     )
                                 }
+                                ShopCategory.ENTRY_EFFECT -> {
+                                    val isUnequip = currentProfile.equippedEntryEffectId == item.id
+                                    ProfileStoreData.ensureRemoteCatalogLoaded()
+                                    val resolvedEffectUrl = if (isUnequip) {
+                                        ""
+                                    } else {
+                                        ProfileStoreData.entryUrlForId(item.id)
+                                            ?: item.frameAssetName.orEmpty().trim()
+                                    }
+                                    val nextEffectId = if (isUnequip) null else item.id
+                                    userPreferences.equipEntryEffect(
+                                        effectId = nextEffectId,
+                                        effectUrl = resolvedEffectUrl
+                                    )
+                                    currentProfile.copy(
+                                        equippedEntryEffectId = nextEffectId,
+                                        equippedEntryEffectUrl = resolvedEffectUrl
+                                    )
+                                }
                                 ShopCategory.CHAT_BUBBLE -> {
                                     userPreferences.equipBackpackItem(item)
                                     currentProfile.copy(
@@ -2965,7 +2995,9 @@ fun AuraNavGraph(
                                 equippedBubbleId = updatedProfile.equippedBubbleId.orEmpty(),
                                 equippedGiftPattiId = updatedProfile.equippedGiftPattiId.orEmpty(),
                                 equippedEntryUrl = updatedProfile.equippedEntryUrl,
-                                equippedEntryType = updatedProfile.equippedEntryType
+                                equippedEntryType = updatedProfile.equippedEntryType,
+                                equippedEntryEffectId = updatedProfile.equippedEntryEffectId.orEmpty(),
+                                equippedEntryEffectUrl = updatedProfile.equippedEntryEffectUrl
                             )
                         }
                         if (item.category == ShopCategory.FRAME) {

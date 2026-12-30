@@ -316,7 +316,8 @@ fun BackpackScreen(
                         items(ownedInCategory, key = { it.id }) { item ->
                         val isEquipped = when (item.category) {
                             ShopCategory.FRAME -> profile.equippedFrameId == item.id
-                            ShopCategory.ENTRY, ShopCategory.ENTRY_EFFECT -> profile.equippedEntryId == item.id
+                            ShopCategory.ENTRY -> profile.equippedEntryId == item.id
+                            ShopCategory.ENTRY_EFFECT -> profile.equippedEntryEffectId == item.id
                             ShopCategory.CHAT_BUBBLE -> profile.equippedBubbleId == item.id
                             ShopCategory.SPECIAL_UID -> profile.uid == item.previewLabel
                             ShopCategory.GIFT_PATTI -> profile.equippedGiftPattiId == item.id
