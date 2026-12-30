@@ -1856,20 +1856,6 @@ fun AuraNavGraph(
     }
 
     fun joinRoomWithChecks(room: LiveRoom) {
-        val myCountry = currentProfile.country.trim()
-        if (myCountry.isNotBlank() && room.country.isNotBlank() &&
-            !room.country.equals(myCountry, ignoreCase = true)
-        ) {
-            Toast.makeText(
-                context,
-                runtimeStr(
-                    "You can only join rooms in your country ($myCountry)",
-                    "आप केवल अपने देश ($myCountry) के रूम में ही जुड़ सकते हैं"
-                ),
-                Toast.LENGTH_SHORT
-            ).show()
-            return
-        }
         if (room.isFull) {
             Toast.makeText(context, runtimeStr("Room is full", "रूम भरा हुआ है"), Toast.LENGTH_SHORT).show()
             return
