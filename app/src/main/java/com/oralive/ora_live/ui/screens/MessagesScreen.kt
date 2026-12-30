@@ -40,7 +40,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,7 +72,8 @@ data class FollowedLiveContact(
     val name: String,
     val avatarUrl: String = "",
     val avatarIndex: Int = 0,
-    val roomId: String = ""
+    val roomId: String = "",
+    val isOnline: Boolean = true
 )
 import com.oralive.ora_live.data.ProfileStoreData
 import com.oralive.ora_live.data.appStr
@@ -415,6 +415,24 @@ private fun FollowedLiveContactItem(
                     Box(modifier = Modifier.width(3.dp).height(bar2.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF60A5FA)))
                     Box(modifier = Modifier.width(3.dp).height(bar3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFF472B6)))
                 }
+            }
+
+            // Online / offline dot
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(colors.surface)
+                    .padding(2.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(if (contact.isOnline) Color(0xFF22C55E) else Color(0xFF9CA3AF))
+                )
             }
         }
 

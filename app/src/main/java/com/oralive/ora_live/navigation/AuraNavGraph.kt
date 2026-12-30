@@ -1120,11 +1120,17 @@ fun AuraNavGraph(
         ) { threads -> remoteChatThreads = threads }
         onDispose { registration?.remove() }
     }
-    val allChatThreads = remember(chatThreads, remoteChatThreads) {
+    val allChatThreads = remember(chatThreads, remoteChatThreads, rooms) {
+        val liveUserIds = rooms
+            .asSequence()
+            .filter { it.isLive }
+            .flatMap { sequenceOf(it.ownerId, it.ownerUid) }
+            .filter { it.isNotBlank() }
+            .toSet()
         val localByUser = chatThreads.associateBy { it.userId }
         val mergedRemote = remoteChatThreads.map { r ->
             val l = localByUser[r.userId]
-            if (l != null) {
+            val merged = if (l != null) {
                 r.copy(
                     avatarUrl = r.avatarUrl.ifBlank { l.avatarUrl },
                     equippedFrameId = r.equippedFrameId ?: l.equippedFrameId,
@@ -1134,8 +1140,16 @@ fun AuraNavGraph(
             } else {
                 r
             }
+            val onlineNow = liveUserIds.contains(merged.userId) || (merged.uid.isNotBlank() && liveUserIds.contains(merged.uid))
+            merged.copy(isOnline = onlineNow)
         }
-        (mergedRemote + chatThreads).distinctBy { it.userId }
+        val mergedLocalOnly = chatThreads
+            .filter { local -> mergedRemote.none { it.userId == local.userId } }
+            .map { local ->
+                val onlineNow = liveUserIds.contains(local.userId) || (local.uid.isNotBlank() && liveUserIds.contains(local.uid))
+                local.copy(isOnline = onlineNow)
+            }
+        (mergedRemote + mergedLocalOnly).distinctBy { it.userId }
     }
 
     val latestChatThreads by rememberUpdatedState(allChatThreads)
