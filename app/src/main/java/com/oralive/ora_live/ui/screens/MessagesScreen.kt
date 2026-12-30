@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,11 +40,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,13 +58,23 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.oralive.ora_live.data.ChatThread
+
+data class FollowedLiveContact(
+    val userId: String,
+    val name: String,
+    val avatarUrl: String = "",
+    val avatarIndex: Int = 0,
+    val roomId: String = ""
+)
 import com.oralive.ora_live.data.ProfileStoreData
 import com.oralive.ora_live.data.appStr
 import com.oralive.ora_live.ui.components.AuraBackground
@@ -76,6 +93,8 @@ fun MessagesScreen(
     threads: List<ChatThread>,
     listState: LazyListState,
     unreadMessagesCount: Int,
+    followedLiveContacts: List<FollowedLiveContact> = emptyList(),
+    onFollowedContactClick: (FollowedLiveContact) -> Unit = {},
     onChatClick: (ChatThread) -> Unit,
     onDeleteChat: (String) -> Unit,
     onHomeClick: () -> Unit,
@@ -189,6 +208,30 @@ fun MessagesScreen(
                     )
                 }
 
+                if (followedLiveContacts.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = appStr("Following", "फॉलोइंग"),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        items(followedLiveContacts, key = { it.userId }) { contact ->
+                            FollowedLiveContactItem(
+                                contact = contact,
+                                onClick = { onFollowedContactClick(contact) }
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
                 if (threads.isEmpty()) {
                     // Clean empty space when no real chats exist
                     Spacer(modifier = Modifier.fillMaxSize())
@@ -280,6 +323,111 @@ fun MessagesScreen(
                     )
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun FollowedLiveContactItem(
+    contact: FollowedLiveContact,
+    onClick: () -> Unit
+) {
+    val colors = AuraTheme.colors
+    val transition = rememberInfiniteTransition(label = "followedMusic")
+    val bar1 by transition.animateFloat(
+        initialValue = 4f, targetValue = 14f,
+        animationSpec = infiniteRepeatable(tween(420), RepeatMode.Reverse),
+        label = "bar1"
+    )
+    val bar2 by transition.animateFloat(
+        initialValue = 10f, targetValue = 4f,
+        animationSpec = infiniteRepeatable(tween(520), RepeatMode.Reverse),
+        label = "bar2"
+    )
+    val bar3 by transition.animateFloat(
+        initialValue = 6f, targetValue = 16f,
+        animationSpec = infiniteRepeatable(tween(360), RepeatMode.Reverse),
+        label = "bar3"
+    )
+
+    Column(
+        modifier = Modifier
+            .width(72.dp)
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier.size(64.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF8B5CF6), Color(0xFFEC4899), Color(0xFFF59E0B))
+                        )
+                    )
+                    .padding(2.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(colors.surfaceElevated),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val avatarUrl = contact.avatarUrl.trim()
+                    if (avatarUrl.isNotBlank()) {
+                        AsyncImage(
+                            model = avatarUrl,
+                            contentDescription = contact.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Text(
+                            text = contact.name.take(1).uppercase().ifBlank { "U" },
+                            color = colors.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp
+                        )
+                    }
+                }
+            }
+
+            // Music bars at bottom of circle
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(horizontal = 6.dp, vertical = 3.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.height(16.dp)
+                ) {
+                    Box(modifier = Modifier.width(3.dp).height(bar1.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF34D399)))
+                    Box(modifier = Modifier.width(3.dp).height(bar2.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF60A5FA)))
+                    Box(modifier = Modifier.width(3.dp).height(bar3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFF472B6)))
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = contact.name.ifBlank { "User" },
+            color = colors.textPrimary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }

@@ -2640,10 +2640,44 @@ fun AuraNavGraph(
             }
 
             composable(Screen.Messages.route) {
+                val followedLiveContacts = remember(rooms, followedUserIds) {
+                    rooms
+                        .asSequence()
+                        .filter { room ->
+                            room.isLive && (
+                                (room.ownerId.isNotBlank() && followedUserIds.contains(room.ownerId)) ||
+                                (room.ownerUid.isNotBlank() && followedUserIds.contains(room.ownerUid))
+                            )
+                        }
+                        .map { room ->
+                            val matchedId = when {
+                                room.ownerId.isNotBlank() && followedUserIds.contains(room.ownerId) -> room.ownerId
+                                else -> room.ownerUid
+                            }
+                            com.oralive.ora_live.ui.screens.FollowedLiveContact(
+                                userId = matchedId,
+                                name = room.hostName.ifBlank { room.name },
+                                avatarUrl = room.hostAvatarUrl,
+                                avatarIndex = room.hostAvatarIndex,
+                                roomId = room.id
+                            )
+                        }
+                        .distinctBy { it.userId }
+                        .toList()
+                }
                 MessagesScreen(
                     threads = allChatThreads,
                     listState = messagesListState,
                     unreadMessagesCount = unreadChatsCount,
+                    followedLiveContacts = followedLiveContacts,
+                    onFollowedContactClick = { contact ->
+                        if (contact.roomId.isNotBlank()) {
+                            val room = rooms.firstOrNull { it.id == contact.roomId }
+                            if (room != null) {
+                                joinRoomWithChecks(room)
+                            }
+                        }
+                    },
                     onChatClick = { thread -> openExistingThread(thread) },
                     onDeleteChat = { userId ->
                         coroutineScope.launch {
