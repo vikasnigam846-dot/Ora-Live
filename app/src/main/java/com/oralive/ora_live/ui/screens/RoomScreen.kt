@@ -2494,7 +2494,7 @@ private fun RoomMicSeatItem(
 ) {
     val colors = AuraTheme.colors
     val occupant = seat.occupant
-    val itemWidth = if (compactMode) 55.dp else 68.dp
+    val itemWidth = if (compactMode) 64.dp else 78.dp
     // Seat photo = 65% of original, frame overlay = 85% of original.
     val avatarBoxSize = if (compactMode) 39.dp else 52.dp
     val frameBoxSize = if (compactMode) 61.dp else 82.dp
@@ -2655,8 +2655,8 @@ private fun RoomMicSeatItem(
         Spacer(modifier = Modifier.height(if (compactMode) 4.dp else 6.dp))
 
         Text(
-            text = occupant?.name?.split(" ")?.firstOrNull() ?: "No.${seat.seatNumber}",
-            fontSize = if (compactMode) 10.sp else 12.sp,
+            text = occupant?.name?.takeIf { it.isNotBlank() } ?: "No.${seat.seatNumber}",
+            fontSize = if (compactMode) 9.sp else 11.sp,
             color = if (occupant != null) Color.White else Color.White.copy(alpha = 0.84f),
             fontWeight = if (occupant != null) FontWeight.Bold else FontWeight.Medium,
             style = TextStyle(
@@ -2666,9 +2666,11 @@ private fun RoomMicSeatItem(
                     blurRadius = 4f
                 )
             ),
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            lineHeight = if (compactMode) 11.sp else 13.sp,
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }
@@ -3865,7 +3867,7 @@ private fun RoomYouTubePlayerOverlay(
 ) {
     var offsetY by remember { mutableStateOf(120f) }
     var expanded by remember { mutableStateOf(true) }
-    val playerHeight = if (expanded) 320.dp else 180.dp
+    val playerHeight = if (expanded) 360.dp else 190.dp
 
     Box(
         modifier = Modifier
@@ -3891,12 +3893,12 @@ private fun RoomYouTubePlayerOverlay(
                     .fillMaxWidth()
                     .background(Color(0xFF0F172A))
                     .draggable(
-                        orientation = androidx.compose.foundation.gestures.Orientation.Vertical,
-                        state = androidx.compose.foundation.gestures.rememberDraggableState { delta ->
+                        orientation = Orientation.Vertical,
+                        state = rememberDraggableState { delta ->
                             offsetY = (offsetY + delta).coerceIn(-40f, 1400f)
                         }
                     )
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -3908,21 +3910,28 @@ private fun RoomYouTubePlayerOverlay(
                         fontSize = 14.sp
                     )
                     Text(
-                        text = "Drag upar/niche",
+                        text = "Drag / buttons se upar-niche",
                         color = Color(0xFF9CA3AF),
                         fontSize = 10.sp
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { offsetY = (offsetY - 120f).coerceIn(-40f, 1400f) }) {
+                        Text("Up", color = Color(0xFF86EFAC), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                    TextButton(onClick = { offsetY = (offsetY + 120f).coerceIn(-40f, 1400f) }) {
+                        Text("Down", color = Color(0xFF86EFAC), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
                     TextButton(onClick = { expanded = !expanded }) {
                         Text(
                             text = if (expanded) "Small" else "Size",
                             color = Color(0xFF93C5FD),
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
                         )
                     }
                     TextButton(onClick = onClose) {
-                        Text("Close", color = Color(0xFFFCA5A5), fontWeight = FontWeight.Bold)
+                        Text("Close", color = Color(0xFFFCA5A5), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             }
