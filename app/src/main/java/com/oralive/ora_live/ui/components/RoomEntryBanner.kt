@@ -226,6 +226,11 @@ fun RoomEntryBanner(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
+                            VerifiedBadge(
+                                uid = event.numericUid,
+                                size = 15.dp,
+                                modifier = Modifier.padding(start = 2.dp)
+                            )
                             if (event.vipLevel >= 1) {
                                 Box(
                                     modifier = Modifier

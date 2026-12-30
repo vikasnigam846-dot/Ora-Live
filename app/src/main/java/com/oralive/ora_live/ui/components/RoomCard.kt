@@ -228,13 +228,21 @@ fun LiveRoomCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = room.hostName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = room.hostName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            VerifiedBadge(
+                                uid = room.ownerUid,
+                                size = 14.dp,
+                                modifier = Modifier.padding(start = 4.dp)
+                            )
+                        }
                         Text(
                             text = "Room ID: ${room.uid}",
                             style = MaterialTheme.typography.labelMedium,

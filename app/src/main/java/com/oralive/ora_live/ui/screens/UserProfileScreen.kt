@@ -104,6 +104,7 @@ import com.oralive.ora_live.ui.components.GiftThumbIcon
 import com.oralive.ora_live.ui.theme.AuraPink
 import com.oralive.ora_live.ui.theme.AuraPurple
 import com.oralive.ora_live.ui.theme.AuraTheme
+import com.oralive.ora_live.ui.components.VerifiedBadge
 
 private val WallGold = Color(0xFFD4AF37)
 private val WallBrightGold = Color(0xFFFACC15)
@@ -533,6 +534,12 @@ fun UserProfileScreen(
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
+                        )
+                        VerifiedBadge(
+                            uid = displayUid,
+                            size = 20.dp,
+                            animated = true,
+                            modifier = Modifier.padding(start = 5.dp)
                         )
                         if (displayVipLevel > 0) {
                             Spacer(modifier = Modifier.width(6.dp))

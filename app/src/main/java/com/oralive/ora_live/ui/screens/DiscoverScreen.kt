@@ -139,6 +139,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.oralive.ora_live.ui.components.VerifiedBadge
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -895,6 +896,7 @@ private fun MomentCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
+                        VerifiedBadge(uid = post.authorUid, size = 16.dp)
                         Row(
                             modifier = Modifier
                                 .background(AuraPrimaryBrush, RoundedCornerShape(50))

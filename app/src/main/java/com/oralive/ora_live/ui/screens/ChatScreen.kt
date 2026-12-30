@@ -74,6 +74,7 @@ import com.oralive.ora_live.ui.theme.AuraOnlineGreen
 import com.oralive.ora_live.ui.theme.AuraPrimaryBrush
 import com.oralive.ora_live.ui.theme.AuraPurple
 import com.oralive.ora_live.ui.theme.AuraTheme
+import com.oralive.ora_live.ui.components.VerifiedBadge
 
 private val QuickEmojis = listOf("😊", "😂", "❤️", "🔥", "🎙️", "🎵", "🙌", "✨")
 
@@ -182,6 +183,7 @@ fun ChatScreen(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false)
                                 )
+                                VerifiedBadge(uid = thread.uid, size = 17.dp)
                                 if (partnerVipLevel > 0) {
                                     Surface(
                                         shape = RoundedCornerShape(50),

@@ -79,6 +79,7 @@ import com.oralive.ora_live.ui.theme.AuraPink
 import com.oralive.ora_live.ui.theme.AuraPrimaryBrush
 import com.oralive.ora_live.ui.theme.AuraPurple
 import com.oralive.ora_live.ui.theme.AuraTheme
+import com.oralive.ora_live.ui.components.VerifiedBadge
 
 data class FollowedLiveContact(
     val userId: String,
@@ -438,16 +439,27 @@ private fun FollowedLiveContactItem(
         }
 
         Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = contact.name.ifBlank { "User" },
-            color = colors.textPrimary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = contact.name.ifBlank { "User" },
+                color = colors.textPrimary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            VerifiedBadge(
+                uid = contact.userId,
+                size = 11.dp,
+                modifier = Modifier.padding(start = 2.dp)
+            )
+        }
     }
 }
 
@@ -517,14 +529,22 @@ private fun ChatThreadCard(
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = thread.userName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.textPrimary,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = thread.userName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    VerifiedBadge(
+                        uid = thread.uid,
+                        size = 16.dp,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                }
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = lastMessage,

@@ -85,6 +85,7 @@ import com.oralive.ora_live.ui.theme.AuraOrange
 import com.oralive.ora_live.ui.theme.AuraPink
 import com.oralive.ora_live.ui.theme.AuraPurple
 import com.oralive.ora_live.ui.theme.AuraTheme
+import com.oralive.ora_live.ui.components.VerifiedBadge
 
 @Composable
 fun ProfileScreen(
@@ -193,14 +194,23 @@ fun ProfileScreen(
                             Spacer(modifier = Modifier.width(14.dp))
 
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = profile.name.ifBlank { "Ora User" },
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = colors.textPrimary,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = profile.name.ifBlank { "Ora User" },
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = colors.textPrimary,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    VerifiedBadge(
+                                        uid = profile.uid,
+                                        size = 20.dp,
+                                        animated = true,
+                                        modifier = Modifier.padding(start = 6.dp)
+                                    )
+                                }
 
                                 Spacer(modifier = Modifier.height(6.dp))
 

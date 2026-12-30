@@ -235,6 +235,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import com.oralive.ora_live.ui.components.VerifiedBadge
 
 private val NightSkyTop = Color(0xFF0B0B0F)
 private val NightSkyMid = Color(0xFF17171F)
@@ -2162,6 +2163,7 @@ fun RoomScreen(
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
+                                            VerifiedBadge(uid = member.uid, size = 15.dp)
                                             Surface(
                                                 shape = RoundedCornerShape(50),
                                                 color = when (role) {
@@ -2726,24 +2728,35 @@ private fun RoomMicSeatItem(
 
         Spacer(modifier = Modifier.height(if (compactMode) 4.dp else 6.dp))
 
-        Text(
-            text = occupant?.name?.takeIf { it.isNotBlank() } ?: "No.${seat.seatNumber}",
-            fontSize = if (compactMode) 9.sp else 11.sp,
-            color = if (occupant != null) Color.White else Color.White.copy(alpha = 0.84f),
-            fontWeight = if (occupant != null) FontWeight.Bold else FontWeight.Medium,
-            style = TextStyle(
-                shadow = Shadow(
-                    color = Color.Black.copy(alpha = 0.85f),
-                    offset = Offset(0f, 1.5f),
-                    blurRadius = 4f
-                )
-            ),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            lineHeight = if (compactMode) 11.sp else 13.sp,
-            modifier = Modifier.fillMaxWidth()
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = occupant?.name?.takeIf { it.isNotBlank() } ?: "No.${seat.seatNumber}",
+                fontSize = if (compactMode) 9.sp else 11.sp,
+                color = if (occupant != null) Color.White else Color.White.copy(alpha = 0.84f),
+                fontWeight = if (occupant != null) FontWeight.Bold else FontWeight.Medium,
+                style = TextStyle(
+                    shadow = Shadow(
+                        color = Color.Black.copy(alpha = 0.85f),
+                        offset = Offset(0f, 1.5f),
+                        blurRadius = 4f
+                    )
+                ),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                lineHeight = if (compactMode) 11.sp else 13.sp,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            VerifiedBadge(
+                uid = occupant?.uid,
+                size = if (compactMode) 11.dp else 13.dp,
+                modifier = Modifier.padding(start = 2.dp)
+            )
+        }
     }
 }
 

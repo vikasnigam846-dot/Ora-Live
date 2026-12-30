@@ -81,6 +81,7 @@ import com.oralive.ora_live.ui.theme.AuraPurple
 import com.oralive.ora_live.ui.theme.AuraTheme
 import java.text.NumberFormat
 import java.util.Locale
+import com.oralive.ora_live.ui.components.VerifiedBadge
 
 @Composable
 fun RankingScreen(
@@ -609,14 +610,24 @@ private fun RankingListRow(
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = entry.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.textPrimary,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = entry.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (kind == RankingKind.USER) {
+                        VerifiedBadge(
+                            uid = entry.uid,
+                            size = 15.dp,
+                            modifier = Modifier.padding(start = 4.dp)
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(3.dp))
                 when (kind) {
                     RankingKind.USER -> {
