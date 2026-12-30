@@ -230,6 +230,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val NightSkyTop = Color(0xFF0B0B0F)
@@ -1411,16 +1412,16 @@ fun RoomScreen(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (linkSelected) colors.gold.copy(alpha = 0.2f) else colors.surfaceAlt)
-                            .border(1.dp, if (linkSelected) colors.gold else colors.cardBorder, RoundedCornerShape(10.dp))
+                            .background(if (linkSelected) colors.accentGold.copy(alpha = 0.2f) else colors.surfaceElevated)
+                            .border(1.dp, if (linkSelected) colors.accentGold else colors.cardBorder, RoundedCornerShape(10.dp))
                             .clickable { youtubeSheetMode = "link" }
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) { Text("Link", color = colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (!linkSelected) colors.gold.copy(alpha = 0.2f) else colors.surfaceAlt)
-                            .border(1.dp, if (!linkSelected) colors.gold else colors.cardBorder, RoundedCornerShape(10.dp))
+                            .background(if (!linkSelected) colors.accentGold.copy(alpha = 0.2f) else colors.surfaceElevated)
+                            .border(1.dp, if (!linkSelected) colors.accentGold else colors.cardBorder, RoundedCornerShape(10.dp))
                             .clickable { youtubeSheetMode = "search" }
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) { Text("Search", color = colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
