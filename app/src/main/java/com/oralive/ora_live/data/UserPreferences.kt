@@ -737,7 +737,7 @@ class UserPreferences(private val context: Context) {
                         prefs[Keys.EQUIPPED_FRAME_ID] = item.id
                     }
                 }
-                ShopCategory.ENTRY -> {
+                ShopCategory.ENTRY, ShopCategory.ENTRY_EFFECT -> {
                     val current = prefs[Keys.EQUIPPED_ENTRY_ID]
                     if (current == item.id) {
                         prefs.remove(Keys.EQUIPPED_ENTRY_ID)

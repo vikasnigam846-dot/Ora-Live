@@ -2898,7 +2898,7 @@ fun AuraNavGraph(
                                         equippedFrameId = if (currentProfile.equippedFrameId == item.id) null else item.id
                                     )
                                 }
-                                ShopCategory.ENTRY -> {
+                                ShopCategory.ENTRY, ShopCategory.ENTRY_EFFECT -> {
                                     val isUnequip = currentProfile.equippedEntryId == item.id
                                     // Always ensure the LIVE Cloudflare R2 catalog is loaded,
                                     // never rely on a stale in-memory ShopItem (frameAssetName can be null).

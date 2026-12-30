@@ -649,7 +649,8 @@ fun ShopItemVisualPreview(
                     showRadialGlow = true
                 )
             }
-            com.oralive.ora_live.data.ShopCategory.ENTRY -> {
+            com.oralive.ora_live.data.ShopCategory.ENTRY,
+            com.oralive.ora_live.data.ShopCategory.ENTRY_EFFECT -> {
                 val asset = frameAssetName?.trim().orEmpty()
                 val context = LocalContext.current
                 var playingEntry by remember(asset) { mutableStateOf(false) }
