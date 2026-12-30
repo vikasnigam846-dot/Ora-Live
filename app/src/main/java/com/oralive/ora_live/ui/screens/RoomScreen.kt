@@ -1332,17 +1332,17 @@ fun RoomScreen(
             }
         }
 
-        // Single sliding "enters in this room" patti overlaid ON TOP of the Room Chat section.
+        // Single sliding "enters in this room" patti shown near top of the room.
         val activeEntryBanner = session.entryBannerQueue.firstOrNull()
         if (activeEntryBanner != null) {
             RoomEntryBanner(
                 event = activeEntryBanner,
                 onFinished = onConsumeEntryBanner,
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
                     .padding(horizontal = 12.dp)
-                    .padding(bottom = 178.dp)
+                    .padding(top = 110.dp)
                     .zIndex(35f)
             )
         }
