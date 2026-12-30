@@ -1360,6 +1360,13 @@ fun RoomScreen(
                     .zIndex(35f)
             )
         }
+
+        playingYouTubeId?.let { videoId ->
+            RoomYouTubePlayerOverlay(
+                videoId = videoId,
+                onClose = { playingYouTubeId = null }
+            )
+        }
     }
 
     if (showYouTubeSheet) {
@@ -1420,13 +1427,6 @@ fun RoomScreen(
                 showEmojiSheet = false
                 onPlayEmoji(emoji)
             }
-        )
-    }
-
-    playingYouTubeId?.let { videoId ->
-        RoomYouTubePlayerOverlay(
-            videoId = videoId,
-            onClose = { playingYouTubeId = null }
         )
     }
 
@@ -3763,6 +3763,15 @@ private fun RoomYouTubePlayerOverlay(
                     val target = "https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1&rel=0"
                     if (webView.url != target) {
                         webView.loadUrl(target)
+                    }
+                },
+                onRelease = { webView ->
+                    runCatching {
+                        webView.stopLoading()
+                        webView.loadUrl("about:blank")
+                        webView.clearHistory()
+                        webView.removeAllViews()
+                        webView.destroy()
                     }
                 }
             )
