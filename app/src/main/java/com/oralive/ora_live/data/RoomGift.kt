@@ -19,10 +19,34 @@ data class RoomGift(
     val mediaType: GiftMediaType,
     val mediaUrl: String? = null,
     val accentColors: List<Long> = listOf(0xFF9333EA, 0xFFEC4899),
-    val isHidden: Boolean = false
+    val isHidden: Boolean = false,
+    val category: String = "gift"
 )
 
 object RoomGiftCatalog {
+    val giftTabs: List<Pair<String, String>> = listOf(
+        "gift" to "Gift",
+        "lucky" to "Lucky",
+        "event" to "Event",
+        "cp" to "CP",
+        "vip" to "VIP",
+        "country" to "Country",
+        "birthday" to "Birthday",
+        "party" to "Party",
+        "bag" to "Bag"
+    )
+    val GIFT_TAB_KEYS: Set<String> = giftTabs.map { it.first }.toSet()
+
+    fun normalizeGiftCategory(raw: String?): String {
+        val c = raw?.trim()?.lowercase().orEmpty()
+        return when {
+            c.isBlank() || c == "gift" || c == "gifts" -> "gift"
+            c.startsWith("gift_") -> c.removePrefix("gift_").ifBlank { "gift" }
+            c in GIFT_TAB_KEYS -> c
+            else -> "gift"
+        }
+    }
+
     private val builtInGifts: List<RoomGift> = listOf(
         RoomGift(
             id = "gift_rose",
@@ -141,7 +165,7 @@ object RoomGiftCatalog {
         dynamicGifts = items
             .filter {
                 val c = it.category.trim().lowercase()
-                c == "gift" || c == "gifts"
+                c == "gift" || c == "gifts" || c.startsWith("gift_") || c in GIFT_TAB_KEYS
             }
             .map { item ->
                 val cleanUrl = item.url.trim().substringBefore('?').substringBefore('#').lowercase()
@@ -167,7 +191,8 @@ object RoomGiftCatalog {
                     } else {
                         listOf(0xFF9333EA, 0xFFEC4899)
                     },
-                    isHidden = item.isHidden
+                    isHidden = item.isHidden,
+                    category = normalizeGiftCategory(item.category)
                 )
             }
         catalogRevision++

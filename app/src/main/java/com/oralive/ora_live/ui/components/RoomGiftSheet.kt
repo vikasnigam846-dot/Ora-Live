@@ -120,6 +120,8 @@ fun RoomGiftSheet(
     var selectedGift by remember { mutableStateOf<RoomGift?>(null) }
     var lowDiamondWarning by remember { mutableStateOf(false) }
 
+    var selectedGiftCategory by remember { mutableStateOf("gift") }
+
     // Audience user cannot send Self gift: clear LOCAL_USER_ID if local user leaves seat while sheet is open.
     LaunchedEffect(mySeatNumber) {
         if (mySeatNumber == null && selectedRecipients.containsKey(RoomController.LOCAL_USER_ID)) {
@@ -427,9 +429,51 @@ fun RoomGiftSheet(
                 }
             }
 
+            // Gift categories (Gift / Lucky / Event / CP / VIP / Country / Birthday / Party / Bag)
+            val giftTabs = remember { RoomGiftCatalog.giftTabs }
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(vertical = 2.dp)
+            ) {
+                items(giftTabs, key = { it.first }) { (key, label) ->
+                    val isSelectedTab = selectedGiftCategory == key
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable { selectedGiftCategory = key },
+                        shape = RoundedCornerShape(50),
+                        color = if (isSelectedTab) Color.Transparent else colors.statContainerBackground,
+                        border = if (isSelectedTab) null else BorderStroke(1.dp, colors.cardBorder)
+                    ) {
+                        Box(
+                            modifier = if (isSelectedTab) {
+                                Modifier.background(AuraHorizontalBrush, RoundedCornerShape(50))
+                            } else {
+                                Modifier
+                            }
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (isSelectedTab) colors.onGold else colors.textSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
             // Gifts Grid (taller sheet so 2 full rows display clearly without clipping, scrolls vertically for more)
-            val giftList = remember(ownedItemIds, RoomGiftCatalog.catalogRevision) {
-                RoomGiftCatalog.visibleGifts(ownedItemIds)
+            val giftList = remember(ownedItemIds, RoomGiftCatalog.catalogRevision, selectedGiftCategory) {
+                val all = RoomGiftCatalog.visibleGifts(ownedItemIds)
+                val filtered = all.filter {
+                    RoomGiftCatalog.normalizeGiftCategory(it.category) == selectedGiftCategory
+                }
+                if (filtered.isNotEmpty()) filtered else if (selectedGiftCategory == "gift") all else emptyList()
             }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(4),
