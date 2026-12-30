@@ -384,6 +384,15 @@ class RoomController(
                     roomId = room.id,
                     eventIdOverride = finalEvent.id
                 )
+                // Firestore fallback: ensure every other participant sees this entry even if signaling is delayed.
+                launch {
+                    appContext?.let { ctx ->
+                        FirebaseRoomRepository.pushEntryEvent(ctx, finalEvent)
+                        // Keep the event doc briefly for late listeners, then remove our own event.
+                        delay(30_000L)
+                        FirebaseRoomRepository.deleteEntryEvent(ctx, room.id, finalEvent.id)
+                    }
+                }
             }
             startPresenceHeartbeat(room.id)
         }
@@ -2435,17 +2444,68 @@ class RoomController(
             )
         }
 
+        // Fallback entry events persisted in Firestore (covers missed/delayed signaling).
+        val incomingEntryEvents = snapshot.entryEvents
+            .filter { ev ->
+                val ts = ev.createdAt.takeIf { it > 0L } ?: now
+                ts >= enteredRoomAtMs - 2500L &&
+                    ts <= now + 5000L &&
+                    !consumedEntryEventIds.contains(ev.id) &&
+                    current.entryEvents.none { it.id == ev.id }
+            }
+            .map { ev ->
+                val mappedId = mapId(ev.userId)
+                val mediaType = normalizeEntryMediaType(ev.entryUrl, ev.entryMediaType)
+                ev.copy(
+                    userId = mappedId,
+                    entryMediaType = mediaType.ifBlank { null }
+                )
+            }
+            .distinctBy { it.id }
+        val audienceAfterEntries = mergedAudience.toMutableList()
+        val messagesAfterEntries = mergedMessages.toMutableList()
+        incomingEntryEvents.forEach { ev ->
+            val enteringId = ev.userId
+            val seatedNow = mergedSeats.any { it.occupant?.userId == enteringId }
+            if (!seatedNow && enteringId.isNotBlank() && enteringId != LOCAL_USER_ID &&
+                audienceAfterEntries.none { it.userId == enteringId }) {
+                audienceAfterEntries += RoomParticipant(
+                    userId = enteringId,
+                    name = ev.userName,
+                    username = ev.username.ifBlank {
+                        FirebaseRoomRepository.deriveUsername("", ev.userName, ev.numericUid)
+                    },
+                    uid = ev.numericUid,
+                    avatarIndex = ev.avatarIndex,
+                    avatarUrl = ev.avatarUrl,
+                    frameId = ev.frameId,
+                    role = resolvedRoleFor(enteringId, RoomRole.MEMBER, mappedAdmins),
+                    isMicOn = false
+                )
+            }
+            if (enteringId != LOCAL_USER_ID && messagesAfterEntries.none { it.id == "sys_entry_${ev.id}" }) {
+                messagesAfterEntries += RoomChatMessage(
+                    id = "sys_entry_${ev.id}",
+                    senderName = ev.userName,
+                    text = runtimeStr(
+                        "✨ ${ev.userName} entered the room",
+                        "✨ ${ev.userName} रूम में आए"
+                    ),
+                    isSystem = true
+                )
+            }
+        }
+
         val next = current.copy(
             room = roomAfterMusicCheck,
             seats = mergedSeats,
-            audience = mergedAudience,
-            messages = mergedMessages,
+            audience = audienceAfterEntries,
+            messages = messagesAfterEntries.takeLast(90),
             adminIds = mappedAdmins,
             blockedUsers = mappedBlocked,
             entryBannerQueue = current.entryBannerQueue + newEntryBanners,
             giftBanners = snapshot.giftBanners,
-            // Entry events come ONLY from Agora Signaling (ephemeral, no replay).
-            entryEvents = current.entryEvents
+            entryEvents = current.entryEvents + incomingEntryEvents
         )
         _session.value = next
         syncVoiceSpeakers(next)

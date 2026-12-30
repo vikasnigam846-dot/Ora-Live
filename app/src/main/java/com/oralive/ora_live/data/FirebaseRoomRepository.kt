@@ -3154,6 +3154,17 @@ object FirebaseRoomRepository {
         }
     }
 
+    suspend fun deleteEntryEvent(context: Context, roomId: String, eventId: String) {
+        val fs = getFirestore(context) ?: return
+        if (roomId.isBlank() || eventId.isBlank()) return
+        try {
+            fs.collection(COL_ROOMS).document(roomId)
+                .collection(SUB_ENTRY_EVENTS).document(sanitizeKey(eventId))
+                .delete().await()
+        } catch (_: Exception) {
+        }
+    }
+
     /** Plays an animated emoji on the occupant's profile; every phone in the room sees it once. */
     suspend fun writeSeatEmoji(
         context: Context,
@@ -3444,10 +3455,8 @@ object FirebaseRoomRepository {
                 }
             }
 
-            observerScope.launch {
-                runCatching {
-                    val snap = roomRef.collection(SUB_AUDIENCE).limit(50).get().await()
-                    if (!isActive) return@runCatching
+            regs += roomRef.collection(SUB_AUDIENCE).limit(50).addSnapshotListener { snap, _ ->
+                if (snap != null) {
                     presenceList = snap.documents.mapNotNull { d ->
                         val rawUid = d.getString("googleUid") ?: d.getString("userId") ?: d.id
                         val roleStr = d.getString("role").orEmpty()
@@ -3475,7 +3484,7 @@ object FirebaseRoomRepository {
                             lastSeenAt = d.getLong("lastSeenAt") ?: 0L
                         )
                     }
-                    if (isActive) emit()
+                    emit()
                 }
             }
 
@@ -3519,6 +3528,36 @@ object FirebaseRoomRepository {
                     emit()
                 }
             }
+
+            // Entry effects fallback: persisted per-room entry events so other participants
+            // never miss an entry even if the realtime signaling publish was skipped/delayed.
+            regs += roomRef.collection(SUB_ENTRY_EVENTS)
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .limit(20)
+                .addSnapshotListener { snap, _ ->
+                    if (snap != null) {
+                        entryEvents = snap.documents.mapNotNull { d ->
+                            val id = d.getString("id")?.ifBlank { d.id } ?: d.id
+                            RoomEntryEvent(
+                                id = id,
+                                roomId = roomId,
+                                userId = d.getString("userId").orEmpty(),
+                                userName = d.getString("userName").orEmpty().ifBlank { "User" },
+                                username = d.getString("username").orEmpty(),
+                                numericUid = d.getString("numericUid").orEmpty(),
+                                avatarUrl = d.getString("avatarUrl").orEmpty(),
+                                avatarIndex = (d.getLong("avatarIndex") ?: 0L).toInt(),
+                                frameId = d.getString("frameId")?.ifBlank { null },
+                                giftPattiUrl = d.getString("giftPattiUrl")?.ifBlank { null },
+                                entryUrl = d.getString("entryUrl")?.ifBlank { null },
+                                entryMediaType = d.getString("entryMediaType")?.ifBlank { null },
+                                level = (d.getLong("level") ?: 1L).toInt(),
+                                createdAt = d.getLong("createdAt") ?: 0L
+                            )
+                        }.sortedBy { it.createdAt }
+                        emit()
+                    }
+                }
 
             // Room chat is strictly live/ephemeral via Agora Signaling; do not attach a Firestore chat listener.
 
