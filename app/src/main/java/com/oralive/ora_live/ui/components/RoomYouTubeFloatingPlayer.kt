@@ -3,11 +3,13 @@ package com.oralive.ora_live.ui.components
 import android.annotation.SuppressLint
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.oralive.ora_live.data.CloudflareR2Uploader
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -72,21 +74,46 @@ enum class YouTubeWindowMode {
     FRONT_EXPANDED
 }
 
-private fun buildFullBleedIframeHtml(videoId: String): String = """
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-      <style>
-        html,body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#000; }
-        iframe { position:absolute; top:0; left:0; width:100%; height:100%; border:0; }
-      </style>
-    </head>
-    <body>
-      <iframe src="https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1&rel=0&modestbranding=1&fs=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
-    </body>
-    </html>
-""".trimIndent()
+private fun ytEmbedWorkerUrl(videoId: String): String =
+    "${CloudflareR2Uploader.DEFAULT_WORKER_URL}/yt-embed?v=$videoId"
+
+private fun injectSafeWatchCleanCss(webView: WebView?) {
+    webView?.evaluateJavascript(
+        """
+        (function() {
+          var meta = document.querySelector('meta[name="viewport"]');
+          if (!meta) {
+            meta = document.createElement('meta');
+            meta.name = 'viewport';
+            document.head.appendChild(meta);
+          }
+          meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
+          var styleId = 'ora-yt-clean-watch';
+          if (!document.getElementById(styleId)) {
+            var s = document.createElement('style');
+            s.id = styleId;
+            s.textContent =
+              'html, body { margin:0!important; padding:0!important; width:100%!important; height:100%!important; background:#000!important; overflow:hidden!important; }' +
+              'ytm-mobile-topbar-renderer, header, .mobile-topbar-header, ytm-pivot-bar-renderer, ytm-promoted-sparkles-web-renderer, ' +
+              '.watch-below-the-player, ytm-single-column-watch-next-results-renderer, ' +
+              'ytm-slim-video-information-renderer, ytm-slim-video-action-bar-renderer, ' +
+              'ytm-video-metadata-carousel-renderer, ytm-item-section-renderer, #below, ' +
+              'ytd-mini-guide-renderer, #guide, .related-chips-slot-wrapper { display:none!important; height:0!important; }' +
+              'ytm-app, ytm-watch, .page-container { margin:0!important; padding:0!important; width:100%!important; height:100%!important; min-width:0!important; background:#000!important; }' +
+              '#player-container-id, .player-container, ytm-player, .player-size, #player, #movie_player, .html5-video-player, .html5-video-container { ' +
+              '  position:fixed!important; left:0!important; top:0!important; right:0!important; bottom:0!important; ' +
+              '  width:100%!important; height:100%!important; max-width:100%!important; max-height:100%!important; ' +
+              '  margin:0!important; padding:0!important; transform:none!important; ' +
+              '}' +
+              'video.video-stream { position:absolute!important; left:0!important; top:0!important; width:100%!important; height:100%!important; object-fit:contain!important; }';
+            document.head.appendChild(s);
+          }
+          try { window.dispatchEvent(new Event('resize')); } catch (_) {}
+        })();
+        """.trimIndent(),
+        null
+    )
+}
 
 /**
  * Floating 3D YouTube Window (Portrait only) for the Room screen:
@@ -107,6 +134,7 @@ fun RoomYouTubeFloatingPlayer(
     val density = LocalDensity.current
 
     val rememberedWebView = remember(videoId) {
+        var watchFallbackTriggered = false
         WebView(context).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -119,10 +147,23 @@ fun RoomYouTubeFloatingPlayer(
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
             settings.loadsImagesAutomatically = true
+            settings.useWideViewPort = false
+            settings.loadWithOverviewMode = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             settings.javaScriptCanOpenWindowsAutomatically = false
             setBackgroundColor(android.graphics.Color.BLACK)
             webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+                    val msg = consoleMessage?.message().orEmpty()
+                    if (!watchFallbackTriggered && msg.startsWith("ORALIVE_YT_ERR:")) {
+                        watchFallbackTriggered = true
+                        post {
+                            loadUrl("https://m.youtube.com/watch?v=$videoId")
+                        }
+                    }
+                    return super.onConsoleMessage(consoleMessage)
+                }
+
                 override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
                     callback?.onCustomViewHidden()
                     onModeChange(YouTubeWindowMode.FRONT_EXPANDED)
@@ -137,14 +178,16 @@ fun RoomYouTubeFloatingPlayer(
                     if (url.isBlank()) return false
                     return !(url.startsWith("http://", true) || url.startsWith("https://", true))
                 }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    if (url != null && url.contains("youtube.com/watch")) {
+                        injectSafeWatchCleanCss(view)
+                        view?.postDelayed({ injectSafeWatchCleanCss(view) }, 450L)
+                    }
+                }
             }
-            loadDataWithBaseURL(
-                "https://www.youtube.com",
-                buildFullBleedIframeHtml(videoId),
-                "text/html",
-                "utf-8",
-                "https://www.youtube.com"
-            )
+            loadUrl(ytEmbedWorkerUrl(videoId))
         }
     }
 

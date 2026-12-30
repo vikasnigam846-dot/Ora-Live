@@ -1210,6 +1210,65 @@ export default {
       });
     }
 
+    // Clean HTTPS origin page for in-app YouTube IFrame playback (fixes YouTube embed Error 152-4 / 153)
+    if (path === "/yt-embed" && (request.method === "GET" || request.method === "HEAD")) {
+      const vid = String(url.searchParams.get("v") || "").trim();
+      if (!/^[a-zA-Z0-9_-]{11}$/.test(vid)) {
+        return jsonRes({ ok: false, error: "Invalid YouTube video ID" }, 400);
+      }
+      const safeOrigin = encodeURIComponent(origin);
+      const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <style>
+    html,body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#000; }
+    #yt-player, iframe { position:absolute; top:0; left:0; width:100%; height:100%; border:0; }
+  </style>
+</head>
+<body>
+  <div id="yt-player"></div>
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script>
+    function onYouTubeIframeAPIReady() {
+      new YT.Player('yt-player', {
+        videoId: '${vid}',
+        playerVars: {
+          autoplay: 1,
+          playsinline: 1,
+          rel: 0,
+          modestbranding: 1,
+          iv_load_policy: 3,
+          fs: 0,
+          controls: 1,
+          origin: '${origin}'
+        },
+        events: {
+          onReady: function(e) { try { e.target.playVideo(); } catch (_) {} },
+          onError: function(e) { console.log('ORALIVE_YT_ERR:' + e.data); }
+        }
+      });
+    }
+    setTimeout(function() {
+      var frame = document.querySelector('iframe');
+      if (!frame) console.log('ORALIVE_YT_ERR:no_iframe');
+    }, 5000);
+  </script>
+</body>
+</html>`;
+      return new Response(request.method === "HEAD" ? null : html, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Referrer-Policy": "strict-origin-when-cross-origin",
+          "Cache-Control": "public, max-age=300",
+          ...CORS_HEADERS,
+        },
+      });
+    }
+
     // Room Wallpapers endpoint (R2 wallpapers/ folder only)
     if (path === "/wallpapers" && (request.method === "GET" || request.method === "HEAD")) {
       const items = await scanCatalog(env, origin, { includeHidden: false });
