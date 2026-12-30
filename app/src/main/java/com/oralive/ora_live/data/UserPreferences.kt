@@ -14,6 +14,7 @@ import com.oralive.ora_live.room.RoomController
 import com.oralive.ora_live.room.RoomParticipant
 import com.oralive.ora_live.room.RoomRole
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
@@ -967,13 +968,21 @@ class UserPreferences(private val context: Context) {
     }
 
     suspend fun toggleFollowUser(userId: String) {
+        val exists = (context.auraDataStore.data.first()[Keys.FOLLOWED_USER_IDS] ?: emptySet()).contains(userId)
+        setFollowedUser(userId = userId, follow = !exists)
+    }
+
+    suspend fun setFollowedUser(
+        userId: String,
+        follow: Boolean,
+        removeAliases: Set<String> = emptySet()
+    ) {
+        val clean = userId.trim()
+        if (clean.isBlank()) return
         context.auraDataStore.edit { prefs ->
             val current = prefs[Keys.FOLLOWED_USER_IDS] ?: emptySet()
-            val updated = if (current.contains(userId)) {
-                current - userId
-            } else {
-                current + userId
-            }
+            val cleaned = (current - removeAliases) - clean
+            val updated = if (follow) cleaned + clean else cleaned
             prefs[Keys.FOLLOWED_USER_IDS] = updated
             prefs[Keys.FOLLOWING] = updated.size
         }

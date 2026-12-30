@@ -1461,17 +1461,59 @@ fun AuraNavGraph(
         }
     }
 
-    fun toggleFollowEverywhere(targetUserId: String, targetName: String) {
+    fun toggleFollowEverywhere(
+        targetUserId: String,
+        targetName: String,
+        extraAliases: Set<String> = emptySet()
+    ) {
         if (targetUserId.isBlank() || targetUserId == RoomController.LOCAL_USER_ID) return
-        val willFollow = !followedUserIds.contains(targetUserId)
+        fun expandAlias(raw: String): List<String> {
+            val t = raw.trim()
+            if (t.isBlank()) return emptyList()
+            val stripped = t.removePrefix("owner_").removePrefix("uid_").trim()
+            return listOfNotNull(t.takeIf { it.isNotBlank() }, stripped.takeIf { it.isNotBlank() }).distinct()
+        }
+        val aliases = (extraAliases + targetUserId)
+            .flatMap { expandAlias(it) }
+            .distinct()
+            .toSet()
+        val followedNormalized = followedUserIds.flatMap { expandAlias(it) }.toSet()
+        val existingKey = followedUserIds.firstOrNull { key ->
+            expandAlias(key).any { it in aliases } || key in aliases
+        } ?: aliases.firstOrNull { it in followedNormalized }
+        val willFollow = existingKey == null && aliases.none { alias -> followedNormalized.any { it in expandAlias(alias) } }
         coroutineScope.launch {
-            userPreferences.toggleFollowUser(targetUserId)
+            val canonical = FirebaseRoomRepository.resolveUserDocId(context, targetUserId)?.trim()
+                ?.ifBlank { null } ?: targetUserId.trim()
+            userPreferences.setFollowedUser(
+                userId = canonical,
+                follow = willFollow,
+                removeAliases = aliases + setOfNotNull(existingKey)
+            )
             FirebaseRoomRepository.setFollowingRemote(
                 context = context,
-                targetUid = targetUserId,
+                targetUid = canonical,
                 targetName = targetName,
                 follow = willFollow
             )
+            // Clean up legacy follow keys (numeric UID / owner_ prefixed) so counts and state stay consistent.
+            if (!willFollow) {
+                if (existingKey != null && existingKey != canonical) {
+                    FirebaseRoomRepository.setFollowingRemote(
+                        context = context,
+                        targetUid = existingKey,
+                        targetName = targetName,
+                        follow = false
+                    )
+                }
+                aliases.filter { it != canonical }.forEach { alias ->
+                    FirebaseRoomRepository.removeFollowingAlias(context, alias)
+                }
+            } else {
+                aliases.filter { it != canonical }.forEach { alias ->
+                    FirebaseRoomRepository.removeFollowingAlias(context, alias)
+                }
+            }
             if (willFollow && activeRoomSession != null) {
                 roomController.postSystemNotice(
                     "${currentProfile.name.ifBlank { "User" }} followed $targetName"
@@ -3943,11 +3985,12 @@ fun AuraNavGraph(
                 )
             ) { backStackEntry ->
                 val rawUserId = backStackEntry.arguments?.getString("userId").orEmpty()
+                val normalizedRawUserId = rawUserId.removePrefix("owner_").removePrefix("uid_").trim()
                 val myAuthUid = AuthManager.currentAuthUid()
                 val isMe = rawUserId == "me" ||
                     rawUserId == RoomController.LOCAL_USER_ID ||
-                    (myAuthUid.isNotBlank() && rawUserId == myAuthUid) ||
-                    (currentProfile.uid.isNotBlank() && rawUserId == currentProfile.uid)
+                    (myAuthUid.isNotBlank() && (rawUserId == myAuthUid || normalizedRawUserId == myAuthUid)) ||
+                    (currentProfile.uid.isNotBlank() && (rawUserId == currentProfile.uid || normalizedRawUserId == currentProfile.uid))
 
                 val user = if (isMe) {
                     DiscoverUser(
@@ -4146,17 +4189,44 @@ fun AuraNavGraph(
                     }
                 }
 
+                fun expandFollowAlias(raw: String): List<String> {
+                    val t = raw.trim()
+                    if (t.isBlank()) return emptyList()
+                    val stripped = t.removePrefix("owner_").removePrefix("uid_").trim()
+                    return listOfNotNull(t.takeIf { it.isNotBlank() }, stripped.takeIf { it.isNotBlank() }).distinct()
+                }
+                val profileFollowAliases = remember(
+                    user.id, user.uid, rawUserId, mergedWallData?.userId, mergedWallData?.uid
+                ) {
+                    listOfNotNull(
+                        user.id,
+                        user.uid,
+                        rawUserId,
+                        mergedWallData?.userId,
+                        mergedWallData?.uid
+                    ).flatMap { expandFollowAlias(it) }.toSet()
+                }
+                val profileIsFollowing = remember(followedUserIds, profileFollowAliases) {
+                    followedUserIds.any { key ->
+                        expandFollowAlias(key).any { it in profileFollowAliases }
+                    }
+                }
+
                 UserProfileScreen(
                     user = user,
                     wallData = mergedWallData,
                     isMe = isMe,
-                    isFollowing = followedUserIds.contains(user.id),
+                    isFollowing = profileIsFollowing,
                     isUploadingCover = isUploadingCover,
                     userMoments = userMoments,
                     hasRoom = userHasRoom,
                     onBack = { navController.popBackStack() },
                     onToggleFollow = {
-                        toggleFollowEverywhere(targetUserId = user.id, targetName = user.name)
+                        toggleFollowEverywhere(
+                            targetUserId = user.id,
+                            targetName = user.name,
+                            extraAliases = profileFollowAliases
+                        )
                     },
                     onMessageClick = {
                         openChatWithUser(user)

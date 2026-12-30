@@ -1161,6 +1161,52 @@ object FirebaseRoomRepository {
         }
     }
 
+    /** Resolves a userId / numeric UID / prefixed id to the canonical users/{authUid} doc id. */
+    suspend fun resolveUserDocId(context: Context, rawIdOrUid: String): String? {
+        val fs = getFirestore(context) ?: return null
+        val raw = rawIdOrUid.trim()
+        if (raw.isBlank()) return null
+        if (raw == "me" || raw == RoomController.LOCAL_USER_ID) {
+            return currentAuthUid().ifBlank { null }
+        }
+        val candidates = listOf(
+            raw,
+            raw.removePrefix("owner_"),
+            raw.removePrefix("uid_")
+        ).map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        for (candidate in candidates) {
+            try {
+                val direct = fs.collection(COL_USERS).document(candidate).get().await()
+                if (direct.exists()) return direct.id
+                val numeric = candidate.toLongOrNull()
+                val found = if (numeric != null) {
+                    fs.collection(COL_USERS)
+                        .whereEqualTo("uid", numeric).limit(1).get().await()
+                        .documents.firstOrNull()
+                } else {
+                    fs.collection(COL_USERS)
+                        .whereEqualTo("googleUid", candidate).limit(1).get().await()
+                        .documents.firstOrNull()
+                }
+                if (found != null && found.exists()) return found.id
+            } catch (_: Exception) {
+            }
+        }
+        return null
+    }
+
+    /** Deletes a follow relation from the old alias key (numeric UID / owner_ prefix). */
+    suspend fun removeFollowingAlias(context: Context, aliasUid: String) {
+        val fs = getFirestore(context) ?: return
+        val myUid = currentAuthUid()
+        val cleanAlias = aliasUid.trim()
+        if (myUid.isBlank() || cleanAlias.isBlank() || cleanAlias == myUid) return
+        val docId = "${sanitizeKey(myUid)}_${sanitizeKey(cleanAlias)}"
+        runCatching {
+            fs.collection(COL_FOLLOWS).document(docId).delete().await()
+        }
+    }
+
     /** Creates or removes a real follow relation in Firestore. */
     suspend fun setFollowingRemote(
         context: Context,
@@ -1260,10 +1306,11 @@ object FirebaseRoomRepository {
         if (cleanTarget.isBlank()) return null
 
         return try {
+            val normalizedTarget = cleanTarget.removePrefix("owner_").removePrefix("uid_").trim()
             var resolvedDocId = if (cleanTarget == "me" || cleanTarget == RoomController.LOCAL_USER_ID) {
                 authUid
             } else {
-                cleanTarget
+                resolveUserDocId(context, cleanTarget) ?: normalizedTarget
             }
             var userSnap = if (resolvedDocId.isNotBlank()) {
                 fs.collection(COL_USERS).document(resolvedDocId).get().await()
