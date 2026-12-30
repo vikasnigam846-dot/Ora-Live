@@ -3,9 +3,7 @@ package com.oralive.ora_live.ui.components
 import android.annotation.SuppressLint
 import android.view.View
 import android.view.ViewGroup
-import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -23,6 +21,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,7 +39,7 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,8 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -59,6 +56,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -66,7 +64,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 
 enum class YouTubeWindowMode {
@@ -75,64 +72,27 @@ enum class YouTubeWindowMode {
     FRONT_EXPANDED
 }
 
-private val blockedEmbedIds = ConcurrentHashMap<String, Boolean>()
-
-private fun embedUrlFor(videoId: String): String =
-    "https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1&rel=0&modestbranding=1&fs=0"
-
-private fun watchUrlFor(videoId: String): String =
-    "https://m.youtube.com/watch?v=$videoId"
-
-private fun injectSafeWatchPageCleanCss(webView: WebView?) {
-    webView?.evaluateJavascript(
-        """
-        (function() {
-          var meta = document.querySelector('meta[name="viewport"]');
-          if (!meta) {
-            meta = document.createElement('meta');
-            meta.name = 'viewport';
-            document.head.appendChild(meta);
-          }
-          meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
-          var styleId = 'ora-yt-clean-watch';
-          if (!document.getElementById(styleId)) {
-            var s = document.createElement('style');
-            s.id = styleId;
-            s.textContent =
-              'html, body { margin:0!important; padding:0!important; width:100%!important; height:100%!important; background:#000!important; overflow:hidden!important; }' +
-              'ytm-mobile-topbar-renderer, header, .mobile-topbar-header, ytm-pivot-bar-renderer, ytm-promoted-sparkles-web-renderer, ' +
-              '.watch-below-the-player, ytm-single-column-watch-next-results-renderer, ' +
-              'ytm-slim-video-information-renderer, ytm-slim-video-action-bar-renderer, ' +
-              'ytm-video-metadata-carousel-renderer, ytm-item-section-renderer, #below, ' +
-              'ytd-mini-guide-renderer, #guide, .related-chips-slot-wrapper { display:none!important; height:0!important; }' +
-              'ytm-app, ytm-watch, .page-container { margin:0!important; padding:0!important; width:100%!important; height:100%!important; min-width:0!important; background:#000!important; }' +
-              '#player-container-id, .player-container, ytm-player, .player-size, #player, #movie_player, .html5-video-player, .html5-video-container { ' +
-              '  position:fixed!important; left:0!important; top:0!important; right:0!important; bottom:0!important; ' +
-              '  width:100%!important; height:100%!important; max-width:100%!important; max-height:100%!important; ' +
-              '  margin:0!important; padding:0!important; transform:none!important; ' +
-              '}' +
-              'video.video-stream { ' +
-              '  position:absolute!important; left:0!important; top:0!important; ' +
-              '  width:100%!important; height:100%!important; object-fit:contain!important; ' +
-              '}';
-            document.head.appendChild(s);
-          }
-          try { window.dispatchEvent(new Event('resize')); } catch (_) {}
-          var v = document.querySelector('video');
-          if (v && v.paused) {
-            try { v.play(); } catch (_) {}
-          }
-        })();
-        """.trimIndent(),
-        null
-    )
-}
+private fun buildFullBleedIframeHtml(videoId: String): String = """
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+      <style>
+        html,body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#000; }
+        iframe { position:absolute; top:0; left:0; width:100%; height:100%; border:0; }
+      </style>
+    </head>
+    <body>
+      <iframe src="https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1&rel=0&modestbranding=1&fs=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
+    </body>
+    </html>
+""".trimIndent()
 
 /**
- * Unclipped 3D Floating YouTube Window scoped cleanly to the active Room (Portrait only):
- * - Avoids RenderNode shadow/outline clipping around AndroidView(WebView) so Chromium <video> never shifts left or crops.
- * - Direct /embed/ when allowed, instant zero-flicker switch to clean m.youtube.com/watch when an uploader blocks embedding.
- * - Forces video.video-stream left:0/top:0/100%x100% + resize dispatch on mode/size changes.
+ * Floating 3D YouTube Window (Portrait only) for the Room screen:
+ * - Single remembered WebView per videoId with empty AndroidView update = {} (zero reload/pause on tap or recomposition).
+ * - Drag strictly on top header bar; video Box has zero clickable/pointerInput/overlay so taps go straight to YouTube.
+ * - Full-bleed responsive 16:9 HTML iframe with zero padding/margin/offset and scrollbars disabled.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -143,7 +103,63 @@ fun RoomYouTubeFloatingPlayer(
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val density = LocalDensity.current
+
+    val rememberedWebView = remember(videoId) {
+        WebView(context).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.loadsImagesAutomatically = true
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            setBackgroundColor(android.graphics.Color.BLACK)
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                    callback?.onCustomViewHidden()
+                    onModeChange(YouTubeWindowMode.FRONT_EXPANDED)
+                }
+            }
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): Boolean {
+                    val url = request?.url?.toString().orEmpty()
+                    if (url.isBlank()) return false
+                    return !(url.startsWith("http://", true) || url.startsWith("https://", true))
+                }
+            }
+            loadDataWithBaseURL(
+                "https://www.youtube.com",
+                buildFullBleedIframeHtml(videoId),
+                "text/html",
+                "utf-8",
+                "https://www.youtube.com"
+            )
+        }
+    }
+
+    DisposableEffect(rememberedWebView) {
+        onDispose {
+            runCatching {
+                (rememberedWebView.parent as? ViewGroup)?.removeView(rememberedWebView)
+                rememberedWebView.stopLoading()
+                rememberedWebView.loadUrl("about:blank")
+                rememberedWebView.clearHistory()
+                rememberedWebView.removeAllViews()
+                rememberedWebView.destroy()
+            }
+        }
+    }
 
     val goldRimBrush = remember {
         Brush.linearGradient(
@@ -174,35 +190,23 @@ fun RoomYouTubeFloatingPlayer(
         var offsetY by remember {
             mutableFloatStateOf(with(density) { 104.dp.toPx() })
         }
-        var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
         val clampedFloatingWidthDp = floatingWidthDp.coerceIn(minFloatingWidthDp, maxFloatingWidthDp)
         val topHeaderDp = 28.dp
         val bottomLipDp = 16.dp
+        val bubbleVideoWidthDp = 74.dp
 
         val targetCardWidthDp = when (mode) {
             YouTubeWindowMode.FLOATING -> clampedFloatingWidthDp.dp
-            YouTubeWindowMode.BUBBLE -> 124.dp
+            YouTubeWindowMode.BUBBLE -> 132.dp
             YouTubeWindowMode.FRONT_EXPANDED -> (screenWDp * 0.94f).coerceAtLeast(260f).dp
-        }
-
-        val targetVideoWidthDp = when (mode) {
-            YouTubeWindowMode.FLOATING -> clampedFloatingWidthDp.dp
-            YouTubeWindowMode.BUBBLE -> 72.dp
-            YouTubeWindowMode.FRONT_EXPANDED -> (screenWDp * 0.94f).coerceAtLeast(260f).dp
-        }
-
-        val targetVideoHeightDp = when (mode) {
-            YouTubeWindowMode.FLOATING -> (clampedFloatingWidthDp * 9f / 16f).dp
-            YouTubeWindowMode.BUBBLE -> 42.dp
-            YouTubeWindowMode.FRONT_EXPANDED -> ((screenWDp * 0.94f) * 9f / 16f).coerceIn(210f, 320f).dp
         }
 
         val cardTotalHeightPx = with(density) {
             when (mode) {
-                YouTubeWindowMode.FLOATING -> (targetVideoHeightDp + topHeaderDp + bottomLipDp).toPx()
-                YouTubeWindowMode.BUBBLE -> 48.dp.toPx()
-                YouTubeWindowMode.FRONT_EXPANDED -> (targetVideoHeightDp + topHeaderDp + 10.dp).toPx()
+                YouTubeWindowMode.FLOATING -> (clampedFloatingWidthDp * 9f / 16f).dp.toPx() + topHeaderDp.toPx() + bottomLipDp.toPx()
+                YouTubeWindowMode.BUBBLE -> 46.dp.toPx()
+                YouTubeWindowMode.FRONT_EXPANDED -> ((screenWDp * 0.94f) * 9f / 16f).dp.toPx() + topHeaderDp.toPx() + 10.dp.toPx()
             }
         }
         val cardTotalWidthPx = with(density) { targetCardWidthDp.toPx() }
@@ -219,21 +223,6 @@ fun RoomYouTubeFloatingPlayer(
         val latestCardW by rememberUpdatedState(cardTotalWidthPx)
         val latestMaxWinDp by rememberUpdatedState(maxFloatingWidthDp)
 
-        // Force WebView + YouTube HTML5 player to recalculate video bounds on mode/size switches
-        LaunchedEffect(mode, targetVideoWidthDp, targetVideoHeightDp, isResizing) {
-            if (!isResizing) {
-                val wv = webViewRef ?: return@LaunchedEffect
-                wv.post {
-                    wv.requestLayout()
-                    wv.evaluateJavascript("try{window.dispatchEvent(new Event('resize'));}catch(_){}", null)
-                }
-                wv.postDelayed({
-                    wv.requestLayout()
-                    wv.evaluateJavascript("try{window.dispatchEvent(new Event('resize'));}catch(_){}", null)
-                }, 180L)
-            }
-        }
-
         if (mode == YouTubeWindowMode.FRONT_EXPANDED) {
             Box(
                 modifier = Modifier
@@ -246,7 +235,6 @@ fun RoomYouTubeFloatingPlayer(
             )
         }
 
-        // Unclipped root Column (NO shadowElevation/RoundedCornerShape clipping on WebView parent!)
         Column(
             modifier = Modifier
                 .offset {
@@ -273,7 +261,7 @@ fun RoomYouTubeFloatingPlayer(
                 }
                 .width(targetCardWidthDp)
         ) {
-            // Top 3D Glass Handle Bar (rounded top cap only)
+            // Top Header Patti — drag ONLY here
             if (mode == YouTubeWindowMode.FLOATING || mode == YouTubeWindowMode.FRONT_EXPANDED) {
                 val topCapShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
                 Row(
@@ -391,202 +379,89 @@ fun RoomYouTubeFloatingPlayer(
                 }
             }
 
-            // Middle WebView Row (UNCLIPPED rectangle with gold left/right rim drawn directly so Chromium <video> never shifts!)
-            val sideRimModifier = if (mode == YouTubeWindowMode.BUBBLE) {
-                Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xF812121A))
-                    .border(BorderStroke(1.2.dp, goldRimBrush), RoundedCornerShape(24.dp))
-                    .pointerInput(Unit) {
-                        detectDragGestures(
-                            onDragStart = { isDragging = true },
-                            onDragEnd = {
-                                isDragging = false
-                                val center = offsetX + 62f * density.density
-                                val edgeBand = latestScreenW * 0.24f
-                                if (center in edgeBand..(latestScreenW - edgeBand)) {
-                                    offsetX = (center - with(density) { defaultFloatingWidthDp.dp.toPx() } * 0.5f)
-                                        .coerceIn(with(density) { 4.dp.toPx() }, latestMaxFloatingX)
-                                    onModeChange(YouTubeWindowMode.FLOATING)
-                                } else {
-                                    bubbleDockedLeft = center < latestScreenW * 0.5f
-                                }
-                            },
-                            onDragCancel = { isDragging = false },
-                            onDrag = { change, dragAmount ->
-                                change.consume()
-                                if (offsetX !in 0f..latestScreenW) {
-                                    offsetX = if (bubbleDockedLeft) bubbleEdgeMarginPx else latestScreenW - 130f * density.density
-                                }
-                                offsetX = (offsetX + dragAmount.x).coerceIn(0f, latestScreenW - 80f)
-                                offsetY = (offsetY + dragAmount.y).coerceIn(latestMinY, latestMaxY)
-                            }
-                        )
-                    }
-                    .padding(horizontal = 4.dp)
-            } else {
-                Modifier
-                    .fillMaxWidth()
-                    .background(Color.Black)
-                    .drawBehind {
-                        val strokePx = 1.2.dp.toPx()
-                        val gold = Color(0xFFD4AF37)
-                        drawLine(gold, Offset(strokePx * 0.5f, 0f), Offset(strokePx * 0.5f, size.height), strokePx)
-                        drawLine(gold, Offset(size.width - strokePx * 0.5f, 0f), Offset(size.width - strokePx * 0.5f, size.height), strokePx)
-                    }
-            }
-
+            // Player Box — strict 16:9 aspectRatio, ZERO clickable/pointerInput/overlay, WebView fills 100%
             Row(
-                modifier = sideRimModifier,
+                modifier = if (mode == YouTubeWindowMode.BUBBLE) {
+                    Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xF812121A), RoundedCornerShape(22.dp))
+                        .border(BorderStroke(1.1.dp, goldRimBrush), RoundedCornerShape(22.dp))
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                } else {
+                    Modifier.fillMaxWidth()
+                },
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                var fallbackTriggered by remember(videoId) {
-                    mutableStateOf(blockedEmbedIds[videoId] == true)
+                Box(
+                    modifier = (if (mode == YouTubeWindowMode.BUBBLE) {
+                        Modifier.width(bubbleVideoWidthDp)
+                    } else {
+                        Modifier.fillMaxWidth()
+                    })
+                        .aspectRatio(16f / 9f)
+                        .background(Color.Black)
+                ) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = {
+                            (rememberedWebView.parent as? ViewGroup)?.removeView(rememberedWebView)
+                            rememberedWebView
+                        },
+                        update = {}
+                    )
                 }
 
-                AndroidView(
-                    modifier = Modifier
-                        .width(targetVideoWidthDp)
-                        .height(targetVideoHeightDp),
-                    factory = { ctx ->
-                        WebView(ctx).apply {
-                            webViewRef = this
-                            layoutParams = ViewGroup.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT
-                            )
-                            isVerticalScrollBarEnabled = false
-                            isHorizontalScrollBarEnabled = false
-                            overScrollMode = View.OVER_SCROLL_NEVER
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.mediaPlaybackRequiresUserGesture = false
-                            settings.loadsImagesAutomatically = true
-                            settings.useWideViewPort = false
-                            settings.loadWithOverviewMode = false
-                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                            settings.javaScriptCanOpenWindowsAutomatically = false
-                            setBackgroundColor(android.graphics.Color.BLACK)
-
-                            fun switchToCleanWatchFallback() {
-                                if (fallbackTriggered) return
-                                fallbackTriggered = true
-                                blockedEmbedIds[videoId] = true
-                                post {
-                                    loadUrl(watchUrlFor(videoId))
-                                }
-                            }
-
-                            webChromeClient = object : WebChromeClient() {
-                                override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
-                                    val msg = consoleMessage?.message().orEmpty()
-                                    if (msg == "ORALIVE_YT_EMBED_BLOCKED") {
-                                        switchToCleanWatchFallback()
-                                    }
-                                    return super.onConsoleMessage(consoleMessage)
-                                }
-
-                                override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
-                                    callback?.onCustomViewHidden()
-                                    onModeChange(YouTubeWindowMode.FRONT_EXPANDED)
-                                }
-                            }
-
-                            webViewClient = object : WebViewClient() {
-                                override fun shouldOverrideUrlLoading(
-                                    view: WebView?,
-                                    request: WebResourceRequest?
-                                ): Boolean {
-                                    val url = request?.url?.toString().orEmpty()
-                                    if (url.isBlank()) return false
-                                    return !(url.startsWith("http://", true) || url.startsWith("https://", true))
-                                }
-
-                                override fun onReceivedError(
-                                    view: WebView?,
-                                    request: WebResourceRequest?,
-                                    error: WebResourceError?
-                                ) {
-                                    super.onReceivedError(view, request, error)
-                                    if (request?.isForMainFrame == true && !fallbackTriggered) {
-                                        switchToCleanWatchFallback()
-                                    }
-                                }
-
-                                override fun onPageFinished(view: WebView?, url: String?) {
-                                    super.onPageFinished(view, url)
-                                    if (url == null) return
-                                    if (url.contains("/embed/")) {
-                                        val detectJs = """
-                                            (function checkErr() {
-                                              var err = document.querySelector('.ytp-error, .ytp-error-content-wrap');
-                                              if (err && err.innerText && err.innerText.trim().length > 0) {
-                                                console.log('ORALIVE_YT_EMBED_BLOCKED');
-                                              }
-                                            })();
-                                        """.trimIndent()
-                                        view?.postDelayed({ view.evaluateJavascript(detectJs, null) }, 350L)
-                                        view?.postDelayed({ view.evaluateJavascript(detectJs, null) }, 950L)
-                                    } else if (url.contains("youtube.com/watch")) {
-                                        injectSafeWatchPageCleanCss(view)
-                                        view?.postDelayed({ injectSafeWatchPageCleanCss(view) }, 400L)
-                                        view?.postDelayed({ injectSafeWatchPageCleanCss(view) }, 1000L)
-                                    }
-                                }
-                            }
-
-                            tag = videoId
-                            if (blockedEmbedIds[videoId] == true) {
-                                loadUrl(watchUrlFor(videoId))
-                            } else {
-                                loadUrl(embedUrlFor(videoId), mapOf("Referer" to "https://www.youtube.com/"))
-                            }
-                        }
-                    },
-                    update = { webView ->
-                        webViewRef = webView
-                        if (webView.tag != videoId) {
-                            fallbackTriggered = blockedEmbedIds[videoId] == true
-                            webView.tag = videoId
-                            if (fallbackTriggered) {
-                                webView.loadUrl(watchUrlFor(videoId))
-                            } else {
-                                webView.loadUrl(embedUrlFor(videoId), mapOf("Referer" to "https://www.youtube.com/"))
-                            }
-                        }
-                    },
-                    onRelease = { webView ->
-                        if (webViewRef === webView) webViewRef = null
-                        runCatching {
-                            webView.stopLoading()
-                            webView.loadUrl("about:blank")
-                            webView.clearHistory()
-                            webView.removeAllViews()
-                            webView.destroy()
-                        }
-                    }
-                )
-
                 if (mode == YouTubeWindowMode.BUBBLE) {
-                    Spacer(modifier = Modifier.width(4.dp))
-                    FloatingWindowIconButton(
-                        icon = Icons.Rounded.OpenInFull,
-                        tint = Color(0xFFF6E27A),
-                        contentDescription = "Open Floating Player",
-                        onClick = { onModeChange(YouTubeWindowMode.FLOATING) }
-                    )
-                    FloatingWindowIconButton(
-                        icon = Icons.Rounded.Close,
-                        tint = Color(0xFFFCA5A5),
-                        contentDescription = "Close",
-                        onClick = onClose
-                    )
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .pointerInput(Unit) {
+                                detectDragGestures(
+                                    onDragStart = { isDragging = true },
+                                    onDragEnd = {
+                                        isDragging = false
+                                        val center = offsetX + 66f * density.density
+                                        val edgeBand = latestScreenW * 0.24f
+                                        if (center in edgeBand..(latestScreenW - edgeBand)) {
+                                            offsetX = (center - with(density) { defaultFloatingWidthDp.dp.toPx() } * 0.5f)
+                                                .coerceIn(with(density) { 4.dp.toPx() }, latestMaxFloatingX)
+                                            onModeChange(YouTubeWindowMode.FLOATING)
+                                        } else {
+                                            bubbleDockedLeft = center < latestScreenW * 0.5f
+                                        }
+                                    },
+                                    onDragCancel = { isDragging = false },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        if (offsetX !in 0f..latestScreenW) {
+                                            offsetX = if (bubbleDockedLeft) bubbleEdgeMarginPx else latestScreenW - 138f * density.density
+                                        }
+                                        offsetX = (offsetX + dragAmount.x).coerceIn(0f, latestScreenW - 80f)
+                                        offsetY = (offsetY + dragAmount.y).coerceIn(latestMinY, latestMaxY)
+                                    }
+                                )
+                            }
+                            .padding(start = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FloatingWindowIconButton(
+                            icon = Icons.Rounded.OpenInFull,
+                            tint = Color(0xFFF6E27A),
+                            contentDescription = "Open Floating Player",
+                            onClick = { onModeChange(YouTubeWindowMode.FLOATING) }
+                        )
+                        FloatingWindowIconButton(
+                            icon = Icons.Rounded.Close,
+                            tint = Color(0xFFFCA5A5),
+                            contentDescription = "Close",
+                            onClick = onClose
+                        )
+                    }
                 }
             }
 
-            // Bottom rounded chrome cap + Corner Resize Strip
+            // Bottom Resize Strip (below 16:9 Box)
             if (mode == YouTubeWindowMode.FLOATING) {
                 val bottomCapShape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
                 Box(
