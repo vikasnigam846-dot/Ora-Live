@@ -155,6 +155,16 @@ fun UserProfileScreen(
     val relScope = rememberCoroutineScope()
     var relSheetType by remember { mutableStateOf<String?>(null) }
     var respondingRequestId by remember { mutableStateOf<String?>(null) }
+    val relationshipConfirmedMessage =
+        appStr("Relationship confirmed!", "रिलेशनशिप कन्फर्म हो गया!")
+    val relationshipConfirmFailureMessage =
+        appStr("Could not confirm. Try again.", "कन्फर्म नहीं हो सका। फिर कोशिश करें।")
+    val demoRequestDeclinedMessage =
+        appStr("Demo request declined.", "Demo रिक्वेस्ट रिजेक्ट हो गई।")
+    val requestDeclinedMessage =
+        appStr("Request declined. Coins refunded to sender.", "रिक्वेस्ट रिजेक्ट हो गई। कॉइन्स भेजने वाले को वापिस मिल गए।")
+    val relationshipDeclineFailureMessage =
+        appStr("Could not decline. Try again.", "रिजेक्ट नहीं हो सका। फिर कोशिश करें।")
 
     val displayName = wallData?.name?.ifBlank { null } ?: user.name.ifBlank { "Ora User" }
     val displayUid = wallData?.uid?.ifBlank { null } ?: user.uid
@@ -563,9 +573,9 @@ fun UserProfileScreen(
                                         Toast.makeText(
                                             context,
                                             if (ok) {
-                                                appStr("Relationship confirmed!", "रिलेशनशिप कन्फर्म हो गया!")
+                                                relationshipConfirmedMessage
                                             } else {
-                                                appStr("Could not confirm. Try again.", "कन्फर्म नहीं हो सका। फिर कोशिश करें।")
+                                                relationshipConfirmFailureMessage
                                             },
                                             Toast.LENGTH_SHORT
                                         ).show()
@@ -580,12 +590,12 @@ fun UserProfileScreen(
                                             context,
                                             if (ok) {
                                                 if (req.id.startsWith("demo_")) {
-                                                    appStr("Demo request declined.", "Demo रिक्वेस्ट रिजेक्ट हो गई।")
+                                                    demoRequestDeclinedMessage
                                                 } else {
-                                                    appStr("Request declined. Coins refunded to sender.", "रिक्वेस्ट रिजेक्ट हो गई। कॉइन्स भेजने वाले को वापिस मिल गए।")
+                                                    requestDeclinedMessage
                                                 }
                                             } else {
-                                                appStr("Could not decline. Try again.", "रिजेक्ट नहीं हो सका। फिर कोशिश करें।")
+                                                relationshipDeclineFailureMessage
                                             },
                                             Toast.LENGTH_SHORT
                                         ).show()
@@ -1442,6 +1452,30 @@ private fun RelationshipApplySheetContent(
 
         val found = foundUser
         if (found != null) {
+            val requestSentMessage = appStr(
+                "Request sent! Relationship will be set when ${found.name} confirms.",
+                "रिक्वेस्ट भेज दी गई! ${found.name} के confirm करने पर relationship लगेगा।"
+            )
+            val insufficientCoinsMessage = appStr(
+                "Not enough coins. This needs ${formatCoinsAmount(price)} coins.",
+                "कॉइन्स कम हैं। इसके लिए ${formatCoinsAmount(price)} कॉइन्स चाहिए।"
+            )
+            val duplicateRequestMessage = appStr(
+                "Request already sent, or relationship already exists.",
+                "रिक्वेस्ट पहले से भेजी हुई है, या relationship पहले से है।"
+            )
+            val selfRequestMessage =
+                appStr("You cannot add yourself.", "आप खुद को relationship में नहीं जोड़ सकते।")
+            val targetNotFoundMessage =
+                appStr("User not found. Please check the UID.", "यूज़र नहीं मिला। UID चेक करें।")
+            val blockedRequestMessage =
+                appStr("Cannot send request to this user.", "इस यूज़र को रिक्वेस्ट नहीं भेज सकते।")
+            val permissionDeniedMessage = appStr(
+                "Firestore rules need to be published (firestore.rules). Use the DEMO button to test now.",
+                "Firestore rules publish करना ज़रूरी है (firestore.rules). अभी DEMO बटन से टेस्ट करें।"
+            )
+            val sendRequestFailureMessage =
+                appStr("Could not send request. Try again.", "रिक्वेस्ट नहीं भेजी जा सकी। फिर कोशिश करें।")
             Spacer(modifier = Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AvatarWithFrame(
@@ -1486,38 +1520,14 @@ private fun RelationshipApplySheetContent(
                             val code = onSend(found.userId, type)
                             isSending = false
                             val msg = when (code) {
-                                "OK" -> appStr(
-                                    "Request sent! Relationship will be set when ${found.name} confirms.",
-                                    "रिक्वेस्ट भेज दी गई! ${found.name} के confirm करने पर relationship लगेगा।"
-                                )
-                                "LOW_BALANCE" -> appStr(
-                                    "Not enough coins. This needs ${formatCoinsAmount(price)} coins.",
-                                    "कॉइन्स कम हैं। इसके लिए ${formatCoinsAmount(price)} कॉइन्स चाहिए।"
-                                )
-                                "DUPLICATE" -> appStr(
-                                    "Request already sent, or relationship already exists.",
-                                    "रिक्वेस्ट पहले से भेजी हुई है, या relationship पहले से है।"
-                                )
-                                "SELF" -> appStr(
-                                    "You cannot add yourself.",
-                                    "आप खुद को relationship में नहीं जोड़ सकते।"
-                                )
-                                "TARGET_NOT_FOUND" -> appStr(
-                                    "User not found. Please check the UID.",
-                                    "यूज़र नहीं मिला। UID चेक करें।"
-                                )
-                                "BLOCKED" -> appStr(
-                                    "Cannot send request to this user.",
-                                    "इस यूज़र को रिक्वेस्ट नहीं भेज सकते।"
-                                )
-                                "PERMISSION_DENIED" -> appStr(
-                                    "Firestore rules need to be published (firestore.rules). Use the DEMO button to test now.",
-                                    "Firestore rules publish करना ज़रूरी है (firestore.rules). अभी DEMO बटन से टेस्ट करें।"
-                                )
-                                else -> appStr(
-                                    "Could not send request. Try again.",
-                                    "रिक्वेस्ट नहीं भेजी जा सकी। फिर कोशिश करें।"
-                                )
+                                "OK" -> requestSentMessage
+                                "LOW_BALANCE" -> insufficientCoinsMessage
+                                "DUPLICATE" -> duplicateRequestMessage
+                                "SELF" -> selfRequestMessage
+                                "TARGET_NOT_FOUND" -> targetNotFoundMessage
+                                "BLOCKED" -> blockedRequestMessage
+                                "PERMISSION_DENIED" -> permissionDeniedMessage
+                                else -> sendRequestFailureMessage
                             }
                             Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                             if (code == "OK") onDismiss()
