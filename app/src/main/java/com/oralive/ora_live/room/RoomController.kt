@@ -319,6 +319,9 @@ class RoomController(
                 if (resolvedUrl != null && entryMediaType == "mp4") {
                     com.oralive.ora_live.ui.components.RoomEntryVideoPrefetcher.prefetch(appContext, resolvedUrl)
                 }
+                if (!entryPattiUrl.isNullOrBlank()) {
+                    com.oralive.ora_live.ui.components.RoomEntryVideoPrefetcher.prefetch(appContext, entryPattiUrl)
+                }
                 // Apni entry khud ko turant dikhao (presence/RTM ka intezaar nahi).
                 _session.value?.let { latest ->
                     if (latest.room.id == room.id) {

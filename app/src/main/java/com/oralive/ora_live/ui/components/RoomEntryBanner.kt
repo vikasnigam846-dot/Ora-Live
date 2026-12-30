@@ -30,21 +30,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.oralive.ora_live.data.ProfileStoreData
 import com.oralive.ora_live.data.ShopCategory
 import com.oralive.ora_live.data.appStr
@@ -56,7 +53,8 @@ import kotlin.math.roundToInt
  * Sliding room entry banner ("entry show") positioned at the Room Chat entrance.
  * Slides in from right -> left with user's avatar, equipped frame, name, and "enters in this room".
  * When the entering user has equipped an Entry Effect Patti (from Cloudflare R2 Entry Effect/),
- * renders that SVG / SVGA / PNG / WebP patti as the full sliding background with Avatar + Frame + Name layered cleanly on top;
+ * renders that patti with native .9.png / Auto 9-Slice (.svg/.png/.webp/.jpg) or SVGA as the full
+ * sliding background with Avatar + Frame + Name layered cleanly on top;
  * otherwise renders the default Royal Black + Gold gradient pill.
  */
 @Composable
@@ -65,7 +63,6 @@ fun RoomEntryBanner(
     onFinished: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val offsetFraction = remember(event.id) { Animatable(1.05f) }
     var consumed by remember(event.id) { mutableStateOf(false) }
 
@@ -143,7 +140,7 @@ fun RoomEntryBanner(
                 .align(Alignment.Center)
                 .fillMaxWidth(0.94f)
                 .offset { IntOffset(x = xPx, y = 0) },
-            shape = RoundedCornerShape(if (hasCustomPatti) 18.dp else 50.dp),
+            shape = if (hasCustomPatti) RectangleShape else RoundedCornerShape(50.dp),
             color = Color.Transparent,
             shadowElevation = if (hasCustomPatti) 0.dp else 6.dp,
             border = if (hasCustomPatti) null else BorderStroke(1.2.dp, defaultBorderBrush)
@@ -154,7 +151,7 @@ fun RoomEntryBanner(
                     .heightIn(min = if (hasCustomPatti) 64.dp else 54.dp)
                     .then(
                         if (hasCustomPatti) {
-                            Modifier.clip(RoundedCornerShape(18.dp))
+                            Modifier
                         } else {
                             Modifier.background(defaultBgBrush)
                         }
@@ -162,22 +159,18 @@ fun RoomEntryBanner(
                 contentAlignment = Alignment.Center
             ) {
                 if (hasCustomPatti) {
-                    val lower = customPattiUrl.substringBefore('?').substringBefore('#').lowercase()
-                    if (lower.endsWith(".svga")) {
-                        SvgaFrameView(
-                            svgaSource = customPattiUrl,
-                            loops = 0,
-                            modifier = Modifier.matchParentSize()
-                        )
-                    } else {
-                        AsyncImage(
-                            model = customPattiUrl,
-                            imageLoader = remember(context) { AuraFrameImageLoader.get(context) },
-                            contentDescription = entryEffectItem?.name ?: "Entry Patti",
-                            contentScale = ContentScale.FillBounds,
-                            modifier = Modifier.matchParentSize()
-                        )
-                    }
+                    EntryPattiBackgroundLayer(
+                        pattiUrl = customPattiUrl,
+                        contentDescription = entryEffectItem?.name ?: "Entry Patti",
+                        modifier = Modifier.matchParentSize(),
+                        loadingFallback = {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .background(defaultBgBrush, RoundedCornerShape(50.dp))
+                            )
+                        }
+                    )
                 }
 
                 Row(

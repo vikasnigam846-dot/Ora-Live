@@ -1284,6 +1284,9 @@ fun AuraNavGraph(
             if (resolvedEntryUrl.isNotBlank()) {
                 RoomEntryVideoPrefetcher.prefetch(context, resolvedEntryUrl)
             }
+            if (resolvedEntryEffectUrl.isNotBlank()) {
+                RoomEntryVideoPrefetcher.prefetch(context, resolvedEntryEffectUrl)
+            }
             val snap = FirebaseRoomRepository.fetchSnapshot(
                 context = context,
                 ownerUid = fbUser.ownerUid,
@@ -2954,6 +2957,9 @@ fun AuraNavGraph(
                                             ?: item.frameAssetName.orEmpty().trim()
                                     }
                                     val nextEffectId = if (isUnequip) null else item.id
+                                    if (resolvedEffectUrl.isNotBlank()) {
+                                        RoomEntryVideoPrefetcher.prefetch(context, resolvedEffectUrl)
+                                    }
                                     userPreferences.equipEntryEffect(
                                         effectId = nextEffectId,
                                         effectUrl = resolvedEffectUrl
