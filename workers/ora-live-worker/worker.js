@@ -290,9 +290,18 @@ async function buildRtmToken007({
 const CATALOG_PREFIXES = [
   { prefix: "frames/", category: "frame", hidden: false },
   { prefix: "entries/", category: "entry", hidden: false },
+  { prefix: "Entry Effect/", category: "entry", hidden: false },
   { prefix: "chat-bubbles/", category: "bubble", hidden: false },
   { prefix: "chat_bubble/", category: "bubble", hidden: false },
   { prefix: "gifts/", category: "gift", hidden: false },
+  { prefix: "gift_lucky/", category: "lucky", hidden: false },
+  { prefix: "gift_event/", category: "event", hidden: false },
+  { prefix: "gift_cp/", category: "cp", hidden: false },
+  { prefix: "gift_vip/", category: "vip", hidden: false },
+  { prefix: "gift_country/", category: "country", hidden: false },
+  { prefix: "gift_birthday/", category: "birthday", hidden: false },
+  { prefix: "gift_party/", category: "party", hidden: false },
+  { prefix: "gift_bag/", category: "bag", hidden: false },
   { prefix: "wallpapers/", category: "wallpaper", hidden: false },
   { prefix: "vip-badges/", category: "vip_badge", hidden: false },
   { prefix: "gift_patti/", category: "gift_patti", hidden: false },
@@ -379,11 +388,23 @@ async function scanCatalog(env, origin, { includeHidden = false, unlockIds = new
         nineSlice = { left: 0.34, top: 0.34, right: 0.34, bottom: 0.34 };
       }
 
+      let resolvedCategory = cfg.category;
+      if (cfg.category === "gift") {
+        const rel = key.startsWith(cfg.prefix) ? key.slice(cfg.prefix.length) : key;
+        const slashIdx = rel.indexOf("/");
+        if (slashIdx > 0) {
+          const sub = rel.slice(0, slashIdx).trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+          if (["gift", "lucky", "event", "cp", "vip", "country", "birthday", "party", "bag"].includes(sub)) {
+            resolvedCategory = sub;
+          }
+        }
+      }
+
       items.push({
         id,
         key,
         name: customMeta.name || metaObj.name,
-        category: cfg.category,
+        category: customMeta.category || resolvedCategory,
         hidden: cfg.hidden,
         mediaType: detectMediaType(key),
         url: `${origin}/media/${encodeMediaKey(key)}`,

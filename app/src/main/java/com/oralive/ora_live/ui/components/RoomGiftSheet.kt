@@ -475,107 +475,134 @@ fun RoomGiftSheet(
                 }
                 if (filtered.isNotEmpty()) filtered else if (selectedGiftCategory == "gift") all else emptyList()
             }
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(4),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 240.dp)
-                    .fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp)
-            ) {
-                items(giftList, key = { it.id }) { gift ->
-                    val isSelected = selectedGift?.id == gift.id
-                    val giftColors = gift.accentColors.map { Color(it) }
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable {
-                                lowDiamondWarning = false
-                                selectedGift = gift
+            if (giftList.isEmpty()) {
+                val folderHint = if (selectedGiftCategory == "gift") {
+                    "gifts/"
+                } else {
+                    "gifts/$selectedGiftCategory/"
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 240.dp)
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = appStr(
+                            "No gifts uploaded in ${selectedGiftCategory.uppercase()} yet.\nUpload .svga, .mp4, .png to Cloudflare R2 ($folderHint).",
+                            "${selectedGiftCategory.uppercase()} सेक्शन में अभी कोई गिफ्ट नहीं है।\nCloudflare R2 ($folderHint) फ़ोल्डर में अपलोड करें।"
+                        ),
+                        color = colors.textSecondary,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 18.sp
+                    )
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(4),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 240.dp)
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp)
+                ) {
+                    items(giftList, key = { it.id }) { gift ->
+                        val isSelected = selectedGift?.id == gift.id
+                        val giftColors = gift.accentColors.map { Color(it) }
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    lowDiamondWarning = false
+                                    selectedGift = gift
+                                },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSelected) {
+                                colors.accentPurple.copy(alpha = if (colors.isDark) 0.22f else 0.12f)
+                            } else {
+                                colors.statContainerBackground
                             },
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isSelected) {
-                            colors.accentPurple.copy(alpha = if (colors.isDark) 0.22f else 0.12f)
-                        } else {
-                            colors.statContainerBackground
-                        },
-                        border = BorderStroke(
-                            width = if (isSelected) 1.6.dp else 0.8.dp,
-                            brush = if (isSelected) AuraHorizontalBrush else SolidColor(colors.cardBorder)
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            border = BorderStroke(
+                                width = if (isSelected) 1.6.dp else 0.8.dp,
+                                brush = if (isSelected) AuraHorizontalBrush else SolidColor(colors.cardBorder)
+                            )
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(50.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        Brush.radialGradient(
-                                            listOf(
-                                                giftColors.first().copy(alpha = 0.22f),
-                                                Color.Transparent
-                                            )
-                                        )
-                                    ),
-                                contentAlignment = Alignment.Center
+                            Column(
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                GiftThumbIcon(
-                                    mediaType = gift.mediaType,
-                                    mediaUrl = gift.mediaUrl,
-                                    fallbackEmoji = gift.emoji,
-                                    cornerRadius = 10.dp,
-                                    fallbackFontSize = 26.sp,
-                                    modifier = Modifier.size(48.dp)
-                                )
-                                if (gift.mediaType == GiftMediaType.MP4) {
-                                    Text(
-                                        text = "MP4",
-                                        color = colors.accentPink,
-                                        fontSize = 7.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .background(colors.surface.copy(alpha = 0.88f), RoundedCornerShape(4.dp))
-                                            .padding(horizontal = 3.dp, vertical = 1.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(50.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(
+                                            Brush.radialGradient(
+                                                listOf(
+                                                    giftColors.first().copy(alpha = 0.22f),
+                                                    Color.Transparent
+                                                )
+                                            )
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    GiftThumbIcon(
+                                        mediaType = gift.mediaType,
+                                        mediaUrl = gift.mediaUrl,
+                                        fallbackEmoji = gift.emoji,
+                                        cornerRadius = 10.dp,
+                                        fallbackFontSize = 26.sp,
+                                        modifier = Modifier.size(48.dp)
+                                    )
+                                    if (gift.mediaType == GiftMediaType.MP4) {
+                                        Text(
+                                            text = "MP4",
+                                            color = colors.accentPink,
+                                            fontSize = 7.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .background(colors.surface.copy(alpha = 0.88f), RoundedCornerShape(4.dp))
+                                                .padding(horizontal = 3.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(24.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    AutoSizeGiftNameText(
+                                        text = gift.name,
+                                        color = colors.textPrimary
                                     )
                                 }
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(24.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                AutoSizeGiftNameText(
-                                    text = gift.name,
-                                    color = colors.textPrimary
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Diamond,
-                                    contentDescription = null,
-                                    tint = AuraCyan,
-                                    modifier = Modifier.size(11.dp)
-                                )
-                                Spacer(modifier = Modifier.width(2.dp))
-                                Text(
-                                    text = gift.priceDiamonds.toString(),
-                                    color = colors.textSecondary,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Diamond,
+                                        contentDescription = null,
+                                        tint = AuraCyan,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(2.dp))
+                                    Text(
+                                        text = gift.priceDiamonds.toString(),
+                                        color = colors.textSecondary,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
                         }
                     }
