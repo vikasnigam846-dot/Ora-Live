@@ -354,10 +354,7 @@ fun RoomScreen(
 
     BackHandler {
         when {
-            playingYouTubeId != null && (
-                youtubeWindowMode == YouTubeWindowMode.LANDSCAPE_FULLSCREEN ||
-                    youtubeWindowMode == YouTubeWindowMode.FRONT_EXPANDED
-                ) -> {
+            playingYouTubeId != null && youtubeWindowMode == YouTubeWindowMode.FRONT_EXPANDED -> {
                 youtubeWindowMode = YouTubeWindowMode.FLOATING
             }
             playingYouTubeId != null -> {
