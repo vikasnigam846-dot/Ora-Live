@@ -18,6 +18,7 @@ import com.google.firebase.database.ValueEventListener
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import android.os.Handler
 import android.os.Looper
@@ -2446,12 +2447,21 @@ object FirebaseRoomRepository {
 
             val userSnap = fs.collection(COL_USERS).document(authUid).get().await()
             var myRoomId = userSnap.getString("myRoomId").orEmpty()
-            val effectiveCountry = country.ifBlank { userSnap.getString("country").orEmpty() }
 
-            val roomsDocs = if (effectiveCountry.isNotBlank()) {
-                fs.collection(COL_ROOMS).whereEqualTo("country", effectiveCountry).get().await().documents
-            } else {
-                fs.collection(COL_ROOMS).get().await().documents
+            // Fetch globally (no country filter) ordered with live rooms first so every live room is visible to all users.
+            val roomsDocs = fs.collection(COL_ROOMS)
+                .orderBy("isLive", Query.Direction.DESCENDING)
+                .limit(100)
+                .get()
+                .await()
+                .documents
+                .toMutableList()
+
+            if (myRoomId.isNotBlank() && roomsDocs.none { it.id == myRoomId }) {
+                runCatching {
+                    val myDoc = fs.collection(COL_ROOMS).document(myRoomId).get().await()
+                    if (myDoc.exists()) roomsDocs += myDoc
+                }
             }
 
             val parsedRooms = roomsDocs.mapNotNull { doc ->
@@ -2508,15 +2518,13 @@ object FirebaseRoomRepository {
         }
 
         return try {
-            // Single listener only, capped at 60 rooms. No separate roomStats listener:
-            // it doubled reads on every gift/score update.
-            val baseQuery = if (country.isNotBlank()) {
-                fs.collection(COL_ROOMS).whereEqualTo("country", country)
-            } else {
-                fs.collection(COL_ROOMS)
-            }
-            logListener("ATTACH", "observeRooms", "$COL_ROOMS (country=${country.ifBlank { "ALL" }})")
-            val regRooms = baseQuery.limit(60).addSnapshotListener { snap, _ ->
+            // Single global listener sorted with live rooms first (no country filter),
+            // so any user's newly live room immediately shows up for all users.
+            val baseQuery = fs.collection(COL_ROOMS)
+                .orderBy("isLive", Query.Direction.DESCENDING)
+                .limit(100)
+            logListener("ATTACH", "observeRooms", "$COL_ROOMS (ALL live-first)")
+            val regRooms = baseQuery.addSnapshotListener { snap, _ ->
                 if (snap != null) {
                     QuotaGuard.recordSuccess()
                     latestRoomDocs = snap.documents
@@ -2664,12 +2672,8 @@ object FirebaseRoomRepository {
                     else -> room to null
                 }
             }
-            // 2. Fallback name match in user's country
-            val q = if (myCountry.isNotBlank()) {
-                fs.collection(COL_ROOMS).whereEqualTo("country", myCountry).get().await()
-            } else {
-                fs.collection(COL_ROOMS).get().await()
-            }
+            // 2. Fallback global name/uid match (no country lock)
+            val q = fs.collection(COL_ROOMS).limit(100).get().await()
             val match = q.documents.mapNotNull { parseRoomDocument(it, emptyMap(), authUid) }
                 .firstOrNull {
                     it.uid == clean || it.name.contains(clean, ignoreCase = true)

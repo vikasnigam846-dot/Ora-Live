@@ -1311,12 +1311,16 @@ fun AuraNavGraph(
             return@DisposableEffect onDispose {}
         }
         val roomsHandle = FirebaseRoomRepository.observeRooms(context, currentProfile.country) { remoteRooms, modMap ->
-            rooms = remoteRooms
-            remoteRooms.firstOrNull { it.id == activeRoomSession?.room?.id }?.let { latestRoom ->
+            val ownedFallback = rooms.filter { local ->
+                local.ownerId == RoomController.LOCAL_USER_ID && remoteRooms.none { it.id == local.id }
+            }
+            val mergedRooms = (remoteRooms + ownedFallback).distinctBy { it.id }
+            rooms = mergedRooms
+            mergedRooms.firstOrNull { it.id == activeRoomSession?.room?.id }?.let { latestRoom ->
                 roomController.syncRoomMetadata(latestRoom)
             }
             coroutineScope.launch {
-                userPreferences.replaceSavedRooms(remoteRooms)
+                userPreferences.replaceSavedRooms(mergedRooms)
                 userPreferences.saveRoomModerations(modMap)
             }
         }

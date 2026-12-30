@@ -153,8 +153,7 @@ fun SearchScreen(
         }
         onAddRecentSearch(true, cleanId)
         val matchedLocal = rooms.firstOrNull { room ->
-            (currentProfile.country.isBlank() || room.country.equals(currentProfile.country, ignoreCase = true)) &&
-                (room.uid.trim() == cleanId || room.id == cleanId || room.name.contains(cleanId, ignoreCase = true))
+            room.uid.trim() == cleanId || room.id == cleanId || room.name.contains(cleanId, ignoreCase = true)
         }
         if (matchedLocal != null) {
             if (!matchedLocal.isLive) {

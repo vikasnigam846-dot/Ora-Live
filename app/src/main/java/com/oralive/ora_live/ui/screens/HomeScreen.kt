@@ -119,24 +119,24 @@ fun HomeScreen(
     var selectedCategory by rememberSaveable { mutableStateOf("All") }
     var isRefreshing by remember { mutableStateOf(false) }
 
-    val filteredRooms = remember(rooms, selectedCategory, profile.country) {
-        val myCountry = profile.country.trim()
+    val filteredRooms = remember(rooms, selectedCategory) {
         rooms
             .filter { room ->
-                val sameCountry = myCountry.isBlank() || room.country.isBlank() ||
-                    room.country.equals(myCountry, ignoreCase = true)
-                sameCountry && !room.isPrivateRoom && (
+                room.isLive &&
+                    !room.hasPassword &&
+                    room.password.isBlank() &&
+                    !room.isPrivateRoom && (
                     selectedCategory == "All" ||
                         room.category.equals(selectedCategory, ignoreCase = true)
                     )
             }
             .sortedWith(
-                compareByDescending<LiveRoom> { it.isLive }
-                    .thenByDescending { room ->
-                        val activeUsers = RoomCatalog.parseListenerCount(room.listenerCount).coerceAtLeast(1L)
-                        (activeUsers * 100L) + room.giftScoreToday + (room.giftScoreTotal / 10L)
-                    }
+                compareByDescending<LiveRoom> { room ->
+                    val activeUsers = RoomCatalog.parseListenerCount(room.listenerCount).coerceAtLeast(1L)
+                    (activeUsers * 100L) + room.giftScoreToday + (room.giftScoreTotal / 10L)
+                }
                     .thenByDescending { it.giftScoreTotal }
+                    .thenByDescending { it.createdAt }
                     .thenByDescending { it.isUserCreated }
             )
     }

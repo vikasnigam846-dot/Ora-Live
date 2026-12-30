@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.BorderStroke
@@ -70,84 +71,26 @@ enum class YouTubeWindowMode {
     FRONT_EXPANDED
 }
 
-private fun buildFullBleedYouTubeHtml(videoId: String): String = """
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-      <style>
-        html, body {
-          margin: 0;
-          padding: 0;
-          width: 100%;
-          height: 100%;
-          background: #000000;
-          overflow: hidden;
-        }
-        #yt-player {
-          position: fixed;
-          inset: 0;
-          width: 100%;
-          height: 100%;
-          border: 0;
-        }
-      </style>
-    </head>
-    <body>
-      <div id="yt-player"></div>
-      <script src="https://www.youtube.com/iframe_api"></script>
-      <script>
-        var player;
-        function onYouTubeIframeAPIReady() {
-          player = new YT.Player('yt-player', {
-            width: '100%',
-            height: '100%',
-            videoId: '$videoId',
-            playerVars: {
-              autoplay: 1,
-              playsinline: 1,
-              rel: 0,
-              modestbranding: 1,
-              iv_load_policy: 3,
-              fs: 0,
-              controls: 1
-            },
-            events: {
-              onReady: function(e) {
-                try { e.target.playVideo(); } catch (_) {}
-              },
-              onError: function(e) {
-                console.log('ORALIVE_YT_ERR:' + e.data);
-              }
-            }
-          });
-        }
-      </script>
-    </body>
-    </html>
-""".trimIndent()
+private fun embedUrlFor(videoId: String): String =
+    "https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1&rel=0&modestbranding=1&fs=0"
 
-private fun injectWatchPagePureVideoCss(webView: WebView?) {
+private fun injectSafeWatchPageCleanCss(webView: WebView?) {
+    // Only hide chrome/topbar/below-video sections — NEVER override #player position/z-index/background so video stays 100% visible.
     webView?.evaluateJavascript(
         """
         (function() {
-          var styleId = 'ora-pure-video-css';
+          var styleId = 'ora-yt-clean-watch';
           if (!document.getElementById(styleId)) {
             var s = document.createElement('style');
             s.id = styleId;
             s.textContent =
-              'html, body { margin:0!important; padding:0!important; background:#000!important; overflow:hidden!important; width:100%!important; height:100%!important; }' +
-              'ytm-mobile-topbar-renderer, header, .mobile-topbar-header, ytm-promoted-sparkles-web-renderer, ' +
-              'ytm-item-section-renderer, ytm-single-column-watch-next-results-renderer > :not(.watch-below-the-player), ' +
-              '.related-chips-slot-wrapper, ytm-slim-video-information-renderer, ytm-slim-video-action-bar-renderer, ' +
-              'ytm-video-metadata-carousel-renderer, ytm-comments-entry-point-header-renderer, ' +
-              '.watch-below-the-player, ytm-companion-slot-renderer { display:none!important; height:0!important; }' +
-              '#player-container-id, .player-container, #player, ytm-player, .html5-video-player { ' +
-              '  position:fixed!important; inset:0!important; top:0!important; left:0!important; ' +
-              '  width:100vw!important; height:100vh!important; max-width:none!important; max-height:none!important; ' +
-              '  z-index:99999!important; background:#000!important; padding:0!important; margin:0!important; ' +
-              '}' +
-              'video.video-stream { width:100%!important; height:100%!important; object-fit:contain!important; left:0!important; top:0!important; }';
+              'html, body { margin:0!important; padding:0!important; background:#000!important; overflow:hidden!important; }' +
+              'ytm-mobile-topbar-renderer, .mobile-topbar-header, ytm-promoted-sparkles-web-renderer, ' +
+              '.watch-below-the-player, ytm-single-column-watch-next-results-renderer, ' +
+              'ytm-slim-video-information-renderer, ytm-slim-video-action-bar-renderer, ' +
+              'ytm-video-metadata-carousel-renderer, ytm-item-section-renderer, #below, ' +
+              '.related-chips-slot-wrapper { display:none!important; }' +
+              'ytm-watch, .page-container { padding-top:0!important; margin-top:0!important; }';
             document.head.appendChild(s);
           }
           var v = document.querySelector('video');
@@ -161,11 +104,10 @@ private fun injectWatchPagePureVideoCss(webView: WebView?) {
 }
 
 /**
- * Smooth 60fps 3D Freeform Floating YouTube Player scoped to the active Room screen (Portrait only):
- * - Pure full-bleed video inside the window box (no YouTube navbar / Open App / comments clutter).
- * - Single WebView instance retained cleanly across FLOATING <-> BUBBLE <-> FRONT_EXPANDED (zero stutter/reload on drag/resize).
- * - Top gold 3D handle bar for free 2D drag, bottom gold L-corner for resize, edge swipe/minimize for compact live Bubble,
- *   and Expand button for a large Front Portrait Player (never Landscape).
+ * Smooth 3D Freeform Floating YouTube Player scoped to the active Room screen (Portrait only):
+ * - Direct YouTube embed with Referer so player loads reliably without black screen.
+ * - Falls back cleanly once to clean pure-video watch mode if an uploader blocks /embed/.
+ * - Retains single WebView instance across FLOATING <-> BUBBLE <-> FRONT_EXPANDED (zero reload on drag/resize).
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -251,7 +193,6 @@ fun RoomYouTubeFloatingPlayer(
         val latestCardW by rememberUpdatedState(cardTotalWidthPx)
         val latestMaxWinDp by rememberUpdatedState(maxFloatingWidthDp)
 
-        // Soft backdrop scrim ONLY in FRONT_EXPANDED (tap outside returns smoothly to FLOATING)
         if (mode == YouTubeWindowMode.FRONT_EXPANDED) {
             Box(
                 modifier = Modifier
@@ -309,7 +250,7 @@ fun RoomYouTubeFloatingPlayer(
                         )
                     )
             ) {
-                // Glossy top 3D rim light
+                // Glossy top 3D rim highlight
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -383,7 +324,7 @@ fun RoomYouTubeFloatingPlayer(
                             )
                         }
 
-                        // Center 3D metallic grab bar
+                        // Center 3D metallic grab pill
                         Box(
                             modifier = Modifier
                                 .width(36.dp)
@@ -396,7 +337,6 @@ fun RoomYouTubeFloatingPlayer(
                                 )
                         )
 
-                        // Minimize Bubble, Front Expand / Restore, Close (no Landscape button)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -438,7 +378,7 @@ fun RoomYouTubeFloatingPlayer(
                     }
                 }
 
-                // Single persistent hardware-accelerated WebView slot (0 reloads on drag/resize/expand)
+                // Single persistent WebView slot (never reloads during drag/resize/mode switches)
                 Row(
                     modifier = if (mode == YouTubeWindowMode.BUBBLE) {
                         Modifier
@@ -495,21 +435,21 @@ fun RoomYouTubeFloatingPlayer(
                                     ViewGroup.LayoutParams.MATCH_PARENT,
                                     ViewGroup.LayoutParams.MATCH_PARENT
                                 )
-                                setLayerType(View.LAYER_TYPE_HARDWARE, null)
                                 settings.javaScriptEnabled = true
                                 settings.domStorageEnabled = true
                                 settings.mediaPlaybackRequiresUserGesture = false
                                 settings.loadsImagesAutomatically = true
                                 settings.useWideViewPort = true
                                 settings.loadWithOverviewMode = true
+                                settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                                settings.javaScriptCanOpenWindowsAutomatically = false
                                 setBackgroundColor(android.graphics.Color.BLACK)
 
                                 webChromeClient = object : WebChromeClient() {
                                     override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
                                         val msg = consoleMessage?.message().orEmpty()
-                                        if (!fallbackTriggered && msg.startsWith("ORALIVE_YT_ERR:")) {
+                                        if (!fallbackTriggered && msg == "ORALIVE_YT_EMBED_BLOCKED") {
                                             fallbackTriggered = true
-                                            // Uploader blocked iframe embed (101/150/153): fall back once to clean pure-video watch mode.
                                             post {
                                                 loadUrl("https://m.youtube.com/watch?v=$videoId")
                                             }
@@ -518,7 +458,6 @@ fun RoomYouTubeFloatingPlayer(
                                     }
 
                                     override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
-                                        // Stay cleanly in Portrait Front Expanded instead of rotating Landscape.
                                         callback?.onCustomViewHidden()
                                         onModeChange(YouTubeWindowMode.FRONT_EXPANDED)
                                     }
@@ -531,46 +470,41 @@ fun RoomYouTubeFloatingPlayer(
                                     ): Boolean {
                                         val url = request?.url?.toString().orEmpty()
                                         if (url.isBlank()) return false
-                                        // Allow initial video player/embed frames; block external app/Open App links.
-                                        val isAllowedPlayerFrame =
-                                            url.startsWith("https://www.youtube.com/embed/") ||
-                                                url.startsWith("https://www.youtube-nocookie.com/embed/") ||
-                                                url.startsWith("https://accounts.google.com/") ||
-                                                (fallbackTriggered && url.contains("youtube.com/watch"))
-                                        return !isAllowedPlayerFrame
+                                        // Allow normal web video/redirect URLs; block external intent:// or Open App deep-links.
+                                        return !(url.startsWith("http://", true) || url.startsWith("https://", true))
                                     }
 
                                     override fun onPageFinished(view: WebView?, url: String?) {
                                         super.onPageFinished(view, url)
-                                        if (url != null && url.contains("m.youtube.com/watch")) {
-                                            injectWatchPagePureVideoCss(view)
-                                            view?.postDelayed({ injectWatchPagePureVideoCss(view) }, 450L)
+                                        if (url == null) return
+                                        if (url.contains("/embed/")) {
+                                            view?.evaluateJavascript(
+                                                """
+                                                setTimeout(function() {
+                                                  var err = document.querySelector('.ytp-error, .ytp-error-content-wrap');
+                                                  if (err && err.innerText && err.innerText.trim().length > 0) {
+                                                    console.log('ORALIVE_YT_EMBED_BLOCKED');
+                                                  }
+                                                }, 1300);
+                                                """.trimIndent(),
+                                                null
+                                            )
+                                        } else if (url.contains("youtube.com/watch")) {
+                                            injectSafeWatchPageCleanCss(view)
+                                            view?.postDelayed({ injectSafeWatchPageCleanCss(view) }, 450L)
                                         }
                                     }
                                 }
 
                                 tag = videoId
-                                loadDataWithBaseURL(
-                                    "https://www.youtube.com",
-                                    buildFullBleedYouTubeHtml(videoId),
-                                    "text/html",
-                                    "utf-8",
-                                    null
-                                )
+                                loadUrl(embedUrlFor(videoId), mapOf("Referer" to "https://www.youtube.com/"))
                             }
                         },
                         update = { webView ->
-                            // Only reload when videoId actually changes — NEVER reload during drag/resize/expand!
                             if (webView.tag != videoId) {
                                 fallbackTriggered = false
                                 webView.tag = videoId
-                                webView.loadDataWithBaseURL(
-                                    "https://www.youtube.com",
-                                    buildFullBleedYouTubeHtml(videoId),
-                                    "text/html",
-                                    "utf-8",
-                                    null
-                                )
+                                webView.loadUrl(embedUrlFor(videoId), mapOf("Referer" to "https://www.youtube.com/"))
                             }
                         },
                         onRelease = { webView ->
