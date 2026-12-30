@@ -267,6 +267,14 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'activeMusicTitle', 'activeMusicArtist', 'isMusicActive', 'musicStartedBy', 'musicStartedByUid'
         ])
+      ) || (
+        // Any room participant can share/stop the room YouTube video.
+        isSignedIn()
+        && isNotBanned()
+        && exists(/databases/$(database)/documents/rooms/$(roomId)/audience/$(request.auth.uid))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'youtubeVideoId', 'youtubeStartedByUid', 'youtubeUpdatedAt'
+        ])
       );
 
       allow delete: if false;

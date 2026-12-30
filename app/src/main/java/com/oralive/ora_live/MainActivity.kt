@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.oralive.ora_live.data.AppLanguage
 import com.oralive.ora_live.data.AppLanguageHolder
 import com.oralive.ora_live.data.AppThemeMode
+import com.oralive.ora_live.data.FirebaseRoomRepository
 import com.oralive.ora_live.data.UserPreferences
 import com.oralive.ora_live.navigation.AuraNavGraph
 import com.oralive.ora_live.room.FloatingRoomBridge
@@ -27,8 +28,42 @@ import com.oralive.ora_live.ui.components.AuraBackground
 import com.oralive.ora_live.ui.components.AuraLogo
 import com.oralive.ora_live.ui.theme.OraLiveTheme
 import com.oralive.ora_live.ui.theme.isThemeDark
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+
+    private val presenceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var presenceJob: Job? = null
+
+    override fun onResume() {
+        super.onResume()
+        presenceJob?.cancel()
+        presenceJob = presenceScope.launch {
+            while (true) {
+                FirebaseRoomRepository.setMyOnlinePresence(applicationContext, true)
+                delay(60_000L)
+            }
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        presenceJob?.cancel()
+        presenceJob = null
+        presenceScope.launch {
+            FirebaseRoomRepository.setMyOnlinePresence(applicationContext, false)
+        }
+    }
+
+    override fun onDestroy() {
+        presenceJob?.cancel()
+        super.onDestroy()
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

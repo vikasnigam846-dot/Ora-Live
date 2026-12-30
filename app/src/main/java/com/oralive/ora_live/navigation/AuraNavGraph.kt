@@ -423,6 +423,20 @@ fun AuraNavGraph(
         AuraSignalingManager.publish("wallpaper_state", payload, roomId)
     }
 
+    fun publishYouTubeStateSignal(
+        roomId: String,
+        videoId: String,
+        startedByUid: String
+    ) {
+        if (roomId.isBlank()) return
+        val payload = JSONObject().apply {
+            put("roomId", roomId)
+            put("videoId", videoId.trim())
+            put("startedByUid", startedByUid.trim())
+        }
+        AuraSignalingManager.publish("youtube_state", payload, roomId)
+    }
+
     val activeRoomSession by roomController.session.collectAsState()
     val isSpeakerOn by roomController.isSpeakerOn.collectAsState()
     val speakerLevels by roomController.speakerLevels.collectAsState()
@@ -601,11 +615,27 @@ fun AuraNavGraph(
                         }
                     }
                 }
+                "youtube_state" -> {
+                    val p = event.payload
+                    val starterUid = p.optString("startedByUid")
+                    val senderNet = event.publisherId
+                    if (senderNet != myAuthUid && starterUid != myAuthUid) {
+                        val videoId = p.optString("videoId").trim()
+                        roomController.updateRoomYouTube(videoId, starterUid.ifBlank { senderNet })
+                    }
+                }
                 "state_request" -> {
                     val reqNet = event.payload.optString("requesterNetworkId")
                     if (reqNet.isNotBlank() && reqNet == myAuthUid) return@collect
                     roomController.publishMySeatStateIfSeated()
                     roomController.publishMyMicStateIfSeated()
+                    if (session.room.youtubeVideoId.isNotBlank()) {
+                        publishYouTubeStateSignal(
+                            roomId = session.room.id,
+                            videoId = session.room.youtubeVideoId,
+                            startedByUid = session.room.youtubeStartedByUid
+                        )
+                    }
                     val activeSong = musicPlayer.currentSong.value
                     if (activeSong != null && session.seatNumberOf(RoomController.LOCAL_USER_ID) != null) {
                         publishMusicStateSignal(
@@ -2654,30 +2684,40 @@ fun AuraNavGraph(
             }
 
             composable(Screen.Messages.route) {
-                val followedLiveContacts = remember(rooms, followedUserIds) {
-                    rooms
-                        .asSequence()
-                        .filter { room ->
-                            room.isLive && (
-                                (room.ownerId.isNotBlank() && followedUserIds.contains(room.ownerId)) ||
-                                (room.ownerUid.isNotBlank() && followedUserIds.contains(room.ownerUid))
-                            )
+                var followedProfiles by remember {
+                    mutableStateOf<List<com.oralive.ora_live.data.FollowedUserProfile>>(emptyList())
+                }
+                LaunchedEffect(followedUserIds) {
+                    while (true) {
+                        followedProfiles = FirebaseRoomRepository.fetchFollowedUserProfiles(context, followedUserIds)
+                        delay(20_000L)
+                    }
+                }
+                val followedLiveContacts = remember(followedProfiles, rooms) {
+                    val liveRoomByOwner = mutableMapOf<String, LiveRoom>()
+                    rooms.forEach { room ->
+                        if (room.isLive) {
+                            val ownerKey = room.ownerId.removePrefix("owner_").trim()
+                            if (ownerKey.isNotBlank()) liveRoomByOwner[ownerKey] = room
+                            if (room.ownerId.isNotBlank()) liveRoomByOwner[room.ownerId] = room
+                            if (room.ownerUid.isNotBlank()) liveRoomByOwner[room.ownerUid] = room
                         }
-                        .map { room ->
-                            val matchedId = when {
-                                room.ownerId.isNotBlank() && followedUserIds.contains(room.ownerId) -> room.ownerId
-                                else -> room.ownerUid
-                            }
-                            com.oralive.ora_live.ui.screens.FollowedLiveContact(
-                                userId = matchedId,
-                                name = room.hostName.ifBlank { room.name },
-                                avatarUrl = room.hostAvatarUrl,
-                                avatarIndex = room.hostAvatarIndex,
-                                roomId = room.id
-                            )
-                        }
-                        .distinctBy { it.userId }
-                        .toList()
+                    }
+                    followedProfiles.map { profile ->
+                        val keys = listOf(
+                            profile.userId,
+                            profile.userId.removePrefix("owner_"),
+                            profile.uid
+                        ).filter { it.isNotBlank() }
+                        val liveRoom = keys.firstNotNullOfOrNull { liveRoomByOwner[it] }
+                        com.oralive.ora_live.ui.screens.FollowedLiveContact(
+                            userId = profile.userId,
+                            name = profile.name,
+                            avatarUrl = profile.avatarUrl,
+                            isOnline = profile.isOnline || liveRoom != null,
+                            roomId = liveRoom?.id.orEmpty()
+                        )
+                    }
                 }
                 MessagesScreen(
                     threads = allChatThreads,
@@ -3544,6 +3584,24 @@ fun AuraNavGraph(
                                 ),
                                 Toast.LENGTH_SHORT
                             ).show()
+                        }
+                    },
+                    onYouTubeVideoChange = { videoId ->
+                        val clean = videoId.trim()
+                        val starter = AuthManager.currentAuthUid()
+                        roomController.updateRoomYouTube(clean, starter)
+                        publishYouTubeStateSignal(
+                            roomId = session.room.id,
+                            videoId = clean,
+                            startedByUid = starter
+                        )
+                        coroutineScope.launch(Dispatchers.IO) {
+                            FirebaseRoomRepository.setRoomYouTubeState(
+                                context = context,
+                                roomId = session.room.id,
+                                videoId = clean,
+                                startedByUid = starter
+                            )
                         }
                     },
                     pendingMentionName = pendingRoomMentionName,

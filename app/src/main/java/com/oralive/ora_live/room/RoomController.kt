@@ -1721,7 +1721,10 @@ class RoomController(
         val current = _session.value ?: return
         if (current.room.id != remoteRoom.id) return
         val nextRoom = current.room.copy(
-            wallpaperUrl = remoteRoom.wallpaperUrl
+            wallpaperUrl = remoteRoom.wallpaperUrl,
+            youtubeVideoId = remoteRoom.youtubeVideoId,
+            youtubeStartedByUid = remoteRoom.youtubeStartedByUid,
+            youtubeUpdatedAt = remoteRoom.youtubeUpdatedAt
         )
         if (nextRoom == current.room) return
         _session.value = current.copy(room = nextRoom)
@@ -1730,6 +1733,18 @@ class RoomController(
     fun updateRoomWallpaper(wallpaperUrl: String): LiveRoom? {
         val current = _session.value ?: return null
         val updatedRoom = current.room.copy(wallpaperUrl = wallpaperUrl)
+        _session.value = current.copy(room = updatedRoom)
+        return updatedRoom
+    }
+
+    fun updateRoomYouTube(videoId: String, startedByUid: String = ""): LiveRoom? {
+        val current = _session.value ?: return null
+        val clean = videoId.trim()
+        val updatedRoom = current.room.copy(
+            youtubeVideoId = clean,
+            youtubeStartedByUid = if (clean.isBlank()) "" else startedByUid.trim(),
+            youtubeUpdatedAt = System.currentTimeMillis()
+        )
         _session.value = current.copy(room = updatedRoom)
         return updatedRoom
     }

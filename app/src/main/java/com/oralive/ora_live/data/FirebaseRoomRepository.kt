@@ -82,6 +82,15 @@ data class RoomPresenceParticipant(
     val lastSeenAt: Long = 0L
 )
 
+data class FollowedUserProfile(
+    val userId: String,
+    val uid: String = "",
+    val name: String = "Ora User",
+    val avatarUrl: String = "",
+    val isOnline: Boolean = false,
+    val lastSeenAt: Long = 0L
+)
+
 data class LiveRoomRealtimeSnapshot(
     val roomId: String,
     val isLive: Boolean,
@@ -2432,6 +2441,100 @@ object FirebaseRoomRepository {
         }
     }
 
+    suspend fun setRoomYouTubeState(
+        context: Context,
+        roomId: String,
+        videoId: String,
+        startedByUid: String = ""
+    ) {
+        val fs = getFirestore(context) ?: return
+        if (roomId.isBlank()) return
+        try {
+            fs.collection(COL_ROOMS).document(roomId).update(
+                mapOf(
+                    "youtubeVideoId" to videoId.trim(),
+                    "youtubeStartedByUid" to startedByUid.trim(),
+                    "youtubeUpdatedAt" to System.currentTimeMillis()
+                )
+            ).await()
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Marks the current signed-in user online/offline for followed-user presence. */
+    suspend fun setMyOnlinePresence(context: Context, online: Boolean) {
+        val fs = getFirestore(context) ?: return
+        val authUid = currentAuthUid()
+        if (authUid.isBlank()) return
+        try {
+            fs.collection(COL_USERS).document(authUid).update(
+                mapOf(
+                    "isOnline" to online,
+                    "lastSeenAt" to System.currentTimeMillis()
+                )
+            ).await()
+        } catch (_: Exception) {
+        }
+    }
+
+    suspend fun fetchFollowedUserProfiles(
+        context: Context,
+        userIds: Collection<String>
+    ): List<FollowedUserProfile> {
+        val fs = getFirestore(context) ?: return emptyList()
+        val cleanIds = userIds.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (cleanIds.isEmpty()) return emptyList()
+        val now = System.currentTimeMillis()
+        val staleMs = 3 * 60 * 1000L
+        val out = mutableListOf<FollowedUserProfile>()
+        for (rawId in cleanIds) {
+            try {
+                val normalized = rawId.removePrefix("owner_").removePrefix("uid_").trim()
+                var doc: com.google.firebase.firestore.DocumentSnapshot? = null
+                val candidates = listOf(rawId, normalized).filter { it.isNotBlank() }.distinct()
+                for (candidate in candidates) {
+                    val direct = fs.collection(COL_USERS).document(candidate).get().await()
+                    if (direct.exists()) {
+                        doc = direct
+                        break
+                    }
+                    val numeric = candidate.toLongOrNull()
+                    val found = if (numeric != null) {
+                        fs.collection(COL_USERS)
+                            .whereEqualTo("uid", numeric).limit(1).get().await()
+                            .documents.firstOrNull()
+                    } else {
+                        fs.collection(COL_USERS)
+                            .whereEqualTo("googleUid", candidate).limit(1).get().await()
+                            .documents.firstOrNull()
+                    }
+                    if (found != null) {
+                        doc = found
+                        break
+                    }
+                }
+                if (doc == null || !doc.exists()) continue
+                val name = doc.getString("name").orEmpty().ifBlank { "Ora User" }
+                val photo = doc.getString("photo").orEmpty()
+                val numericUid = doc.getLong("uid")?.toString()
+                    ?: doc.getString("uidString").orEmpty()
+                val lastSeen = doc.getLong("lastSeenAt") ?: 0L
+                val isOnlineFlag = doc.getBoolean("isOnline") ?: false
+                val online = isOnlineFlag && (lastSeen <= 0L || now - lastSeen <= staleMs)
+                out += FollowedUserProfile(
+                    userId = doc.id,
+                    uid = numericUid,
+                    name = name,
+                    avatarUrl = photo,
+                    isOnline = online,
+                    lastSeenAt = lastSeen
+                )
+            } catch (_: Exception) {
+            }
+        }
+        return out
+    }
+
     suspend fun fetchSnapshot(
         context: Context,
         ownerUid: String,
@@ -2601,6 +2704,9 @@ object FirebaseRoomRepository {
             musicStartedBy = doc.getString("musicStartedBy").orEmpty(),
             musicStartedByUid = doc.getString("musicStartedByUid").orEmpty(),
             wallpaperUrl = doc.getString("wallpaperUrl").orEmpty(),
+            youtubeVideoId = doc.getString("youtubeVideoId").orEmpty(),
+            youtubeStartedByUid = doc.getString("youtubeStartedByUid").orEmpty(),
+            youtubeUpdatedAt = doc.getLong("youtubeUpdatedAt") ?: 0L,
             memberCount = memberCount,
             createdAt = doc.getLong("createdAt") ?: 0L,
             giftScoreTotal = statDoc?.getLong("giftScoreTotal") ?: 0L,

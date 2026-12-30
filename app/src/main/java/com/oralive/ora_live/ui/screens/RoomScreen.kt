@@ -294,6 +294,7 @@ fun RoomScreen(
     onLeaveRoom: () -> Unit,
     onClearRoomChat: () -> Unit = {},
     onSelectWallpaper: (String) -> Unit = {},
+    onYouTubeVideoChange: (String) -> Unit = {},
     ownedWallpaperIds: Set<String> = emptySet(),
     myDiamonds: Int = 0,
     onBuyWallpaper: (RoomWallpaper) -> Unit = {},
@@ -341,8 +342,17 @@ fun RoomScreen(
     var youtubeSearchQuery by remember { mutableStateOf("") }
     var youtubeSearchUrl by remember { mutableStateOf("https://m.youtube.com/") }
     var youtubeSheetMode by remember { mutableStateOf("link") } // link | search
-    var playingYouTubeId by remember { mutableStateOf<String?>(null) }
+    var playingYouTubeId by remember { mutableStateOf<String?>(session.room.youtubeVideoId.takeIf { it.isNotBlank() }) }
     var youtubeWindowMode by remember { mutableStateOf(YouTubeWindowMode.FLOATING) }
+    val setSharedYouTubeVideo: (String?) -> Unit = { id ->
+        val clean = id?.trim().orEmpty()
+        playingYouTubeId = clean.takeIf { it.isNotBlank() }
+        if (clean.isBlank()) {
+            youtubeInput = ""
+            youtubeWindowMode = YouTubeWindowMode.FLOATING
+        }
+        onYouTubeVideoChange(clean)
+    }
     var showAudienceSheet by remember { mutableStateOf(false) }
     var showHeaderInfoSheet by remember { mutableStateOf(false) }
     var showMinimizeConfirm by remember { mutableStateOf(false) }
@@ -352,14 +362,23 @@ fun RoomScreen(
     var giftButtonCenterInRoot by remember { mutableStateOf<Offset?>(null) }
     val seatCentersInRoot = remember { mutableStateMapOf<Int, Offset>() }
 
+    LaunchedEffect(session.room.youtubeVideoId, session.room.youtubeUpdatedAt) {
+        val remoteId = session.room.youtubeVideoId.trim()
+        if (remoteId.isNotBlank()) {
+            if (playingYouTubeId != remoteId) playingYouTubeId = remoteId
+        } else if (session.room.youtubeUpdatedAt > 0L && playingYouTubeId != null) {
+            playingYouTubeId = null
+            youtubeWindowMode = YouTubeWindowMode.FLOATING
+        }
+    }
+
     BackHandler {
         when {
             playingYouTubeId != null && youtubeWindowMode == YouTubeWindowMode.FRONT_EXPANDED -> {
                 youtubeWindowMode = YouTubeWindowMode.FLOATING
             }
             playingYouTubeId != null -> {
-                playingYouTubeId = null
-                youtubeWindowMode = YouTubeWindowMode.FLOATING
+                setSharedYouTubeVideo(null)
             }
             showYouTubeSheet -> {
                 showYouTubeSheet = false
@@ -1417,8 +1436,7 @@ fun RoomScreen(
                 mode = youtubeWindowMode,
                 onModeChange = { youtubeWindowMode = it },
                 onClose = {
-                    playingYouTubeId = null
-                    youtubeWindowMode = YouTubeWindowMode.FLOATING
+                    setSharedYouTubeVideo(null)
                 }
             )
         }
@@ -1483,6 +1501,7 @@ fun RoomScreen(
                                 val id = extractYouTubeVideoId(youtubeInput)
                                 if (id != null) {
                                     playingYouTubeId = id
+                                    onYouTubeVideoChange(id)
                                     youtubeWindowMode = YouTubeWindowMode.FLOATING
                                     showYouTubeSheet = false
                                 } else {
@@ -1492,7 +1511,7 @@ fun RoomScreen(
                         ) { Text("Play") }
                         TextButton(onClick = { showYouTubeSheet = false }) { Text("Cancel") }
                         if (playingYouTubeId != null) {
-                            TextButton(onClick = { playingYouTubeId = null; youtubeInput = "" }) { Text("Stop") }
+                            TextButton(onClick = { setSharedYouTubeVideo(null); youtubeInput = "" }) { Text("Stop") }
                         }
                     }
                 } else {
@@ -1517,7 +1536,7 @@ fun RoomScreen(
                         ) { Text("Search") }
                         TextButton(onClick = { showYouTubeSheet = false }) { Text("Cancel") }
                         if (playingYouTubeId != null) {
-                            TextButton(onClick = { playingYouTubeId = null }) { Text("Stop") }
+                            TextButton(onClick = { setSharedYouTubeVideo(null) }) { Text("Stop") }
                         }
                     }
                     Spacer(modifier = Modifier.height(10.dp))
@@ -1556,6 +1575,7 @@ fun RoomScreen(
                                             val vid = extractYouTubeVideoId(url)
                                             if (vid != null && (url.contains("/watch") || url.contains("youtu.be/") || url.contains("/shorts/") || url.contains("/live/"))) {
                                                 playingYouTubeId = vid
+                                                onYouTubeVideoChange(vid)
                                                 youtubeWindowMode = YouTubeWindowMode.FLOATING
                                                 showYouTubeSheet = false
                                                 return true
@@ -1569,6 +1589,7 @@ fun RoomScreen(
                                             val vid = extractYouTubeVideoId(u)
                                             if (vid != null && (u.contains("/watch") || u.contains("youtu.be/") || u.contains("/shorts/") || u.contains("/live/"))) {
                                                 playingYouTubeId = vid
+                                                onYouTubeVideoChange(vid)
                                                 youtubeWindowMode = YouTubeWindowMode.FLOATING
                                                 showYouTubeSheet = false
                                                 return true
@@ -1585,6 +1606,7 @@ fun RoomScreen(
                                             val vid = extractYouTubeVideoId(u)
                                             if (vid != null && (u.contains("/watch") || u.contains("youtu.be/") || u.contains("/shorts/") || u.contains("/live/"))) {
                                                 playingYouTubeId = vid
+                                                onYouTubeVideoChange(vid)
                                                 youtubeWindowMode = YouTubeWindowMode.FLOATING
                                                 showYouTubeSheet = false
                                             }

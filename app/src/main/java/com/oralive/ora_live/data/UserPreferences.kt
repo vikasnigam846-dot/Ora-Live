@@ -1943,6 +1943,9 @@ class UserPreferences(private val context: Context) {
                     put("isPrivateRoom", r.isPrivateRoom)
                     put("hostFrameId", r.hostFrameId ?: "")
                     put("wallpaperUrl", r.wallpaperUrl)
+                    put("youtubeVideoId", r.youtubeVideoId)
+                    put("youtubeStartedByUid", r.youtubeStartedByUid)
+                    put("youtubeUpdatedAt", r.youtubeUpdatedAt)
                     put("giftScoreTotal", r.giftScoreTotal)
                     put("giftScoreToday", r.giftScoreToday)
                     put("giftScoreWeek", r.giftScoreWeek)
@@ -1990,6 +1993,9 @@ class UserPreferences(private val context: Context) {
                             isPrivateRoom = o.optBoolean("isPrivateRoom", false),
                             hostFrameId = o.optString("hostFrameId", "").ifBlank { null },
                             wallpaperUrl = o.optString("wallpaperUrl", ""),
+                            youtubeVideoId = o.optString("youtubeVideoId", ""),
+                            youtubeStartedByUid = o.optString("youtubeStartedByUid", ""),
+                            youtubeUpdatedAt = o.optLong("youtubeUpdatedAt", 0L),
                             giftScoreTotal = o.optLong("giftScoreTotal", 0L),
                             giftScoreToday = o.optLong("giftScoreToday", 0L),
                             giftScoreWeek = o.optLong("giftScoreWeek", 0L),
