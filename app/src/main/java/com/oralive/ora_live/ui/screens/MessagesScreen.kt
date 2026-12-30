@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,15 +67,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.oralive.ora_live.data.ChatThread
-
-data class FollowedLiveContact(
-    val userId: String,
-    val name: String,
-    val avatarUrl: String = "",
-    val avatarIndex: Int = 0,
-    val roomId: String = "",
-    val isOnline: Boolean = true
-)
 import com.oralive.ora_live.data.ProfileStoreData
 import com.oralive.ora_live.data.appStr
 import com.oralive.ora_live.ui.components.AuraBackground
@@ -87,6 +79,15 @@ import com.oralive.ora_live.ui.theme.AuraPink
 import com.oralive.ora_live.ui.theme.AuraPrimaryBrush
 import com.oralive.ora_live.ui.theme.AuraPurple
 import com.oralive.ora_live.ui.theme.AuraTheme
+
+data class FollowedLiveContact(
+    val userId: String,
+    val name: String,
+    val avatarUrl: String = "",
+    val avatarIndex: Int = 0,
+    val roomId: String = "",
+    val isOnline: Boolean = true
+)
 
 @Composable
 fun MessagesScreen(
