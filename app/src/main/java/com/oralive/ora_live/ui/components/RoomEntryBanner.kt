@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -138,20 +136,20 @@ fun RoomEntryBanner(
         )
 
         val bannerMaxWidth = maxWidth * 0.94f
-        val textColMaxWidth = (bannerMaxWidth - 110.dp).coerceAtLeast(110.dp)
+        var svgaAspectRatio by remember(event.id, customPattiUrl) { mutableStateOf<Float?>(null) }
+        val customPattiHeight = remember(bannerMaxWidth, svgaAspectRatio) {
+            val ratio = svgaAspectRatio
+            if (ratio != null && ratio > 0f) {
+                (bannerMaxWidth / ratio).coerceIn(60.dp, 110.dp)
+            } else {
+                64.dp
+            }
+        }
 
         Surface(
             modifier = Modifier
-                .align(if (hasCustomPatti) Alignment.CenterStart else Alignment.Center)
-                .then(
-                    if (hasCustomPatti) {
-                        Modifier
-                            .wrapContentWidth()
-                            .widthIn(min = 210.dp, max = bannerMaxWidth)
-                    } else {
-                        Modifier.fillMaxWidth(0.94f)
-                    }
-                )
+                .align(Alignment.Center)
+                .fillMaxWidth(0.94f)
                 .offset { IntOffset(x = xPx, y = 0) },
             shape = if (hasCustomPatti) RectangleShape else RoundedCornerShape(50.dp),
             color = Color.Transparent,
@@ -160,8 +158,8 @@ fun RoomEntryBanner(
         ) {
             Box(
                 modifier = Modifier
-                    .then(if (hasCustomPatti) Modifier.wrapContentWidth() else Modifier.fillMaxWidth())
-                    .heightIn(min = if (hasCustomPatti) 64.dp else 54.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = if (hasCustomPatti) customPattiHeight else 54.dp)
                     .then(
                         if (hasCustomPatti) {
                             Modifier
@@ -175,25 +173,23 @@ fun RoomEntryBanner(
                     EntryPattiBackgroundLayer(
                         pattiUrl = customPattiUrl,
                         contentDescription = entryEffectItem?.name ?: "Entry Patti",
-                        modifier = Modifier.matchParentSize(),
-                        loadingFallback = {
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .background(defaultBgBrush, RoundedCornerShape(50.dp))
-                            )
-                        }
+                        onVideoSize = { w, h ->
+                            if (w > 0f && h > 0f) {
+                                svgaAspectRatio = w / h
+                            }
+                        },
+                        modifier = Modifier.matchParentSize()
                     )
                 }
 
                 Row(
                     modifier = Modifier
-                        .then(if (hasCustomPatti) Modifier.wrapContentWidth() else Modifier.fillMaxWidth())
+                        .fillMaxWidth()
                         .padding(
                             start = if (hasCustomPatti) 18.dp else 8.dp,
-                            end = if (hasCustomPatti) 30.dp else 14.dp,
-                            top = if (hasCustomPatti) 8.dp else 5.dp,
-                            bottom = if (hasCustomPatti) 8.dp else 5.dp
+                            end = if (hasCustomPatti) 26.dp else 14.dp,
+                            top = if (hasCustomPatti) 6.dp else 5.dp,
+                            bottom = if (hasCustomPatti) 6.dp else 5.dp
                         ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -201,21 +197,17 @@ fun RoomEntryBanner(
                         name = event.userName,
                         avatarIndex = event.avatarIndex,
                         svgaSource = frameAsset,
-                        size = if (hasCustomPatti) 42.dp else 44.dp,
+                        size = 42.dp,
                         frameColors = frameColors,
                         photoBorderWidth = 1.4.dp,
                         photoBorderColor = Color(0xFFF6E27A),
                         avatarUrl = event.avatarUrl
                     )
 
-                    Spacer(modifier = Modifier.width(if (hasCustomPatti) 10.dp else 8.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
 
                     Column(
-                        modifier = if (hasCustomPatti) {
-                            Modifier.widthIn(max = textColMaxWidth)
-                        } else {
-                            Modifier.weight(1f)
-                        },
+                        modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
                         Row(
@@ -232,11 +224,7 @@ fun RoomEntryBanner(
                                 ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = if (hasCustomPatti) {
-                                    Modifier.widthIn(max = (textColMaxWidth - 44.dp).coerceAtLeast(80.dp))
-                                } else {
-                                    Modifier.weight(1f, fill = false)
-                                }
+                                modifier = Modifier.weight(1f, fill = false)
                             )
                             if (event.vipLevel >= 1) {
                                 Box(

@@ -204,11 +204,13 @@ fun SvgaFrameView(
     loops: Int = 0,
     scaleType: ImageView.ScaleType = ImageView.ScaleType.FIT_CENTER,
     onFinished: (() -> Unit)? = null,
-    onError: ((failedSource: String) -> Unit)? = null
+    onError: ((failedSource: String) -> Unit)? = null,
+    onVideoSize: ((widthPx: Float, heightPx: Float) -> Unit)? = null
 ) {
     val cleanSource = svgaSource?.trim().orEmpty()
     val latestOnFinished by rememberUpdatedState(onFinished)
     val latestOnError by rememberUpdatedState(onError)
+    val latestOnVideoSize by rememberUpdatedState(onVideoSize)
 
     if (cleanSource.isEmpty()) {
         DisposableEffect(Unit) {
@@ -244,6 +246,11 @@ fun SvgaFrameView(
                 mainHandler.post {
                     if (!isCancelled) {
                         videoEntity = videoItem
+                        val vw = videoItem.videoSize.width.toFloat()
+                        val vh = videoItem.videoSize.height.toFloat()
+                        if (vw > 0f && vh > 0f) {
+                            latestOnVideoSize?.invoke(vw, vh)
+                        }
                     }
                 }
             }

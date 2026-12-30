@@ -505,7 +505,7 @@ fun RoomScreen(
         }
     }
 
-    var chatAreaTopOffsetPx by remember { mutableStateOf<Int?>(null) }
+    var headerPillBottomOffsetPx by remember { mutableStateOf<Int?>(null) }
 
     Box(
         modifier = Modifier
@@ -570,7 +570,14 @@ fun RoomScreen(
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { coords ->
+                            val bottomRelY = (coords.positionInRoot().y + coords.size.height - rootOriginInRoot.y).roundToInt()
+                            if (bottomRelY >= 0 && headerPillBottomOffsetPx != bottomRelY) {
+                                headerPillBottomOffsetPx = bottomRelY
+                            }
+                        },
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -731,7 +738,14 @@ fun RoomScreen(
                 val isPlayingNow = if (currentSong != null) isMusicPlaying else room.isMusicActive
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { coords ->
+                            val bottomRelY = (coords.positionInRoot().y + coords.size.height - rootOriginInRoot.y).roundToInt()
+                            if (bottomRelY >= 0 && headerPillBottomOffsetPx != bottomRelY) {
+                                headerPillBottomOffsetPx = bottomRelY
+                            }
+                        },
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -899,17 +913,11 @@ fun RoomScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Transparent Room Chat below seats and above footer icons (with sliding Entry Show banner)
+                // Transparent Room Chat below seats and above footer icons
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .onGloballyPositioned { coords ->
-                            val relY = (coords.positionInRoot().y - rootOriginInRoot.y).roundToInt()
-                            if (relY >= 0 && chatAreaTopOffsetPx != relY) {
-                                chatAreaTopOffsetPx = relY
-                            }
-                        }
                 ) {
                     LazyColumn(
                         state = chatListState,
@@ -1381,24 +1389,26 @@ fun RoomScreen(
             }
         }
 
-        // Single sliding "enters in this room" patti overlaid directly over the Room Chat entrance.
+        // Single sliding "enters in this room" patti overlaid below the Room Name pill and above Seats.
         val activeEntryBanner = session.entryBannerQueue.firstOrNull()
         if (activeEntryBanner != null) {
-            val chatTopPx = chatAreaTopOffsetPx
+            val headerBottomPx = headerPillBottomOffsetPx
             RoomEntryBanner(
                 event = activeEntryBanner,
                 onFinished = onConsumeEntryBanner,
-                modifier = if (chatTopPx != null) {
+                modifier = if (headerBottomPx != null) {
+                    val gapPx = with(density) { 4.dp.roundToPx() }
                     Modifier
                         .align(Alignment.TopCenter)
                         .padding(horizontal = 12.dp)
-                        .offset { IntOffset(x = 0, y = chatTopPx) }
+                        .offset { IntOffset(x = 0, y = headerBottomPx + gapPx) }
                         .zIndex(35f)
                 } else {
                     Modifier
-                        .align(Alignment.Center)
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
                         .padding(horizontal = 12.dp)
-                        .padding(top = 96.dp)
+                        .padding(top = 58.dp)
                         .zIndex(35f)
                 }
             )
@@ -1823,7 +1833,14 @@ fun RoomScreen(
                     .padding(horizontal = 18.dp, vertical = 8.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { coords ->
+                            val bottomRelY = (coords.positionInRoot().y + coords.size.height - rootOriginInRoot.y).roundToInt()
+                            if (bottomRelY >= 0 && headerPillBottomOffsetPx != bottomRelY) {
+                                headerPillBottomOffsetPx = bottomRelY
+                            }
+                        },
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {

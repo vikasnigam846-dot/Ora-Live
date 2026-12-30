@@ -205,17 +205,18 @@ fun ChatBubbleBackgroundLayer(
 
 /**
  * Shared R2 Entry Patti background renderer for sliding room entry banners:
- * - `.svga` plays animated SVGA stretched via `SvgaFrameView`.
- * - `.gif` renders animated GIF via Coil `ImageDecoderDecoder`/`GifDecoder`.
+ * - `.svga` renders animated SVGA with aspect-preserving `FIT_CENTER` (never `FIT_XY` squashed).
+ * - `.gif` renders animated GIF via Coil `ImageDecoderDecoder`/`GifDecoder` with `ContentScale.Fit`.
  * - `.9.png` renders via native Android `NinePatch`.
- * - `.svg` / `.png` / `.webp` / `.jpg` rasterize if SVG and stretch seamlessly with Auto 9-Slice
- *   so left/right decorative crests stay crisp while the middle pill stretches cleanly.
+ * - `.svg` / `.png` / `.webp` / `.jpg` rasterize if SVG and render via Auto 9-Slice
+ *   so left/right decorative crests stay crisp while only the middle strip expands cleanly.
  */
 @Composable
 fun EntryPattiBackgroundLayer(
     pattiUrl: String,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    onVideoSize: ((Float, Float) -> Unit)? = null,
     loadingFallback: @Composable () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -227,7 +228,8 @@ fun EntryPattiBackgroundLayer(
             SvgaFrameView(
                 svgaSource = cleanUrl,
                 loops = 0,
-                scaleType = ImageView.ScaleType.FIT_XY,
+                scaleType = ImageView.ScaleType.FIT_CENTER,
+                onVideoSize = onVideoSize,
                 modifier = modifier
             )
         }
@@ -237,7 +239,7 @@ fun EntryPattiBackgroundLayer(
                 model = cleanUrl,
                 imageLoader = remember(context) { AuraFrameImageLoader.get(context) },
                 contentDescription = contentDescription,
-                contentScale = ContentScale.FillBounds,
+                contentScale = ContentScale.Fit,
                 modifier = modifier
             )
         }
@@ -265,7 +267,7 @@ fun EntryPattiBackgroundLayer(
                         model = cleanUrl,
                         imageLoader = remember(context) { AuraFrameImageLoader.get(context) },
                         contentDescription = contentDescription,
-                        contentScale = ContentScale.FillBounds,
+                        contentScale = ContentScale.Fit,
                         modifier = modifier
                     )
                 } else {
