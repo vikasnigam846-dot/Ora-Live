@@ -342,11 +342,20 @@ fun RoomScreen(
     val seatCentersInRoot = remember { mutableStateMapOf<Int, Offset>() }
 
     BackHandler {
-        if (showChatInput) {
-            showChatInput = false
-            keyboardController?.hide()
-        } else {
-            showMinimizeConfirm = true
+        when {
+            playingYouTubeId != null -> {
+                playingYouTubeId = null
+            }
+            showYouTubeSheet -> {
+                showYouTubeSheet = false
+            }
+            showChatInput -> {
+                showChatInput = false
+                keyboardController?.hide()
+            }
+            else -> {
+                showMinimizeConfirm = true
+            }
         }
     }
 
@@ -3712,6 +3721,7 @@ private fun RoomYouTubePlayerOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.55f))
+            .clickable(enabled = true, indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { }
             .zIndex(40f)
             .padding(horizontal = 12.dp, vertical = 80.dp),
         contentAlignment = Alignment.TopCenter
