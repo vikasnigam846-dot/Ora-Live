@@ -2694,6 +2694,21 @@ object FirebaseRoomRepository {
         } catch (_: Exception) {
         }
 
+        // Keep room marked LIVE while anyone is present (matches audience-member room rule).
+        runCatching {
+            val prevCount = lastRoomLiveStateByRoom[roomId]?.second ?: 0
+            val liveCount = maxOf(1, prevCount)
+            logWrite("joinRoomPresence.markLive", "$COL_ROOMS/$roomId")
+            roomRef.update(
+                mapOf(
+                    "isLive" to true,
+                    "liveAudienceCount" to liveCount
+                )
+            ).await()
+            lastRoomLiveStateByRoom[roomId] = true to liveCount
+            lastRoomPayloadHashByRoom.remove(roomId)
+        }
+
         // Owner auto-seat on Seat 1 is written once by RoomController (or here without
         // an extra read when owner has no seat yet); no re-read of the whole room.
         if (participant.role == RoomRole.OWNER) {
@@ -2732,9 +2747,8 @@ object FirebaseRoomRepository {
         val fs = getFirestore(context)
         val roomRef = fs?.collection(COL_ROOMS)?.document(roomId)
         if (roomRef != null) {
-            // Only delete our own known docs — no full audience/seat collection scans.
-            logWrite("leaveRoomPresence.audience", "$COL_ROOMS/$roomId/$SUB_AUDIENCE/$networkId")
-            runCatching { roomRef.collection(SUB_AUDIENCE).document(networkId).delete().await() }
+            // Free our seat first (so emptiness check is accurate), but keep our audience doc
+            // until after the offline mark — room rules require audience presence for that update.
             if (seatedNumber != null && seatedNumber > 0) {
                 logWrite("leaveRoomPresence.seat", "$COL_ROOMS/$roomId/$SUB_SEATS/$seatedNumber")
                 runCatching {
@@ -2750,7 +2764,33 @@ object FirebaseRoomRepository {
                     ).await()
                 }
             }
-            // Room is marked OFF only by the room owner when they intentionally close it.
+
+            // Mark room offline when nobody else is left (last occupant leaving).
+            runCatching {
+                val audienceDocs = roomRef.collection(SUB_AUDIENCE).get().await().documents
+                val othersInAudience = audienceDocs.any { it.id != networkId }
+                val seatsSnap = roomRef.collection(SUB_SEATS).get().await()
+                val hasSeatedOccupant = seatsSnap.documents.any { doc ->
+                    val occ = doc.getString("occupantUid").orEmpty()
+                    occ.isNotBlank() && occ != networkId
+                }
+                if (!othersInAudience && !hasSeatedOccupant) {
+                    logWrite("leaveRoomPresence.markOffline", "$COL_ROOMS/$roomId")
+                    // Only isLive + liveAudienceCount (matches audience-member room rule).
+                    roomRef.update(
+                        mapOf(
+                            "isLive" to false,
+                            "liveAudienceCount" to 0
+                        )
+                    ).await()
+                    lastRoomLiveStateByRoom[roomId] = false to 0
+                    lastRoomPayloadHashByRoom.remove(roomId)
+                }
+            }
+
+            // Now remove our own audience presence.
+            logWrite("leaveRoomPresence.audience", "$COL_ROOMS/$roomId/$SUB_AUDIENCE/$networkId")
+            runCatching { roomRef.collection(SUB_AUDIENCE).document(networkId).delete().await() }
         }
         try {
             val db = getDatabase(context) ?: return
