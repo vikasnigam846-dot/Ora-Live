@@ -37,6 +37,9 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -331,6 +334,9 @@ fun RoomScreen(
     var showWallpaperSheet by remember { mutableStateOf(false) }
     var showYouTubeSheet by remember { mutableStateOf(false) }
     var youtubeInput by remember { mutableStateOf("") }
+    var youtubeSearchQuery by remember { mutableStateOf("") }
+    var youtubeSearchUrl by remember { mutableStateOf("https://m.youtube.com/") }
+    var youtubeSheetMode by remember { mutableStateOf("link") } // link | search
     var playingYouTubeId by remember { mutableStateOf<String?>(null) }
     var showAudienceSheet by remember { mutableStateOf(false) }
     var showHeaderInfoSheet by remember { mutableStateOf(false) }
@@ -1379,9 +1385,10 @@ fun RoomScreen(
     }
 
     if (showYouTubeSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { showYouTubeSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            sheetState = sheetState,
             containerColor = colors.surface,
             contentColor = colors.textPrimary
         ) {
@@ -1389,7 +1396,7 @@ fun RoomScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 18.dp, vertical = 14.dp)
+                    .padding(horizontal = 18.dp, vertical = 10.dp)
             ) {
                 Text(
                     text = "YouTube",
@@ -1398,29 +1405,167 @@ fun RoomScreen(
                     fontWeight = FontWeight.ExtraBold
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = youtubeInput,
-                    onValueChange = { youtubeInput = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Paste YouTube link or video ID") },
-                    singleLine = true
-                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val linkSelected = youtubeSheetMode == "link"
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (linkSelected) colors.gold.copy(alpha = 0.2f) else colors.surfaceAlt)
+                            .border(1.dp, if (linkSelected) colors.gold else colors.cardBorder, RoundedCornerShape(10.dp))
+                            .clickable { youtubeSheetMode = "link" }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) { Text("Link", color = colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (!linkSelected) colors.gold.copy(alpha = 0.2f) else colors.surfaceAlt)
+                            .border(1.dp, if (!linkSelected) colors.gold else colors.cardBorder, RoundedCornerShape(10.dp))
+                            .clickable { youtubeSheetMode = "search" }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) { Text("Search", color = colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                }
+
                 Spacer(modifier = Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    androidx.compose.material3.Button(
-                        onClick = {
-                            val id = extractYouTubeVideoId(youtubeInput)
-                            if (id != null) {
-                                playingYouTubeId = id
-                                showYouTubeSheet = false
-                            } else {
-                                Toast.makeText(context, "Invalid YouTube link", Toast.LENGTH_SHORT).show()
+
+                if (youtubeSheetMode == "link") {
+                    OutlinedTextField(
+                        value = youtubeInput,
+                        onValueChange = { youtubeInput = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Paste YouTube link or video ID") },
+                        singleLine = true
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Button(
+                            onClick = {
+                                val id = extractYouTubeVideoId(youtubeInput)
+                                if (id != null) {
+                                    playingYouTubeId = id
+                                    showYouTubeSheet = false
+                                } else {
+                                    Toast.makeText(context, "Invalid YouTube link", Toast.LENGTH_SHORT).show()
+                                }
                             }
+                        ) { Text("Play") }
+                        TextButton(onClick = { showYouTubeSheet = false }) { Text("Cancel") }
+                        if (playingYouTubeId != null) {
+                            TextButton(onClick = { playingYouTubeId = null; youtubeInput = "" }) { Text("Stop") }
                         }
-                    ) { Text("Play") }
-                    TextButton(onClick = { showYouTubeSheet = false }) { Text("Cancel") }
-                    if (playingYouTubeId != null) {
-                        TextButton(onClick = { playingYouTubeId = null; youtubeInput = "" }) { Text("Stop") }
+                    }
+                } else {
+                    OutlinedTextField(
+                        value = youtubeSearchQuery,
+                        onValueChange = { youtubeSearchQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Search YouTube...") },
+                        singleLine = true
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Button(
+                            onClick = {
+                                val q = youtubeSearchQuery.trim()
+                                youtubeSearchUrl = if (q.isBlank()) {
+                                    "https://m.youtube.com/"
+                                } else {
+                                    "https://m.youtube.com/results?search_query=" + android.net.Uri.encode(q)
+                                }
+                            }
+                        ) { Text("Search") }
+                        TextButton(onClick = { showYouTubeSheet = false }) { Text("Cancel") }
+                        if (playingYouTubeId != null) {
+                            TextButton(onClick = { playingYouTubeId = null }) { Text("Stop") }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Search karke video kholo — video select hote hi room me play ho jayega.",
+                        color = colors.textSecondary,
+                        fontSize = 11.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(340.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(1.dp, colors.cardBorder, RoundedCornerShape(12.dp))
+                    ) {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { ctx ->
+                                android.webkit.WebView(ctx).apply {
+                                    layoutParams = android.view.ViewGroup.LayoutParams(
+                                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                                    )
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    settings.loadsImagesAutomatically = true
+                                    settings.mediaPlaybackRequiresUserGesture = false
+                                    webChromeClient = android.webkit.WebChromeClient()
+                                    webViewClient = object : android.webkit.WebViewClient() {
+                                        override fun shouldOverrideUrlLoading(
+                                            view: android.webkit.WebView?,
+                                            request: android.webkit.WebResourceRequest?
+                                        ): Boolean {
+                                            val url = request?.url?.toString().orEmpty()
+                                            val vid = extractYouTubeVideoId(url)
+                                            if (vid != null && (url.contains("/watch") || url.contains("youtu.be/") || url.contains("/shorts/") || url.contains("/live/"))) {
+                                                playingYouTubeId = vid
+                                                showYouTubeSheet = false
+                                                return true
+                                            }
+                                            return false
+                                        }
+
+                                        @Deprecated("Deprecated in Java")
+                                        override fun shouldOverrideUrlLoading(view: android.webkit.WebView?, url: String?): Boolean {
+                                            val u = url.orEmpty()
+                                            val vid = extractYouTubeVideoId(u)
+                                            if (vid != null && (u.contains("/watch") || u.contains("youtu.be/") || u.contains("/shorts/") || u.contains("/live/"))) {
+                                                playingYouTubeId = vid
+                                                showYouTubeSheet = false
+                                                return true
+                                            }
+                                            return false
+                                        }
+
+                                        override fun doUpdateVisitedHistory(
+                                            view: android.webkit.WebView?,
+                                            url: String?,
+                                            isReload: Boolean
+                                        ) {
+                                            val u = url.orEmpty()
+                                            val vid = extractYouTubeVideoId(u)
+                                            if (vid != null && (u.contains("/watch") || u.contains("youtu.be/") || u.contains("/shorts/") || u.contains("/live/"))) {
+                                                playingYouTubeId = vid
+                                                showYouTubeSheet = false
+                                            }
+                                        }
+                                    }
+                                    loadUrl(youtubeSearchUrl)
+                                }
+                            },
+                            update = { webView ->
+                                val target = youtubeSearchUrl
+                                if (webView.tag != target) {
+                                    webView.tag = target
+                                    webView.loadUrl(target)
+                                }
+                            },
+                            onRelease = { webView ->
+                                runCatching {
+                                    webView.stopLoading()
+                                    webView.loadUrl("about:blank")
+                                    webView.clearHistory()
+                                    webView.removeAllViews()
+                                    webView.destroy()
+                                }
+                            }
+                        )
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
@@ -3717,43 +3862,73 @@ private fun RoomYouTubePlayerOverlay(
     videoId: String,
     onClose: () -> Unit
 ) {
+    var offsetY by remember { mutableStateOf(120f) }
+    var expanded by remember { mutableStateOf(true) }
+    val playerHeight = if (expanded) 320.dp else 180.dp
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.55f))
-            .clickable(enabled = true, indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { }
             .zIndex(40f)
-            .padding(horizontal = 12.dp, vertical = 80.dp),
-        contentAlignment = Alignment.TopCenter
     ) {
         Column(
             modifier = Modifier
+                .padding(horizontal = 12.dp)
+                .offset { androidx.compose.ui.unit.IntOffset(0, offsetY.roundToInt()) }
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .background(Color(0xFF111827))
                 .border(1.dp, Color(0xFF374151), RoundedCornerShape(16.dp))
+                .clickable(
+                    enabled = true,
+                    indication = null,
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                ) { /* consume taps so room UI doesn't trigger */ }
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .background(Color(0xFF0F172A))
+                    .draggable(
+                        orientation = androidx.compose.foundation.gestures.Orientation.Vertical,
+                        state = androidx.compose.foundation.gestures.rememberDraggableState { delta ->
+                            offsetY = (offsetY + delta).coerceIn(-40f, 1400f)
+                        }
+                    )
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "YouTube",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
-                )
-                TextButton(onClick = onClose) {
-                    Text("Close", color = Color(0xFFFCA5A5), fontWeight = FontWeight.Bold)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "YouTube",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                    Text(
+                        text = "Drag upar/niche",
+                        color = Color(0xFF9CA3AF),
+                        fontSize = 10.sp
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { expanded = !expanded }) {
+                        Text(
+                            text = if (expanded) "Small" else "Size",
+                            color = Color(0xFF93C5FD),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    TextButton(onClick = onClose) {
+                        Text("Close", color = Color(0xFFFCA5A5), fontWeight = FontWeight.Bold)
+                    }
                 }
             }
             AndroidView(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(220.dp),
+                    .height(playerHeight),
                 factory = { ctx ->
                     android.webkit.WebView(ctx).apply {
                         layoutParams = android.view.ViewGroup.LayoutParams(
@@ -3785,7 +3960,7 @@ private fun RoomYouTubePlayerOverlay(
                     }
                 }
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
         }
     }
 }
