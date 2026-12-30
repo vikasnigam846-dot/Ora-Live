@@ -58,6 +58,7 @@ data class WalletTransaction(
 enum class ShopCategory(val label: String) {
     FRAME("Frame"),
     ENTRY("Entry"),
+    ENTRY_EFFECT("Entry Effect"),
     CHAT_BUBBLE("Chat Bubble"),
     SPECIAL_UID("Special UID"),
     GIFT_PATTI("Gift Patti"),
@@ -464,6 +465,7 @@ object ProfileStoreData {
         val nextNonFrameItems = allRemote.mapNotNull { item ->
             val cat = when (item.category.trim().lowercase()) {
                 "entry", "entries" -> ShopCategory.ENTRY
+                "entry_effect", "entryeffect", "entry-effects", "entry_effects" -> ShopCategory.ENTRY_EFFECT
                 "chat_bubble", "bubble", "bubbles" -> ShopCategory.CHAT_BUBBLE
                 "special_uid", "special_uids", "special_sid" -> ShopCategory.SPECIAL_UID
                 "gift_patti", "vip_badge", "vip_badges", "vip_patti" -> ShopCategory.GIFT_PATTI
@@ -471,6 +473,7 @@ object ProfileStoreData {
             }
             val (emoji, colors, label) = when (cat) {
                 ShopCategory.ENTRY -> Triple("✨", listOf(0xFF6366F1, 0xFFEC4899), item.name)
+                ShopCategory.ENTRY_EFFECT -> Triple("🚪", listOf(0xFFEC4899, 0xFFF97316), item.name)
                 ShopCategory.CHAT_BUBBLE -> Triple("💬", listOf(0xFF6D28D9, 0xFFA855F7), item.name)
                 ShopCategory.SPECIAL_UID -> Triple("👑", listOf(0xFFF59E0B, 0xFFEF4444), item.name.removePrefix("UID").removePrefix("SID").trim(':',' ').ifBlank { item.name })
                 ShopCategory.GIFT_PATTI -> Triple("🎀", listOf(0xFFD97706, 0xFFFACC15), item.name)

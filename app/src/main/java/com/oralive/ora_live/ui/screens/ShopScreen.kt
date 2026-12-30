@@ -223,42 +223,6 @@ fun ShopScreen(
                 }
             }
 
-            // Entry Effect option
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .background(colors.cardBackground)
-                    .border(1.dp, colors.cardBorder)
-                    .clickable {
-                        Toast.makeText(
-                            context,
-                            "Entry Effect option selected",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Entry Effect",
-                        color = colors.textPrimary,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.ArrowForward,
-                        contentDescription = "Entry Effect",
-                        tint = colors.textSecondary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-
             Spacer(modifier = Modifier.height(14.dp))
 
             // 2-Column Grid: Frame tab uses FrameItem with live SVGA preview (!isHidden)
