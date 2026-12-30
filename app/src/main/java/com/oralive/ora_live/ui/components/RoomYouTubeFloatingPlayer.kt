@@ -75,27 +75,40 @@ private fun embedUrlFor(videoId: String): String =
     "https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1&rel=0&modestbranding=1&fs=0"
 
 private fun injectSafeWatchPageCleanCss(webView: WebView?) {
-    // Only hide chrome/topbar/below-video sections — NEVER override #player position/z-index/background so video stays 100% visible.
     webView?.evaluateJavascript(
         """
         (function() {
+          var meta = document.querySelector('meta[name="viewport"]');
+          if (!meta) {
+            meta = document.createElement('meta');
+            meta.name = 'viewport';
+            document.head.appendChild(meta);
+          }
+          meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
           var styleId = 'ora-yt-clean-watch';
           if (!document.getElementById(styleId)) {
             var s = document.createElement('style');
             s.id = styleId;
             s.textContent =
-              'html, body { margin:0!important; padding:0!important; background:#000!important; overflow:hidden!important; }' +
-              'ytm-mobile-topbar-renderer, .mobile-topbar-header, ytm-promoted-sparkles-web-renderer, ' +
+              'html, body { margin:0!important; padding:0!important; width:100vw!important; height:100vh!important; background:#000!important; overflow:hidden!important; }' +
+              'ytm-mobile-topbar-renderer, header, .mobile-topbar-header, ytm-pivot-bar-renderer, ytm-promoted-sparkles-web-renderer, ' +
               '.watch-below-the-player, ytm-single-column-watch-next-results-renderer, ' +
               'ytm-slim-video-information-renderer, ytm-slim-video-action-bar-renderer, ' +
               'ytm-video-metadata-carousel-renderer, ytm-item-section-renderer, #below, ' +
-              '.related-chips-slot-wrapper { display:none!important; }' +
-              'ytm-watch, .page-container { padding-top:0!important; margin-top:0!important; }';
+              '.related-chips-slot-wrapper { display:none!important; height:0!important; }' +
+              'ytm-app, ytm-watch, .page-container, ytm-player, #player-container-id, .player-container { ' +
+              '  margin:0!important; padding:0!important; left:0!important; top:0!important; ' +
+              '  width:100vw!important; height:100vh!important; max-width:100vw!important; max-height:100vh!important; ' +
+              '}';
             document.head.appendChild(s);
           }
           var v = document.querySelector('video');
           if (v && v.paused) {
             try { v.play(); } catch (_) {}
+          }
+          var playBtn = document.querySelector('.ytp-large-play-button, button[aria-label="Play"]');
+          if (v && v.paused && playBtn) {
+            try { playBtn.click(); } catch (_) {}
           }
         })();
         """.trimIndent(),
@@ -439,8 +452,8 @@ fun RoomYouTubeFloatingPlayer(
                                 settings.domStorageEnabled = true
                                 settings.mediaPlaybackRequiresUserGesture = false
                                 settings.loadsImagesAutomatically = true
-                                settings.useWideViewPort = true
-                                settings.loadWithOverviewMode = true
+                                settings.useWideViewPort = false
+                                settings.loadWithOverviewMode = false
                                 settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                                 settings.javaScriptCanOpenWindowsAutomatically = false
                                 setBackgroundColor(android.graphics.Color.BLACK)
@@ -492,6 +505,7 @@ fun RoomYouTubeFloatingPlayer(
                                         } else if (url.contains("youtube.com/watch")) {
                                             injectSafeWatchPageCleanCss(view)
                                             view?.postDelayed({ injectSafeWatchPageCleanCss(view) }, 450L)
+                                            view?.postDelayed({ injectSafeWatchPageCleanCss(view) }, 1100L)
                                         }
                                     }
                                 }
