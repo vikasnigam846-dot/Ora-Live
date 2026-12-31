@@ -103,6 +103,7 @@ data class RoomSessionState(
     val adminIds: Set<String> = emptySet(),
     val blockedUsers: List<RoomParticipant> = emptyList(),
     val joinedMemberIds: Set<String> = emptySet(),
+    val pendingJoinRequests: List<RoomParticipant> = emptyList(),
     val savedMembers: List<RoomParticipant> = emptyList(),
     val entryBannerQueue: List<RoomEntryBannerEvent> = emptyList(),
     val giftBanners: List<RoomGiftBannerEvent> = emptyList(),

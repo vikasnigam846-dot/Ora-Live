@@ -515,12 +515,26 @@ class AgoraVoiceEngine(
         }
         val engine = rtcEngine ?: return
         runCatching {
-            engine.enableLocalAudio(effectiveEnabled)
+            if (effectiveEnabled) {
+                engine.setClientRole(Constants.CLIENT_ROLE_BROADCASTER)
+                engine.enableLocalAudio(true)
+            }
             engine.muteLocalAudioStream(!effectiveEnabled)
             val options = ChannelMediaOptions().apply {
+                channelProfile = Constants.CHANNEL_PROFILE_LIVE_BROADCASTING
+                clientRoleType = if (isBroadcaster) {
+                    Constants.CLIENT_ROLE_BROADCASTER
+                } else {
+                    Constants.CLIENT_ROLE_AUDIENCE
+                }
                 publishMicrophoneTrack = effectiveEnabled
+                autoSubscribeAudio = true
+                autoSubscribeVideo = false
             }
             engine.updateChannelMediaOptions(options)
+            if (!effectiveEnabled) {
+                engine.enableLocalAudio(false)
+            }
         }
     }
 

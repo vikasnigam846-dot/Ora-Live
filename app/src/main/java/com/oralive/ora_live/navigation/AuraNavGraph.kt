@@ -562,6 +562,12 @@ fun AuraNavGraph(
                         Toast.makeText(context, alert, Toast.LENGTH_LONG).show()
                     }
                 }
+                "member_state" -> {
+                    val alert = roomController.applySignalMemberState(event.payload)
+                    if (!alert.isNullOrBlank()) {
+                        Toast.makeText(context, alert, Toast.LENGTH_LONG).show()
+                    }
+                }
                 "music_state" -> {
                     val p = event.payload
                     val starterNetId = p.optString("startedByUid")
@@ -3405,19 +3411,24 @@ fun AuraNavGraph(
                         }
                     },
                     onJoinRoomMember = {
-                        val joinedNow = roomController.joinRoomAsMember()
+                        val message = roomController.requestJoinRoomAsMember()
                         coroutineScope.launch {
                             userPreferences.addJoinedRoomId(session.room.id)
                         }
                         Toast.makeText(
                             context,
-                            if (joinedNow) {
-                                runtimeStr("You joined this room as a member!", "आप इस रूम के सदस्य बन गए!")
-                            } else {
-                                runtimeStr("You are already a member of this room ✓", "आप पहले से इस रूम के सदस्य हैं ✓")
-                            },
+                            message ?: runtimeStr(
+                                "Member request sent to Owner/Admin",
+                                "ओनर/एडमिन को सदस्य अनुरोध भेज दिया गया है"
+                            ),
                             Toast.LENGTH_SHORT
                         ).show()
+                    },
+                    onRespondJoinRequest = { requesterId, accept ->
+                        val message = roomController.respondJoinRequest(requesterId, accept)
+                        if (!message.isNullOrBlank()) {
+                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        }
                     },
                     onToggleMic = {
                         toggleMyMicWithPermission()

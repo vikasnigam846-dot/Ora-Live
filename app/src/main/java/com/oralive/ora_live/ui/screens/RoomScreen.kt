@@ -277,6 +277,7 @@ fun RoomScreen(
     onAudienceClick: (RoomParticipant) -> Unit,
     onOpenMemberProfile: (RoomParticipant) -> Unit,
     onJoinRoomMember: () -> Unit,
+    onRespondJoinRequest: (String, Boolean) -> Unit = { _, _ -> },
     onToggleMic: () -> Unit,
     onToggleSpeaker: () -> Unit,
     onSendChat: (String) -> Unit,
@@ -402,6 +403,7 @@ fun RoomScreen(
     val isSeated = session.seats.any { it.occupant?.userId == RoomController.LOCAL_USER_ID }
     val emojiCatalogRevision = RoomEmojiCatalog.catalogRevision
     val isJoinedMember = session.joinedMemberIds.contains(RoomController.LOCAL_USER_ID)
+    val isPendingJoinRequest = session.pendingJoinRequests.any { it.userId == RoomController.LOCAL_USER_ID }
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
@@ -668,10 +670,10 @@ fun RoomScreen(
                                     .clip(RoundedCornerShape(50))
                                     .clickable { onJoinRoomMember() },
                                 shape = RoundedCornerShape(50),
-                                color = if (isJoinedMember) {
-                                    Color(0x33FFFFFF)
-                                } else {
-                                    Color(0xCCEC4899)
+                                color = when {
+                                    isJoinedMember -> Color(0x33FFFFFF)
+                                    isPendingJoinRequest -> Color(0xCCF59E0B)
+                                    else -> Color(0xCCEC4899)
                                 }
                             ) {
                                 Row(
@@ -680,13 +682,21 @@ fun RoomScreen(
                                 ) {
                                     Icon(
                                         imageVector = if (isJoinedMember) Icons.Rounded.Check else Icons.Rounded.Add,
-                                        contentDescription = if (isJoinedMember) "Joined" else "Join",
+                                        contentDescription = when {
+                                            isJoinedMember -> "Joined"
+                                            isPendingJoinRequest -> "Requested"
+                                            else -> "Join"
+                                        },
                                         tint = Color.White,
                                         modifier = Modifier.size(12.dp)
                                     )
                                     Spacer(modifier = Modifier.width(2.dp))
                                     Text(
-                                        text = if (isJoinedMember) "Joined" else "Join",
+                                        text = when {
+                                            isJoinedMember -> "Joined"
+                                            isPendingJoinRequest -> "Requested"
+                                            else -> "Join"
+                                        },
                                         color = Color.White,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
@@ -1845,7 +1855,9 @@ fun RoomScreen(
     // Header Room Information + Members + Records + Room Edit Sheet
     if (showHeaderInfoSheet) {
         val members = remember(session) { session.allMembers() }
+        val pendingRequests = session.pendingJoinRequests
         var showMembersList by remember { mutableStateOf(false) }
+        var showJoinRequests by remember { mutableStateOf(false) }
         var showKickRecords by remember { mutableStateOf(false) }
         val roomLevel = (room.seatCount / 4).coerceAtLeast(1)
 
@@ -2079,7 +2091,10 @@ fun RoomScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable { showMembersList = !showMembersList },
+                        .clickable {
+                            showMembersList = !showMembersList
+                            if (showMembersList) showJoinRequests = false
+                        },
                     shape = RoundedCornerShape(16.dp),
                     color = colors.statContainerBackground,
                     border = BorderStroke(1.dp, colors.cardBorder)
@@ -2122,6 +2137,215 @@ fun RoomScreen(
                                 contentDescription = null,
                                 tint = colors.textSecondary
                             )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Two options next to Member List: Join Requests and Members
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val reqSelected = showJoinRequests
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(50))
+                            .clickable {
+                                showJoinRequests = !showJoinRequests
+                                if (showJoinRequests) showMembersList = false
+                            },
+                        shape = RoundedCornerShape(50),
+                        color = if (reqSelected) colors.accentPink.copy(alpha = 0.20f) else colors.cardBackground,
+                        border = BorderStroke(
+                            1.dp,
+                            if (reqSelected) colors.accentPink else colors.cardBorder
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = appStr("Join Requests", "जॉइन अनुरोध"),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (reqSelected) colors.accentPink else colors.textPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Box(
+                                modifier = Modifier
+                                    .background(
+                                        if (pendingRequests.isNotEmpty()) colors.accentPink else colors.cardBorder,
+                                        RoundedCornerShape(50)
+                                    )
+                                    .padding(horizontal = 6.dp, vertical = 1.dp)
+                            ) {
+                                Text(
+                                    text = pendingRequests.size.toString(),
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                    }
+                    val memSelected = showMembersList
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(50))
+                            .clickable {
+                                showMembersList = !showMembersList
+                                if (showMembersList) showJoinRequests = false
+                            },
+                        shape = RoundedCornerShape(50),
+                        color = if (memSelected) colors.accentCyan.copy(alpha = 0.18f) else colors.cardBackground,
+                        border = BorderStroke(
+                            1.dp,
+                            if (memSelected) colors.accentCyan else colors.cardBorder
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = appStr("Members", "सदस्य"),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (memSelected) colors.accentCyan else colors.textPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Box(
+                                modifier = Modifier
+                                    .background(colors.cardBorder, RoundedCornerShape(50))
+                                    .padding(horizontal = 6.dp, vertical = 1.dp)
+                            ) {
+                                Text(
+                                    text = members.size.toString(),
+                                    color = colors.textPrimary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                AnimatedVisibility(visible = showJoinRequests) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (pendingRequests.isEmpty()) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                color = colors.cardBackground,
+                                border = BorderStroke(1.dp, colors.cardBorder)
+                            ) {
+                                Text(
+                                    text = appStr(
+                                        "No pending join requests",
+                                        "कोई लंबित जॉइन अनुरोध नहीं है"
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp)
+                                )
+                            }
+                        }
+                        pendingRequests.forEach { requester ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                color = colors.cardBackground,
+                                border = BorderStroke(1.dp, colors.accentPink.copy(alpha = 0.45f))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    GradientRingAvatar(
+                                        name = requester.name,
+                                        avatarIndex = requester.avatarIndex,
+                                        size = 42.dp,
+                                        avatarUrl = requester.avatarUrl
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = requester.name,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = colors.textPrimary,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                            VerifiedBadge(
+                                                uid = requester.uid,
+                                                size = 14.dp,
+                                                modifier = Modifier.padding(start = 3.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = "UID: ${requester.uid}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.textSecondary
+                                        )
+                                    }
+                                    if (myRole == RoomRole.OWNER || myRole == RoomRole.ADMIN) {
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Surface(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(50))
+                                                    .clickable { onRespondJoinRequest(requester.userId, false) },
+                                                shape = RoundedCornerShape(50),
+                                                color = Color(0xFFEF4444).copy(alpha = 0.18f),
+                                                border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.60f))
+                                            ) {
+                                                Text(
+                                                    text = appStr("Decline", "अस्वीकार"),
+                                                    color = Color(0xFFFCA5A5),
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                                )
+                                            }
+                                            Surface(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(50))
+                                                    .clickable { onRespondJoinRequest(requester.userId, true) },
+                                                shape = RoundedCornerShape(50),
+                                                color = Color(0xFF22C55E).copy(alpha = 0.20f),
+                                                border = BorderStroke(1.dp, Color(0xFF22C55E).copy(alpha = 0.70f))
+                                            ) {
+                                                Text(
+                                                    text = appStr("Accept", "स्वीकार"),
+                                                    color = Color(0xFF86EFAC),
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -2665,21 +2889,33 @@ private fun RoomMicSeatItem(
                     )
                 }
 
-                // Layer 3 (top-most): Fixed-size speaking mic badge below center of profile photo
-                if (showMicBadge) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .offset(y = 2.dp)
-                            .zIndex(3f)
-                            .size(micBadgeSize)
-                            .background(NightSkyMid, CircleShape)
-                            .border(1.2.dp, SeatGreenRing, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
+                // Layer 3 (top-most): Mic status badge below center of profile photo.
+                // Always visible while seated: green wave = mic ON, red mic-off = muted/off.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .offset(y = 2.dp)
+                        .zIndex(3f)
+                        .size(micBadgeSize)
+                        .background(NightSkyMid, CircleShape)
+                        .border(
+                            1.2.dp,
+                            if (micActuallyOn) SeatGreenRing else MicOffRed,
+                            CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (micActuallyOn) {
                         MicLiquidWaveIcon(
                             voiceLevel = if (isSpeaking) voiceLevel else 0.15f,
                             outlineColor = Color.White,
+                            modifier = Modifier.size(micIconSize)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.MicOff,
+                            contentDescription = "Mic muted",
+                            tint = Color(0xFFFCA5A5),
                             modifier = Modifier.size(micIconSize)
                         )
                     }

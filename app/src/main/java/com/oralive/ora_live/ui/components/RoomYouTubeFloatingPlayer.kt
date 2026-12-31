@@ -38,7 +38,10 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -76,6 +79,31 @@ enum class YouTubeWindowMode {
 
 private fun ytEmbedWorkerUrl(videoId: String): String =
     "${CloudflareR2Uploader.DEFAULT_WORKER_URL}/yt-embed?v=$videoId"
+
+private fun applyYouTubeVolume(webView: WebView?, percent: Float) {
+    val vol = percent.coerceIn(0f, 100f).roundToInt()
+    val js = """
+        (function() {
+          var v = $vol;
+          window.__oraYtVolume = v;
+          var f = document.querySelector('iframe');
+          if (f && f.contentWindow) {
+            try {
+              f.contentWindow.postMessage(JSON.stringify({event:'command', func:'setVolume', args:[v]}), '*');
+              f.contentWindow.postMessage(JSON.stringify({event:'command', func: v > 0 ? 'unMute' : 'mute', args:[]}), '*');
+            } catch (_) {}
+          }
+          try {
+            var videos = document.querySelectorAll('video');
+            for (var i = 0; i < videos.length; i++) {
+              videos[i].volume = v / 100;
+              videos[i].muted = v === 0;
+            }
+          } catch (_) {}
+        })();
+    """.trimIndent()
+    webView?.evaluateJavascript(js, null)
+}
 
 private fun injectSafeWatchCleanCss(webView: WebView?) {
     webView?.evaluateJavascript(
@@ -133,6 +161,7 @@ fun RoomYouTubeFloatingPlayer(
     val context = LocalContext.current
     val density = LocalDensity.current
 
+    var volumePercent by remember { mutableFloatStateOf(100f) }
     val rememberedWebView = remember(videoId) {
         var watchFallbackTriggered = false
         WebView(context).apply {
@@ -185,6 +214,9 @@ fun RoomYouTubeFloatingPlayer(
                         injectSafeWatchCleanCss(view)
                         view?.postDelayed({ injectSafeWatchCleanCss(view) }, 450L)
                     }
+                    applyYouTubeVolume(view, volumePercent)
+                    view?.postDelayed({ applyYouTubeVolume(view, volumePercent) }, 500L)
+                    view?.postDelayed({ applyYouTubeVolume(view, volumePercent) }, 1400L)
                 }
             }
             loadUrl(ytEmbedWorkerUrl(videoId))
@@ -236,7 +268,7 @@ fun RoomYouTubeFloatingPlayer(
 
         val clampedFloatingWidthDp = floatingWidthDp.coerceIn(minFloatingWidthDp, maxFloatingWidthDp)
         val topHeaderDp = 28.dp
-        val bottomLipDp = 16.dp
+        val bottomLipDp = 44.dp
         val bubbleVideoWidthDp = 74.dp
 
         val targetCardWidthDp = when (mode) {
@@ -249,7 +281,7 @@ fun RoomYouTubeFloatingPlayer(
             when (mode) {
                 YouTubeWindowMode.FLOATING -> (clampedFloatingWidthDp * 9f / 16f).dp.toPx() + topHeaderDp.toPx() + bottomLipDp.toPx()
                 YouTubeWindowMode.BUBBLE -> 46.dp.toPx()
-                YouTubeWindowMode.FRONT_EXPANDED -> ((screenWDp * 0.94f) * 9f / 16f).dp.toPx() + topHeaderDp.toPx() + 10.dp.toPx()
+                YouTubeWindowMode.FRONT_EXPANDED -> ((screenWDp * 0.94f) * 9f / 16f).dp.toPx() + topHeaderDp.toPx() + bottomLipDp.toPx()
             }
         }
         val cardTotalWidthPx = with(density) { targetCardWidthDp.toPx() }
@@ -504,45 +536,47 @@ fun RoomYouTubeFloatingPlayer(
                 }
             }
 
-            // Bottom Resize Strip (below 16:9 Box)
+            // Bottom Volume + Resize Strip (below 16:9 Box)
             if (mode == YouTubeWindowMode.FLOATING) {
                 val bottomCapShape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
-                Box(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(bottomLipDp)
                         .clip(bottomCapShape)
                         .background(Color(0xFF14141D))
                         .border(BorderStroke(1.1.dp, goldRimBrush), bottomCapShape)
-                        .pointerInput(Unit) {
-                            detectDragGestures(
-                                onDragStart = { isResizing = true },
-                                onDragEnd = { isResizing = false },
-                                onDragCancel = { isResizing = false },
-                                onDrag = { change, dragAmount ->
-                                    change.consume()
-                                    val deltaDp = dragAmount.x / density.density
-                                    val maxPossible = (latestScreenW / density.density - 12f)
-                                        .coerceAtMost(latestMaxWinDp)
-                                    floatingWidthDp = (floatingWidthDp + deltaDp)
-                                        .coerceIn(minFloatingWidthDp, maxPossible)
-                                }
-                            )
-                        }
-                        .padding(end = 10.dp),
-                    contentAlignment = Alignment.CenterEnd
+                        .padding(start = 4.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    YouTubeVolumeControls(
+                        volumePercent = volumePercent,
+                        onVolumeChange = { newValue ->
+                            volumePercent = newValue
+                            applyYouTubeVolume(rememberedWebView, newValue)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .pointerInput(Unit) {
+                                detectDragGestures(
+                                    onDragStart = { isResizing = true },
+                                    onDragEnd = { isResizing = false },
+                                    onDragCancel = { isResizing = false },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        val deltaDp = dragAmount.x / density.density
+                                        val maxPossible = (latestScreenW / density.density - 12f)
+                                            .coerceAtMost(latestMaxWinDp)
+                                        floatingWidthDp = (floatingWidthDp + deltaDp)
+                                            .coerceIn(minFloatingWidthDp, maxPossible)
+                                    }
+                                )
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = "⇆ Drag to resize",
-                            color = Color(0x99A8A8B3),
-                            fontSize = 8.5.sp
-                        )
                         Canvas(modifier = Modifier.size(12.dp)) {
                             val path = Path().apply {
                                 moveTo(size.width * 0.25f, size.height * 0.85f)
@@ -569,16 +603,73 @@ fun RoomYouTubeFloatingPlayer(
                 }
             } else if (mode == YouTubeWindowMode.FRONT_EXPANDED) {
                 val bottomCapShape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
-                Box(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(10.dp)
+                        .height(bottomLipDp)
                         .clip(bottomCapShape)
                         .background(Color(0xFF14141D))
                         .border(BorderStroke(1.1.dp, goldRimBrush), bottomCapShape)
-                )
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    YouTubeVolumeControls(
+                        volumePercent = volumePercent,
+                        onVolumeChange = { newValue ->
+                            volumePercent = newValue
+                            applyYouTubeVolume(rememberedWebView, newValue)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun YouTubeVolumeControls(
+    volumePercent: Float,
+    onVolumeChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.08f))
+                .clickable {
+                    onVolumeChange(if (volumePercent > 0f) 0f else 100f)
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (volumePercent <= 0f) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                contentDescription = if (volumePercent <= 0f) "Unmute YouTube" else "Mute YouTube",
+                tint = Color(0xFFF6E27A),
+                modifier = Modifier.size(14.dp)
+            )
+        }
+        Slider(
+            value = volumePercent,
+            onValueChange = onVolumeChange,
+            valueRange = 0f..100f,
+            modifier = Modifier
+                .weight(1f)
+                .height(26.dp)
+        )
+        Text(
+            text = "${volumePercent.roundToInt()}%",
+            color = Color(0xFFE5E7EB),
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.width(30.dp)
+        )
     }
 }
 

@@ -1629,6 +1629,202 @@ class RoomController(
         return true
     }
 
+    /** Sends a member join request to Owner/Admin instead of joining instantly. */
+    fun requestJoinRoomAsMember(): String? {
+        val current = _session.value ?: return runtimeStr("Room is not active", "रूम सक्रिय नहीं है")
+        if (current.joinedMemberIds.contains(LOCAL_USER_ID) ||
+            current.roleOf(LOCAL_USER_ID) == RoomRole.OWNER ||
+            current.roleOf(LOCAL_USER_ID) == RoomRole.ADMIN
+        ) {
+            return runtimeStr("You are already a member of this room ✓", "आप पहले से इस रूम के सदस्य हैं ✓")
+        }
+        if (current.pendingJoinRequests.any { it.userId == LOCAL_USER_ID }) {
+            return runtimeStr("Member request already sent. Waiting for approval.", "सदस्य अनुरोध भेजा जा चुका है, स्वीकृति का इंतज़ार करें")
+        }
+        val me = current.findParticipant(LOCAL_USER_ID) ?: return runtimeStr(
+            "Profile not ready, try again",
+            "प्रोफ़ाइल तैयार नहीं है, दोबारा प्रयास करें"
+        )
+        val pending = me.copy(role = RoomRole.MEMBER, isMicOn = false)
+        val next = current.copy(
+            pendingJoinRequests = (current.pendingJoinRequests.filterNot { it.userId == LOCAL_USER_ID } + pending),
+            messages = current.messages + systemMessage(
+                runtimeStr(
+                    "${pending.name} requested to join as a room member",
+                    "${pending.name} ने रूम सदस्य बनने का अनुरोध भेजा है"
+                )
+            )
+        )
+        _session.value = next
+        val payload = org.json.JSONObject().apply {
+            put("roomId", current.room.id)
+            put("action", "join_request")
+            put("userId", myNetworkId)
+            put("uid", myNumericUid)
+            put("name", pending.name)
+            put("username", pending.username)
+            put("avatarIndex", pending.avatarIndex)
+            put("avatarUrl", pending.avatarUrl)
+            put("frameId", pending.frameId.orEmpty())
+        }
+        com.oralive.ora_live.audio.AuraSignalingManager.publish("member_state", payload, current.room.id)
+        return null
+    }
+
+    /** Owner/Admin accepts or declines a pending member join request. */
+    fun respondJoinRequest(requesterId: String, accept: Boolean): String? {
+        val current = _session.value ?: return null
+        val myRole = current.roleOf(LOCAL_USER_ID)
+        if (myRole != RoomRole.OWNER && myRole != RoomRole.ADMIN) {
+            return runtimeStr("Only Owner or Admin can accept member requests", "केवल ओनर या एडमिन सदस्य अनुरोध स्वीकार कर सकते हैं")
+        }
+        val req = current.pendingJoinRequests.firstOrNull { it.userId == requesterId } ?: return null
+        val remaining = current.pendingJoinRequests.filterNot { it.userId == requesterId }
+        val updatedSeats = current.seats.map { seat ->
+            if (seat.occupant?.userId == requesterId) {
+                seat.copy(occupant = seat.occupant.copy(role = RoomRole.MEMBER))
+            } else seat
+        }
+        val updatedAudience = current.audience.map {
+            if (it.userId == requesterId) it.copy(role = RoomRole.MEMBER) else it
+        }
+        val next = if (accept) {
+            val acceptedMember = req.copy(role = RoomRole.MEMBER, isMicOn = false)
+            current.copy(
+                pendingJoinRequests = remaining,
+                joinedMemberIds = current.joinedMemberIds + requesterId,
+                adminIds = current.adminIds - requesterId,
+                savedMembers = current.savedMembers.filterNot { it.userId == requesterId } + acceptedMember,
+                seats = updatedSeats,
+                audience = updatedAudience,
+                messages = current.messages + systemMessage(
+                    runtimeStr("${req.name} joined as a room member", "${req.name} अब रूम के सदस्य बन गए हैं")
+                )
+            )
+        } else {
+            current.copy(
+                pendingJoinRequests = remaining,
+                messages = current.messages + systemMessage(
+                    runtimeStr("${req.name}'s member request was declined", "${req.name} का सदस्य अनुरोध अस्वीकार कर दिया गया")
+                )
+            )
+        }
+        _session.value = next
+        if (accept) persistModeration(next)
+        val payload = org.json.JSONObject().apply {
+            put("roomId", current.room.id)
+            put("action", if (accept) "accept" else "decline")
+            put("userId", req.userId)
+            put("uid", req.uid)
+            put("name", req.name)
+            put("username", req.username)
+            put("avatarIndex", req.avatarIndex)
+            put("avatarUrl", req.avatarUrl)
+            put("frameId", req.frameId.orEmpty())
+        }
+        com.oralive.ora_live.audio.AuraSignalingManager.publish("member_state", payload, current.room.id)
+        return if (accept) {
+            runtimeStr("${req.name} is now a room member", "${req.name} अब रूम के सदस्य हैं")
+        } else {
+            runtimeStr("${req.name}'s request declined", "${req.name} का अनुरोध अस्वीकार किया")
+        }
+    }
+
+    /** Handles Join-request / Accept / Decline events received via Agora Signaling. */
+    fun applySignalMemberState(payload: org.json.JSONObject): String? {
+        val current = _session.value ?: return null
+        val roomId = payload.optString("roomId", current.room.id)
+        if (roomId != current.room.id) return null
+        val action = payload.optString("action")
+        val rawId = payload.optString("userId").trim()
+        val rawUid = payload.optString("uid").trim()
+        if (rawId.isBlank() && rawUid.isBlank()) return null
+        val mappedId = resolveSignalUserId(rawId, rawUid)
+        val name = payload.optString("name").ifBlank { "User" }
+        val participant = RoomParticipant(
+            userId = mappedId,
+            name = name,
+            uid = rawUid,
+            username = payload.optString("username").ifBlank {
+                FirebaseRoomRepository.deriveUsername("", name, rawUid)
+            },
+            avatarIndex = payload.optInt("avatarIndex", 0),
+            avatarUrl = payload.optString("avatarUrl"),
+            frameId = payload.optString("frameId").ifBlank { null },
+            role = RoomRole.MEMBER,
+            isMicOn = false
+        )
+        return when (action) {
+            "join_request" -> {
+                if (mappedId == LOCAL_USER_ID) return null
+                if (current.joinedMemberIds.contains(mappedId) ||
+                    current.adminIds.contains(mappedId) ||
+                    (mappedId == current.room.ownerId)
+                ) return null
+                val alreadyPending = current.pendingJoinRequests.any { it.userId == mappedId }
+                if (!alreadyPending) {
+                    val next = current.copy(
+                        pendingJoinRequests = current.pendingJoinRequests + participant,
+                        audience = if (current.audience.any { it.userId == mappedId } ||
+                            current.seats.any { it.occupant?.userId == mappedId }
+                        ) current.audience else current.audience + participant
+                    )
+                    _session.value = next
+                }
+                val myRole = current.roleOf(LOCAL_USER_ID)
+                if ((myRole == RoomRole.OWNER || myRole == RoomRole.ADMIN) && !alreadyPending) {
+                    runtimeStr(
+                        "$name requested to join as a member",
+                        "$name ने सदस्य बनने का अनुरोध भेजा है"
+                    )
+                } else null
+            }
+            "accept" -> {
+                if (mappedId == LOCAL_USER_ID) {
+                    val me = current.findParticipant(LOCAL_USER_ID) ?: participant
+                    val acceptedMe = me.copy(role = RoomRole.MEMBER, isMicOn = false)
+                    val next = current.copy(
+                        joinedMemberIds = current.joinedMemberIds + LOCAL_USER_ID,
+                        pendingJoinRequests = current.pendingJoinRequests.filterNot { it.userId == LOCAL_USER_ID },
+                        savedMembers = current.savedMembers.filterNot { it.userId == LOCAL_USER_ID } + acceptedMe,
+                        messages = current.messages + systemMessage(
+                            runtimeStr("Your member request was accepted! You are now a room member.", "आपका सदस्य अनुरोध स्वीकार हो गया! अब आप रूम के सदस्य हैं।")
+                        )
+                    )
+                    _session.value = next
+                    persistModeration(next)
+                    runtimeStr("You are now a room member ✓", "अब आप रूम के सदस्य हैं ✓")
+                } else {
+                    val next = current.copy(
+                        joinedMemberIds = current.joinedMemberIds + mappedId,
+                        pendingJoinRequests = current.pendingJoinRequests.filterNot { it.userId == mappedId },
+                        savedMembers = current.savedMembers.filterNot { it.userId == mappedId } + participant,
+                        messages = current.messages + systemMessage(
+                            runtimeStr("$name joined as a room member", "$name अब रूम के सदस्य बन गए हैं")
+                        )
+                    )
+                    _session.value = next
+                    null
+                }
+            }
+            "decline" -> {
+                if (mappedId == LOCAL_USER_ID) {
+                    val next = current.copy(
+                        pendingJoinRequests = current.pendingJoinRequests.filterNot { it.userId == LOCAL_USER_ID }
+                    )
+                    _session.value = next
+                    runtimeStr("Your member request was declined", "आपका सदस्य अनुरोध अस्वीकार कर दिया गया")
+                } else {
+                    _session.value = current.copy(
+                        pendingJoinRequests = current.pendingJoinRequests.filterNot { it.userId == mappedId }
+                    )
+                    null
+                }
+            }
+            else -> null
+        }
+    }
+
     fun updateRoomDetails(
         newName: String,
         newPhotoPath: String?,
