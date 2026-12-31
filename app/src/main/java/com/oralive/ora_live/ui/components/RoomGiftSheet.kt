@@ -520,84 +520,61 @@ fun RoomGiftSheet(
                         .weight(1f)
                         .heightIn(min = 240.dp)
                         .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp)
                 ) {
                     items(giftList, key = { it.id }) { gift ->
                         val isSelected = selectedGift?.id == gift.id
-                        val giftColors = gift.accentColors.map { Color(it) }
-                        Surface(
+                        val isLuxury = gift.priceDiamonds >= 10000
+                        val isNew = gift.mediaType == GiftMediaType.MP4 || gift.priceDiamonds >= 100
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    if (isSelected) {
+                                        if (colors.isDark) Color(0xFF1F3B42) else Color(0xFFE7F5F7)
+                                    } else {
+                                        Color.Transparent
+                                    }
+                                )
                                 .clickable {
                                     lowDiamondWarning = false
                                     selectedGift = gift
-                                },
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (isSelected) {
-                                colors.accentPurple.copy(alpha = if (colors.isDark) 0.22f else 0.12f)
-                            } else {
-                                colors.statContainerBackground
-                            },
-                            border = BorderStroke(
-                                width = if (isSelected) 1.6.dp else 0.8.dp,
-                                brush = if (isSelected) AuraHorizontalBrush else SolidColor(colors.cardBorder)
-                            )
+                                }
+                                .padding(horizontal = 4.dp, vertical = 8.dp)
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(50.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(
-                                            Brush.radialGradient(
-                                                listOf(
-                                                    giftColors.first().copy(alpha = 0.22f),
-                                                    Color.Transparent
-                                                )
-                                            )
-                                        ),
+                                        .size(64.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     GiftThumbIcon(
                                         mediaType = gift.mediaType,
                                         mediaUrl = gift.mediaUrl,
                                         fallbackEmoji = gift.emoji,
-                                        cornerRadius = 10.dp,
-                                        fallbackFontSize = 26.sp,
-                                        modifier = Modifier.size(48.dp)
-                                    )
-                                    if (gift.mediaType == GiftMediaType.MP4) {
-                                        Text(
-                                            text = "MP4",
-                                            color = colors.accentPink,
-                                            fontSize = 7.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .background(colors.surface.copy(alpha = 0.88f), RoundedCornerShape(4.dp))
-                                                .padding(horizontal = 3.dp, vertical = 1.dp)
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(24.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    AutoSizeGiftNameText(
-                                        text = gift.name,
-                                        color = colors.textPrimary
+                                        cornerRadius = 12.dp,
+                                        fallbackFontSize = 34.sp,
+                                        modifier = Modifier.size(60.dp)
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = gift.name,
+                                    color = if (colors.isDark) Color.White else colors.textPrimary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Spacer(modifier = Modifier.height(3.dp))
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
@@ -605,15 +582,49 @@ fun RoomGiftSheet(
                                     Icon(
                                         imageVector = Icons.Rounded.Diamond,
                                         contentDescription = null,
-                                        tint = AuraCyan,
-                                        modifier = Modifier.size(11.dp)
+                                        tint = Color(0xFF28D7F7),
+                                        modifier = Modifier.size(12.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(2.dp))
+                                    Spacer(modifier = Modifier.width(3.dp))
                                     Text(
                                         text = gift.priceDiamonds.toString(),
-                                        color = colors.textSecondary,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                        color = if (colors.isDark) Color(0xFFD6DCE2) else colors.textSecondary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            if (isLuxury) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xB32B2412)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "✨",
+                                        fontSize = 9.sp
+                                    )
+                                }
+                            }
+                            if (isNew || gift.mediaType == GiftMediaType.MP4) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(Color(0xD94B1D32))
+                                        .padding(horizontal = 5.dp, vertical = 1.5.dp)
+                                ) {
+                                    Text(
+                                        text = if (gift.mediaType == GiftMediaType.MP4) "NEW" else "NEW",
+                                        color = Color(0xFFFFD1E0),
+                                        fontSize = 7.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = 0.3.sp,
+                                        maxLines = 1
                                     )
                                 }
                             }

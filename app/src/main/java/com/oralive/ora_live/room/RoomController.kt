@@ -186,11 +186,15 @@ class RoomController(
                     ?.trim()
             }.orEmpty()
         }
-        val hasEquippedShopEntry = !entryPattiId.isNullOrBlank() ||
-            entryPattiUrl.isNotBlank() ||
-            !currentUser.equippedEntryId.isNullOrBlank() ||
+        // Show RoomEntryBanner when:
+        //  (a) user equipped a Shop ENTRY_EFFECT patti (Vip3 Effect, Send Gift 3, etc.) -> show photo+name WITHOUT frame, OR
+        //  (b) user has NO full-screen ENTRY equipped -> show default gold "enters in this room" banner.
+        // Hide the default gold banner ONLY when a full-screen ENTRY (e.g. Blue Car) is equipped with no patti.
+        val hasCustomEntryPatti = !entryPattiId.isNullOrBlank() || entryPattiUrl.isNotBlank()
+        val hasFullscreenShopEntry = !currentUser.equippedEntryId.isNullOrBlank() ||
             currentUser.equippedEntryUrl.isNotBlank()
-        val entryBanner = if (hasEquippedShopEntry) null else RoomEntryBannerEvent(
+        val showEntryBanner = hasCustomEntryPatti || !hasFullscreenShopEntry
+        val entryBanner = if (!showEntryBanner) null else RoomEntryBannerEvent(
             id = System.nanoTime(),
             userId = LOCAL_USER_ID,
             userName = myName,
@@ -2427,8 +2431,7 @@ class RoomController(
                 "$cleanName रूम में आए"
             )
         }
-        val hasEquippedRemoteEntry = !entryEffectId.isNullOrBlank()
-        val banner = if (hasEquippedRemoteEntry) null else RoomEntryBannerEvent(
+        val banner = RoomEntryBannerEvent(
             id = System.nanoTime(),
             userId = participant.userId,
             userName = cleanName,
@@ -2447,7 +2450,7 @@ class RoomController(
                 text = entryMsgText,
                 isSystem = true
             ),
-            entryBannerQueue = if (banner != null) current.entryBannerQueue + banner else current.entryBannerQueue
+            entryBannerQueue = current.entryBannerQueue + banner
         )
     }
 
@@ -2620,11 +2623,7 @@ class RoomController(
             emptyList()
         } else {
             remoteOnlyEntries
-                .filter { entry ->
-                    !prevKnown.contains(entry.participant.userId) &&
-                        entry.entryEffectId.isNullOrBlank() &&
-                        entry.entryPattiUrl.isBlank()
-                }
+                .filter { entry -> !prevKnown.contains(entry.participant.userId) }
                 .map { entry ->
                     RoomEntryBannerEvent(
                         id = System.nanoTime(),

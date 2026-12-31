@@ -30,6 +30,8 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Insights
@@ -458,8 +460,254 @@ fun ProfileScreen(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(14.dp))
+
+                RelationshipCpCard(
+                    ownName = profile.name,
+                    ownAvatarIndex = profile.avatarIndex,
+                    ownAvatarUrl = profile.avatarUrl,
+                    partnerName = profile.cpPartnerName,
+                    partnerAvatarUrl = profile.cpPartnerAvatarUrl,
+                    onClick = onOpenCpPartner
+                )
+
                 Spacer(modifier = Modifier.height(16.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun RelationshipCpCard(
+    ownName: String,
+    ownAvatarIndex: Int,
+    ownAvatarUrl: String,
+    partnerName: String,
+    partnerAvatarUrl: String,
+    onClick: () -> Unit
+) {
+    val colors = AuraTheme.colors
+    val shape = RoundedCornerShape(22.dp)
+    val bgBrush = if (colors.isDark) {
+        Brush.linearGradient(
+            listOf(
+                Color(0xFF1E2240),
+                Color(0xFF281F44),
+                Color(0xFF182A44)
+            )
+        )
+    } else {
+        Brush.linearGradient(
+            listOf(
+                Color(0xFFE0E7FF),
+                Color(0xFFEDE9FE),
+                Color(0xFFDBEAFE)
+            )
+        )
+    }
+    val hasPartner = partnerName.isNotBlank()
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .clickable(onClick = onClick),
+        shape = shape,
+        color = Color.Transparent,
+        border = BorderStroke(
+            1.dp,
+            if (colors.isDark) Color(0xFF3A3F66) else Color(0xFFD9DEFA)
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(bgBrush)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = appStr("Relationship", "रिलेशनशिप"),
+                    color = if (colors.isDark) Color(0xFFE0E7FF) else Color(0xFF1E1B4B),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = if (colors.isDark) Color(0xFFA5B4FC) else Color(0xFF6366F1),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                // Couple Double Seat (Your Photo + Heart + Partner Photo / +)
+                Column(
+                    modifier = Modifier
+                        .weight(1.45f)
+                        .clickable(onClick = onClick),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        AvatarWithFrame(
+                            name = ownName,
+                            avatarIndex = ownAvatarIndex,
+                            svgaSource = null,
+                            size = 46.dp,
+                            frameColors = null,
+                            photoBorderWidth = 2.dp,
+                            photoBorderColor = Color.White,
+                            avatarUrl = ownAvatarUrl
+                        )
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = 1.dp)
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .border(1.dp, Color(0xFFF3D5EA), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Favorite,
+                                contentDescription = "CP",
+                                tint = Color(0xFFEF4444),
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                        if (hasPartner) {
+                            AvatarWithFrame(
+                                name = partnerName,
+                                avatarIndex = 1,
+                                svgaSource = null,
+                                size = 46.dp,
+                                frameColors = null,
+                                photoBorderWidth = 2.dp,
+                                photoBorderColor = Color.White,
+                                avatarUrl = partnerAvatarUrl
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(CircleShape)
+                                    .background(if (colors.isDark) Color(0xFF1F243C) else Color.White)
+                                    .border(2.dp, Color.White.copy(alpha = 0.9f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = "Add Couple",
+                                    tint = Color(0xFF6366F1),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color(0xFF9333EA), Color(0xFFEC4899))
+                                )
+                            )
+                            .padding(horizontal = 12.dp, vertical = 2.5.dp)
+                    ) {
+                        Text(
+                            text = if (hasPartner) partnerName else "Couple",
+                            color = Color.White,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // Friend
+                RelCircleSlot(
+                    label = "Friend",
+                    grad = listOf(Color(0xFF3B82F6), Color(0xFF06B6D4)),
+                    isDark = colors.isDark,
+                    onClick = onClick,
+                    modifier = Modifier.weight(1f)
+                )
+                // Sister
+                RelCircleSlot(
+                    label = "Sister",
+                    grad = listOf(Color(0xFFF59E0B), Color(0xFFF97316)),
+                    isDark = colors.isDark,
+                    onClick = onClick,
+                    modifier = Modifier.weight(1f)
+                )
+                // Bro
+                RelCircleSlot(
+                    label = "Bro",
+                    grad = listOf(Color(0xFF10B981), Color(0xFF14B8A6)),
+                    isDark = colors.isDark,
+                    onClick = onClick,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RelCircleSlot(
+    label: String,
+    grad: List<Color>,
+    isDark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(if (isDark) Color(0xFF1F243C) else Color.White)
+                .border(2.dp, Color.White.copy(alpha = 0.9f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = label,
+                tint = Color(0xFF6366F1),
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Brush.horizontalGradient(grad))
+                .padding(horizontal = 10.dp, vertical = 2.5.dp)
+        ) {
+            Text(
+                text = label,
+                color = Color.White,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1
+            )
         }
     }
 }

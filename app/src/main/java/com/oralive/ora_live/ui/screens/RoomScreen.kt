@@ -1416,17 +1416,19 @@ fun RoomScreen(
             }
         }
 
-        // Single sliding "enters in this room" patti: show ONLY when no shop entry effect is equipped.
+        // Show sliding patti banner if:
+        //  (a) it has a custom Shop ENTRY_EFFECT patti (photo+name shown without frame), OR
+        //  (b) no fullscreen entry animation (e.g. Blue Car) is currently playing.
         val activeEntryBanner = session.entryBannerQueue.firstOrNull()
-        val hasBannerShopEntry = activeEntryBanner != null && (
+        val isCustomEntryPatti = activeEntryBanner != null && (
             !activeEntryBanner.entryEffectId.isNullOrBlank() ||
                 !activeEntryBanner.entryPattiUrl.isNullOrBlank()
             )
-        if (activeEntryBanner != null && hasBannerShopEntry) {
+        if (activeEntryBanner != null && !isCustomEntryPatti && activeEntryEvent != null) {
             LaunchedEffect(activeEntryBanner.id) {
                 onConsumeEntryBanner(activeEntryBanner.id)
             }
-        } else if (activeEntryBanner != null && activeEntryEvent == null) {
+        } else if (activeEntryBanner != null) {
             val headerBottomPx = headerPillBottomOffsetPx
             RoomEntryBanner(
                 event = activeEntryBanner,

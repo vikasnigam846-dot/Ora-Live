@@ -201,11 +201,11 @@ fun RoomEntryBanner(
                     AvatarWithFrame(
                         name = event.userName,
                         avatarIndex = event.avatarIndex,
-                        svgaSource = frameAsset,
+                        svgaSource = if (hasCustomPatti) null else frameAsset,
                         size = 42.dp,
-                        frameColors = frameColors,
-                        photoBorderWidth = 1.4.dp,
-                        photoBorderColor = Color(0xFFF6E27A),
+                        frameColors = if (hasCustomPatti) null else frameColors,
+                        photoBorderWidth = if (hasCustomPatti) 1.5.dp else 1.4.dp,
+                        photoBorderColor = if (hasCustomPatti) Color.White else Color(0xFFF6E27A),
                         avatarUrl = event.avatarUrl
                     )
 
@@ -216,9 +216,7 @@ fun RoomEntryBanner(
                             .weight(1f)
                             .then(
                                 if (hasCustomPatti) {
-                                    Modifier
-                                        .background(Color(0x99000000), RoundedCornerShape(10.dp))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                                 } else {
                                     Modifier
                                 }
