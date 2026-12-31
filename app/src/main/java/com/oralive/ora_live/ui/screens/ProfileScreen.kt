@@ -30,7 +30,6 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Favorite
@@ -83,10 +82,7 @@ import com.oralive.ora_live.ui.components.AvatarWithFrame
 import com.oralive.ora_live.ui.components.BottomNavTab
 import com.oralive.ora_live.ui.components.GlassCard
 import com.oralive.ora_live.ui.theme.AuraCyan
-import com.oralive.ora_live.ui.theme.OraGoldDark
-import com.oralive.ora_live.ui.theme.OraGoldLight
-import com.oralive.ora_live.ui.theme.OraGoldPrimary
-import com.oralive.ora_live.ui.theme.OraOnGold
+import com.oralive.ora_live.ui.theme.AuraGradientColors
 import com.oralive.ora_live.ui.theme.AuraHorizontalBrush
 import com.oralive.ora_live.ui.theme.AuraOrange
 import com.oralive.ora_live.ui.theme.AuraPink
@@ -178,254 +174,212 @@ fun ProfileScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Profile Hero: gradient cover banner + overlapping framed avatar + stats
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(colors.cardBackground)
-                        .border(1.dp, colors.cardBorder, RoundedCornerShape(26.dp))
-                ) {
-                    // Decorative royal-gold cover banner
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(116.dp)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(OraGoldDark, OraGoldPrimary, OraGoldLight)
+                // Profile Header Card (Edit Profile at top-right corner, clickable Lv badge -> Wealth Level)
+                GlassCard(contentPadding = PaddingValues(16.dp)) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(end = 36.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onOpenMyProfileWall)
+                            ) {
+                                AvatarWithFrame(
+                                    name = profile.name.ifBlank { "Ora User" },
+                                    avatarIndex = profile.avatarIndex,
+                                    svgaSource = equippedFrameSvga,
+                                    size = 104.dp,
+                                    frameColors = equippedFrameColors,
+                                    avatarUrl = profile.avatarUrl
                                 )
-                            )
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 8.dp, end = 66.dp)
-                                .size(76.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.10f))
-                        )
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 26.dp, end = 22.dp)
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.08f))
-                        )
+                            }
+
+                            Spacer(modifier = Modifier.width(14.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = profile.name.ifBlank { "Ora User" },
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = colors.textPrimary,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .weight(1f, fill = false)
+                                            .basicMarquee(
+                                                iterations = Int.MAX_VALUE,
+                                                initialDelayMillis = 700,
+                                                velocity = 28.dp
+                                            )
+                                    )
+                                    VerifiedBadge(
+                                        uid = profile.uid,
+                                        size = 20.dp,
+                                        animated = true,
+                                        modifier = Modifier.padding(start = 6.dp)
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(6.dp))
+
+                                val currentTier = ProfileStoreData.wealthLevels.lastOrNull { it.level <= profile.level }
+                                    ?: ProfileStoreData.wealthLevels.first()
+                                val nextTier = ProfileStoreData.wealthLevels.firstOrNull { it.level > profile.level }
+                                val progressFraction = if (nextTier != null) {
+                                    val span = (nextTier.requiredXp - currentTier.requiredXp).coerceAtLeast(1)
+                                    ((profile.wealthXp - currentTier.requiredXp).toFloat() / span).coerceIn(0.08f, 1f)
+                                } else {
+                                    1f
+                                }
+                                val progressText = if (nextTier != null) {
+                                    "${profile.wealthXp}/${nextTier.requiredXp}"
+                                } else {
+                                    "MAX"
+                                }
+
+                                Surface(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable {
+                                            clipboardManager.setText(AnnotatedString(profile.uid))
+                                            Toast
+                                                .makeText(
+                                                    context,
+                                                    "UID copied: ${profile.uid}",
+                                                    Toast.LENGTH_SHORT
+                                                )
+                                                .show()
+                                        },
+                                    shape = RoundedCornerShape(50),
+                                    color = colors.statContainerBackground,
+                                    border = BorderStroke(1.dp, colors.accentPurple.copy(alpha = 0.45f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "UID: ${profile.uid}",
+                                            color = colors.textPrimary,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Icon(
+                                            imageVector = Icons.Rounded.ContentCopy,
+                                            contentDescription = "Copy UID",
+                                            tint = colors.accentPink,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(6.dp))
+
+                                // Clickable 34dp Wealth Level Pill Badge (Gold Gradient: Star + Lv.X + Progress on 1 line)
+                                Row(
+                                    modifier = Modifier
+                                        .height(34.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(
+                                            brush = AuraHorizontalBrush,
+                                            shape = RoundedCornerShape(50)
+                                        )
+                                        .clickable(onClick = onOpenWealthLevel)
+                                        .padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Star,
+                                        contentDescription = "Wealth Level",
+                                        tint = colors.onGold,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Lv.${profile.level}",
+                                        color = colors.onGold,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .width(34.dp)
+                                            .height(5.dp)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(colors.onGold.copy(alpha = 0.24f))
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth(progressFraction)
+                                                .height(5.dp)
+                                                .clip(RoundedCornerShape(50))
+                                                .background(colors.onGold)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = progressText,
+                                        color = colors.onGold,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+
+                                if (profile.bio.isNotBlank()) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = profile.bio,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.textSecondary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
                         IconButton(
                             onClick = onEditProfile,
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(10.dp)
                                 .size(34.dp)
-                                .background(Color.White.copy(alpha = 0.90f), CircleShape)
+                                .background(colors.statContainerBackground, CircleShape)
+                                .border(1.dp, colors.cardBorder, CircleShape)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Edit,
                                 contentDescription = "Edit Profile",
-                                tint = OraOnGold,
+                                tint = colors.accentPink,
                                 modifier = Modifier.size(17.dp)
                             )
                         }
                     }
 
-                    // Framed avatar overlapping the cover banner
-                    AvatarWithFrame(
-                        name = profile.name.ifBlank { "Ora User" },
-                        avatarIndex = profile.avatarIndex,
-                        svgaSource = equippedFrameSvga,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(start = 18.dp, top = 62.dp),
-                        size = 104.dp,
-                        frameColors = equippedFrameColors,
-                        avatarUrl = profile.avatarUrl,
-                        photoBorderWidth = 3.dp,
-                        photoBorderColor = OraGoldLight,
-                        onClick = onOpenMyProfileWall
-                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    HorizontalDivider(color = colors.divider)
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                    // Identity, level and social stats
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 18.dp, end = 18.dp, top = 174.dp, bottom = 16.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = profile.name.ifBlank { "Ora User" },
-                                style = MaterialTheme.typography.titleLarge,
-                                color = colors.textPrimary,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .weight(1f, fill = false)
-                                    .basicMarquee(
-                                        iterations = Int.MAX_VALUE,
-                                        initialDelayMillis = 700,
-                                        velocity = 28.dp
-                                    )
-                            )
-                            VerifiedBadge(
-                                uid = profile.uid,
-                                size = 20.dp,
-                                animated = true,
-                                modifier = Modifier.padding(start = 6.dp)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Surface(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .clickable {
-                                        clipboardManager.setText(AnnotatedString(profile.uid))
-                                        Toast
-                                            .makeText(
-                                                context,
-                                                "UID copied: ${profile.uid}",
-                                                Toast.LENGTH_SHORT
-                                            )
-                                            .show()
-                                    },
-                                shape = RoundedCornerShape(50),
-                                color = colors.statContainerBackground,
-                                border = BorderStroke(1.dp, colors.accentGold.copy(alpha = 0.45f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "UID: ${profile.uid}",
-                                        color = colors.textPrimary,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Icon(
-                                        imageVector = Icons.Rounded.ContentCopy,
-                                        contentDescription = "Copy UID",
-                                        tint = colors.accentPink,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                }
-                            }
-
-                            val currentTier = ProfileStoreData.wealthLevels.lastOrNull { it.level <= profile.level }
-                                ?: ProfileStoreData.wealthLevels.first()
-                            val nextTier = ProfileStoreData.wealthLevels.firstOrNull { it.level > profile.level }
-                            val progressFraction = if (nextTier != null) {
-                                val span = (nextTier.requiredXp - currentTier.requiredXp).coerceAtLeast(1)
-                                ((profile.wealthXp - currentTier.requiredXp).toFloat() / span).coerceIn(0.08f, 1f)
-                            } else {
-                                1f
-                            }
-                            val progressText = if (nextTier != null) {
-                                "${profile.wealthXp}/${nextTier.requiredXp}"
-                            } else {
-                                "MAX"
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .height(32.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(brush = AuraHorizontalBrush, shape = RoundedCornerShape(50))
-                                    .clickable(onClick = onOpenWealthLevel)
-                                    .padding(horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Star,
-                                    contentDescription = "Wealth Level",
-                                    tint = colors.onGold,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "Lv.${profile.level}",
-                                    color = colors.onGold,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .width(28.dp)
-                                        .height(5.dp)
-                                        .clip(RoundedCornerShape(50))
-                                        .background(colors.onGold.copy(alpha = 0.24f))
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth(progressFraction)
-                                            .height(5.dp)
-                                            .clip(RoundedCornerShape(50))
-                                            .background(colors.onGold)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = progressText,
-                                    color = colors.onGold,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-
-                        if (profile.bio.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = profile.bio,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textSecondary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-                        HorizontalDivider(color = colors.divider)
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            SocialStatItem(label = "Followers", count = profile.followers)
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .height(30.dp)
-                                    .background(colors.divider)
-                            )
-                            SocialStatItem(label = "Following", count = profile.following)
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .height(30.dp)
-                                    .background(colors.divider)
-                            )
-                            SocialStatItem(label = "Friends", count = profile.friends)
-                        }
+                        SocialStatItem(label = "Followers", count = profile.followers)
+                        SocialStatItem(label = "Following", count = profile.following)
+                        SocialStatItem(label = "Friends", count = profile.friends)
                     }
                 }
 
@@ -489,8 +443,7 @@ fun ProfileScreen(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         ProfileShortcutItem(
                             icon = Icons.Rounded.Settings,
@@ -498,18 +451,265 @@ fun ProfileScreen(
                             accentColor = colors.accentGold,
                             onClick = onOpenSettings
                         )
-                        Spacer(modifier = Modifier.width(40.dp))
                         ProfileShortcutItem(
-                            icon = Icons.Rounded.AccountCircle,
-                            label = appStr("My Wall", "मेरी वॉल"),
+                            icon = Icons.Rounded.Favorite,
+                            label = appStr("CP", "CP"),
                             accentColor = colors.accentPink,
-                            onClick = onOpenMyProfileWall
+                            onClick = onOpenCpPartner
+                        )
+                        Spacer(modifier = Modifier.width(74.dp))
+                        Spacer(modifier = Modifier.width(74.dp))
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                RelationshipCpCard(
+                    ownName = profile.name,
+                    ownAvatarIndex = profile.avatarIndex,
+                    ownAvatarUrl = profile.avatarUrl,
+                    partnerName = cpPartnerName,
+                    partnerAvatarUrl = cpPartnerAvatarUrl,
+                    onClick = onOpenCpPartner
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun RelationshipCpCard(
+    ownName: String,
+    ownAvatarIndex: Int,
+    ownAvatarUrl: String,
+    partnerName: String,
+    partnerAvatarUrl: String,
+    onClick: () -> Unit
+) {
+    val colors = AuraTheme.colors
+    val shape = RoundedCornerShape(22.dp)
+    val bgBrush = if (colors.isDark) {
+        Brush.linearGradient(
+            listOf(
+                Color(0xFF1E2240),
+                Color(0xFF281F44),
+                Color(0xFF182A44)
+            )
+        )
+    } else {
+        Brush.linearGradient(
+            listOf(
+                Color(0xFFE0E7FF),
+                Color(0xFFEDE9FE),
+                Color(0xFFDBEAFE)
+            )
+        )
+    }
+    val hasPartner = partnerName.isNotBlank()
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .clickable(onClick = onClick),
+        shape = shape,
+        color = Color.Transparent,
+        border = BorderStroke(
+            1.dp,
+            if (colors.isDark) Color(0xFF3A3F66) else Color(0xFFD9DEFA)
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(bgBrush)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = appStr("Relationship", "रिलेशनशिप"),
+                    color = if (colors.isDark) Color(0xFFE0E7FF) else Color(0xFF1E1B4B),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = if (colors.isDark) Color(0xFFA5B4FC) else Color(0xFF6366F1),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                // Couple Double Seat (Your Photo + Heart + Partner Photo / +)
+                Column(
+                    modifier = Modifier
+                        .weight(1.45f)
+                        .clickable(onClick = onClick),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        AvatarWithFrame(
+                            name = ownName,
+                            avatarIndex = ownAvatarIndex,
+                            svgaSource = null,
+                            size = 46.dp,
+                            frameColors = null,
+                            photoBorderWidth = 2.dp,
+                            photoBorderColor = Color.White,
+                            avatarUrl = ownAvatarUrl
+                        )
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = 1.dp)
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .border(1.dp, Color(0xFFF3D5EA), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Favorite,
+                                contentDescription = "CP",
+                                tint = Color(0xFFEF4444),
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                        if (hasPartner) {
+                            AvatarWithFrame(
+                                name = partnerName,
+                                avatarIndex = 1,
+                                svgaSource = null,
+                                size = 46.dp,
+                                frameColors = null,
+                                photoBorderWidth = 2.dp,
+                                photoBorderColor = Color.White,
+                                avatarUrl = partnerAvatarUrl
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(CircleShape)
+                                    .background(if (colors.isDark) Color(0xFF1F243C) else Color.White)
+                                    .border(2.dp, Color.White.copy(alpha = 0.9f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = "Add Couple",
+                                    tint = Color(0xFF6366F1),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color(0xFF9333EA), Color(0xFFEC4899))
+                                )
+                            )
+                            .padding(horizontal = 12.dp, vertical = 2.5.dp)
+                    ) {
+                        Text(
+                            text = if (hasPartner) partnerName else "Couple",
+                            color = Color.White,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                // Friend
+                RelCircleSlot(
+                    label = "Friend",
+                    grad = listOf(Color(0xFF3B82F6), Color(0xFF06B6D4)),
+                    isDark = colors.isDark,
+                    onClick = onClick,
+                    modifier = Modifier.weight(1f)
+                )
+                // Sister
+                RelCircleSlot(
+                    label = "Sister",
+                    grad = listOf(Color(0xFFF59E0B), Color(0xFFF97316)),
+                    isDark = colors.isDark,
+                    onClick = onClick,
+                    modifier = Modifier.weight(1f)
+                )
+                // Bro
+                RelCircleSlot(
+                    label = "Bro",
+                    grad = listOf(Color(0xFF10B981), Color(0xFF14B8A6)),
+                    isDark = colors.isDark,
+                    onClick = onClick,
+                    modifier = Modifier.weight(1f)
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun RelCircleSlot(
+    label: String,
+    grad: List<Color>,
+    isDark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(if (isDark) Color(0xFF1F243C) else Color.White)
+                .border(2.dp, Color.White.copy(alpha = 0.9f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = label,
+                tint = Color(0xFF6366F1),
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Brush.horizontalGradient(grad))
+                .padding(horizontal = 10.dp, vertical = 2.5.dp)
+        ) {
+            Text(
+                text = label,
+                color = Color.White,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1
+            )
         }
     }
 }
