@@ -227,7 +227,7 @@ fun RoomEntryBanner(
                                 modifier = Modifier.weight(1f, fill = false)
                             )
                             VerifiedBadge(
-                                uid = event.numericUid,
+                                uid = event.uid,
                                 size = 15.dp,
                                 modifier = Modifier.padding(start = 2.dp)
                             )

@@ -86,6 +86,7 @@ data class RoomEntryBannerEvent(
     val userId: String,
     val userName: String,
     val avatarIndex: Int,
+    val uid: String = "",
     val avatarUrl: String = "",
     val frameId: String? = null,
     val entryEffectId: String? = null,
