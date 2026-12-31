@@ -285,22 +285,11 @@ class RoomController(
             }
             // Direct URL from the equipped profile (Firestore/DataStore), NOT from in-memory catalog.
             // Catalog may be empty right after login/reinstall; profile URL is authoritative.
-            // Banner-only ENTRY_EFFECT pattis play inside RoomEntryBanner (with user name),
-            // never full-screen like rides.
-            val isRideBannerOnly = listOfNotNull(
-                currentUser.equippedEntryId,
-                currentUser.equippedEntryEffectId
-            ).any { id ->
-                ProfileStoreData.shopItemById(id)?.category ==
-                    com.oralive.ora_live.data.ShopCategory.ENTRY_EFFECT
-            }
-            val initialEntryUrl: String? = if (isRideBannerOnly) {
-                null
-            } else {
-                val fromProfile = currentUser.equippedEntryUrl.trim()
-                val fromCatalog = ProfileStoreData.entryUrlForId(currentUser.equippedEntryId).orEmpty()
-                fromProfile.ifBlank { fromCatalog }.ifBlank { null }
-            }
+            // Resolve the full-screen entry URL even when an entry effect patti is also
+            // equipped: both the entry animation and the entry effect banner are shown.
+            val fromProfileUrl = currentUser.equippedEntryUrl.trim()
+            val fromCatalogUrl = ProfileStoreData.entryUrlForId(currentUser.equippedEntryId).orEmpty()
+            val initialEntryUrl: String? = fromProfileUrl.ifBlank { fromCatalogUrl }.ifBlank { null }
             val pattiUrl = ProfileStoreData.shopItemById(currentUser.equippedGiftPattiId)?.frameAssetName
 
             fun emitLocalEntry(resolvedUrl: String?): RoomEntryEvent {
@@ -350,7 +339,7 @@ class RoomController(
                 return event
             }
 
-            val immediateEvent = if (isRideBannerOnly || initialEntryUrl != null || currentUser.equippedEntryId.isNullOrBlank()) {
+            val immediateEvent = if (initialEntryUrl != null || currentUser.equippedEntryId.isNullOrBlank()) {
                 emitLocalEntry(initialEntryUrl)
             } else {
                 null
@@ -369,18 +358,7 @@ class RoomController(
                 }
                 val finalEvent = immediateEvent ?: run {
                     ProfileStoreData.ensureRemoteCatalogLoaded()
-                    val hasEntryEffectCategory = listOfNotNull(
-                        currentUser.equippedEntryId,
-                        currentUser.equippedEntryEffectId
-                    ).any {
-                        ProfileStoreData.shopItemById(it)?.category ==
-                            com.oralive.ora_live.data.ShopCategory.ENTRY_EFFECT
-                    }
-                    val catalogUrl = if (hasEntryEffectCategory) {
-                        null
-                    } else {
-                        ProfileStoreData.entryUrlForId(currentUser.equippedEntryId)
-                    }
+                    val catalogUrl = ProfileStoreData.entryUrlForId(currentUser.equippedEntryId)
                     emitLocalEntry(catalogUrl)
                 }
                 val signalPayload = org.json.JSONObject().apply {
