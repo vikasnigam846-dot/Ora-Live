@@ -2935,35 +2935,25 @@ private fun RoomMicSeatItem(
                 }
 
                 // Layer 3 (top-most): Mic status badge below center of profile photo.
-                // Always visible while seated: green wave = mic ON, red mic-off = muted/off.
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .offset(y = 2.dp)
-                        .zIndex(3f)
-                        .size(micBadgeSize)
-                        .background(
-                            if (micActuallyOn) SeatGreenRing else MicOffRed,
-                            CircleShape
-                        )
-                        .border(
-                            1.2.dp,
-                            Color.White.copy(alpha = 0.9f),
-                            CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (micActuallyOn) {
+                // Green wave only when mic is actually on; no red "muted/off" background.
+                if (micActuallyOn) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .offset(y = 2.dp)
+                            .zIndex(3f)
+                            .size(micBadgeSize)
+                            .background(SeatGreenRing, CircleShape)
+                            .border(
+                                1.2.dp,
+                                Color.White.copy(alpha = 0.9f),
+                                CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
                         MicLiquidWaveIcon(
                             voiceLevel = if (isSpeaking) voiceLevel else 0.15f,
                             outlineColor = Color.White,
-                            modifier = Modifier.size(micIconSize)
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.MicOff,
-                            contentDescription = "Mic muted",
-                            tint = Color.White,
                             modifier = Modifier.size(micIconSize)
                         )
                     }
@@ -3548,14 +3538,10 @@ private fun RoomControlIconButton(
                         .border(1.dp, SeatGoldLight.copy(alpha = 0.65f), CircleShape)
                 } else {
                     Modifier
-                        .background(
-                            if (isDestructive) MicOffRed else GlassPillDark,
-                            CircleShape
-                        )
+                        .background(GlassPillDark, CircleShape)
                         .border(
                             0.8.dp,
                             when {
-                                isDestructive -> Color.White.copy(alpha = 0.85f)
                                 isActive -> SeatGreenRing
                                 else -> GlassBorderSubtle
                             },
