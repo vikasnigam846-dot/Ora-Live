@@ -207,6 +207,11 @@ fun UserProfileScreen(
         wallData?.cpPartnerName.orEmpty().isNotBlank() ||
         demoPartners.containsKey("COUPLE") ||
         pendingRelationshipRequests.any { it.type.trim().uppercase() == "COUPLE" }
+    val cpRemovedMessage = appStr("CP removed.", "CP हटा दिया गया।")
+    val cpRemoveFailedMessage = appStr(
+        "Could not remove CP. Try again.",
+        "CP नहीं हटा सका। फिर कोशिश करें।"
+    )
     fun requestRemoveCp() {
         if (isRemovingCp) return
         relScope.launch {
@@ -223,9 +228,9 @@ fun UserProfileScreen(
             Toast.makeText(
                 context,
                 if (removedRemote || hadDemoCp) {
-                    appStr("CP removed.", "CP हटा दिया गया।")
+                    cpRemovedMessage
                 } else {
-                    appStr("Could not remove CP. Try again.", "CP नहीं हटा सका। फिर कोशिश करें।")
+                    cpRemoveFailedMessage
                 },
                 Toast.LENGTH_SHORT
             ).show()
