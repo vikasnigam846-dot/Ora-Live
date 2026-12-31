@@ -171,6 +171,20 @@ fun ProfileScreen(
                 // Profile Header Card (Edit Profile at top-right corner, clickable Lv badge -> Wealth Level)
                 GlassCard(contentPadding = PaddingValues(16.dp)) {
                     Box(modifier = Modifier.fillMaxWidth()) {
+                        val currentTier = ProfileStoreData.wealthLevels.lastOrNull { it.level <= profile.level }
+                            ?: ProfileStoreData.wealthLevels.first()
+                        val nextTier = ProfileStoreData.wealthLevels.firstOrNull { it.level > profile.level }
+                        val progressFraction = if (nextTier != null) {
+                            val span = (nextTier.requiredXp - currentTier.requiredXp).coerceAtLeast(1)
+                            ((profile.wealthXp - currentTier.requiredXp).toFloat() / span).coerceIn(0.08f, 1f)
+                        } else {
+                            1f
+                        }
+                        val progressText = if (nextTier != null) {
+                            "${profile.wealthXp}/${nextTier.requiredXp}"
+                        } else {
+                            "MAX"
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -222,21 +236,6 @@ fun ProfileScreen(
 
                                 Spacer(modifier = Modifier.height(6.dp))
 
-                                val currentTier = ProfileStoreData.wealthLevels.lastOrNull { it.level <= profile.level }
-                                    ?: ProfileStoreData.wealthLevels.first()
-                                val nextTier = ProfileStoreData.wealthLevels.firstOrNull { it.level > profile.level }
-                                val progressFraction = if (nextTier != null) {
-                                    val span = (nextTier.requiredXp - currentTier.requiredXp).coerceAtLeast(1)
-                                    ((profile.wealthXp - currentTier.requiredXp).toFloat() / span).coerceIn(0.08f, 1f)
-                                } else {
-                                    1f
-                                }
-                                val progressText = if (nextTier != null) {
-                                    "${profile.wealthXp}/${nextTier.requiredXp}"
-                                } else {
-                                    "MAX"
-                                }
-
                                 Surface(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(50))
@@ -276,63 +275,6 @@ fun ProfileScreen(
                                     }
                                 }
 
-                                Spacer(modifier = Modifier.height(6.dp))
-
-                                // Clickable 34dp Wealth Level Pill Badge (Gold Gradient: Star + Lv.X + Progress on 1 line)
-                                Row(
-                                    modifier = Modifier
-                                        .height(34.dp)
-                                        .clip(RoundedCornerShape(50))
-                                        .background(
-                                            brush = AuraHorizontalBrush,
-                                            shape = RoundedCornerShape(50)
-                                        )
-                                        .clickable(onClick = onOpenWealthLevel)
-                                        .padding(horizontal = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Star,
-                                        contentDescription = "Wealth Level",
-                                        tint = colors.onGold,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "Lv.${profile.level}",
-                                        color = colors.onGold,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .width(34.dp)
-                                            .height(5.dp)
-                                            .clip(RoundedCornerShape(50))
-                                            .background(colors.onGold.copy(alpha = 0.24f))
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth(progressFraction)
-                                                .height(5.dp)
-                                                .clip(RoundedCornerShape(50))
-                                                .background(colors.onGold)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = progressText,
-                                        color = colors.onGold,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-
                                 if (profile.bio.isNotBlank()) {
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
@@ -363,7 +305,64 @@ fun ProfileScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Compact Wealth Level Pill Badge below profile row (click to open Wealth Level)
+                    Row(
+                        modifier = Modifier
+                            .height(23.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                brush = AuraHorizontalBrush,
+                                shape = RoundedCornerShape(50)
+                            )
+                            .clickable(onClick = onOpenWealthLevel)
+                            .padding(horizontal = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Star,
+                            contentDescription = "Wealth Level",
+                            tint = colors.onGold,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = "Lv.${profile.level}",
+                            color = colors.onGold,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(26.dp)
+                                .height(3.5.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(colors.onGold.copy(alpha = 0.24f))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(progressFraction)
+                                    .height(3.5.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(colors.onGold)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = progressText,
+                            color = colors.onGold,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
                     HorizontalDivider(color = colors.divider)
                     Spacer(modifier = Modifier.height(12.dp))
 
