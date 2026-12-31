@@ -31,7 +31,9 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -45,8 +47,11 @@ import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -149,6 +154,8 @@ fun UserProfileScreen(
     onResolveUser: suspend (String) -> FirebaseRoomRepository.PartnerChatMeta? = { null },
     onSendRelationshipRequest: suspend (String, String) -> String = { _, _ -> "ERROR" },
     onRespondRelationshipRequest: suspend (String, Boolean) -> Boolean = { _, _ -> false },
+    onRemoveCp: suspend () -> Boolean = { false },
+    onClearDemoCp: () -> Unit = {},
     onStartDemo: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -159,6 +166,8 @@ fun UserProfileScreen(
     val relScope = rememberCoroutineScope()
     var relSheetType by remember { mutableStateOf<String?>(null) }
     var respondingRequestId by remember { mutableStateOf<String?>(null) }
+    var showRemoveCpConfirm by remember { mutableStateOf(false) }
+    var isRemovingCp by remember { mutableStateOf(false) }
     LaunchedEffect(autoOpenCoupleSheet, isMe) {
         if (autoOpenCoupleSheet && isMe) {
             relSheetType = "COUPLE"
@@ -194,6 +203,34 @@ fun UserProfileScreen(
     val coupleName = wallData?.cpPartnerName.orEmpty().ifBlank { demoPartnerFor("COUPLE").first }
     val coupleAvatarUrl = wallData?.cpPartnerAvatarUrl.orEmpty().ifBlank { demoPartnerFor("COUPLE").second }
     val coupleUid = wallData?.cpPartnerUid.orEmpty().ifBlank { demoPartnerFor("COUPLE").third }
+    val hasCp = wallData?.cpPartnerUid.orEmpty().isNotBlank() ||
+        wallData?.cpPartnerName.orEmpty().isNotBlank() ||
+        demoPartners.containsKey("COUPLE") ||
+        pendingRelationshipRequests.any { it.type.trim().uppercase() == "COUPLE" }
+    fun requestRemoveCp() {
+        if (isRemovingCp) return
+        relScope.launch {
+            isRemovingCp = true
+            val hadDemoCp = demoPartners.containsKey("COUPLE") ||
+                pendingRelationshipRequests.any {
+                    it.id.startsWith("demo_") && it.type.trim().uppercase() == "COUPLE"
+                }
+            val removedRemote = onRemoveCp()
+            onClearDemoCp()
+            isRemovingCp = false
+            showRemoveCpConfirm = false
+            relSheetType = null
+            Toast.makeText(
+                context,
+                if (removedRemote || hadDemoCp) {
+                    appStr("CP removed.", "CP हटा दिया गया।")
+                } else {
+                    appStr("Could not remove CP. Try again.", "CP नहीं हटा सका। फिर कोशिश करें।")
+                },
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
     val friendName = wallData?.friendPartnerName.orEmpty().ifBlank { demoPartnerFor("FRIEND").first }
     val friendAvatarUrl = wallData?.friendPartnerAvatarUrl.orEmpty().ifBlank { demoPartnerFor("FRIEND").second }
     val friendUid = wallData?.friendPartnerUid.orEmpty().ifBlank { demoPartnerFor("FRIEND").third }
@@ -650,7 +687,9 @@ fun UserProfileScreen(
                         sisterAvatarUrl = sisterAvatarUrl,
                         sisterUid = sisterUid,
                         onOpenProfile = onOpenGifterProfile,
-                        onAddSlot = { relSheetType = it }
+                        onAddSlot = { relSheetType = it },
+                        hasCp = hasCp,
+                        onRemoveCp = { showRemoveCpConfirm = true }
                     )
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -1190,12 +1229,58 @@ fun UserProfileScreen(
                 type = relTypeForSheet,
                 myUserId = wallData?.userId.orEmpty(),
                 myBalance = myDiamondBalance,
+                hasCp = hasCp,
+                onRemoveCpClick = { showRemoveCpConfirm = true },
+                isRemovingCp = isRemovingCp,
                 onDismiss = { relSheetType = null },
                 onResolveUser = onResolveUser,
                 onSend = onSendRelationshipRequest,
                 onDemo = { onStartDemo(it); relSheetType = null }
             )
         }
+    }
+    if (showRemoveCpConfirm) {
+        AlertDialog(
+            onDismissRequest = { if (!isRemovingCp) showRemoveCpConfirm = false },
+            title = {
+                Text(
+                    text = appStr("Remove CP?", "CP हटाएँ?"),
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = appStr(
+                        "This will remove your current CP/Couple relationship for both of you. You can set a new CP anytime.",
+                        "इससे आपका और आपके पार्टनर का CP/Couple रिलेशनशिप हट जाएगा। आप कभी भी नया CP लगा सकते हैं।"
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { requestRemoveCp() }, enabled = !isRemovingCp) {
+                    Text(
+                        text = if (isRemovingCp) {
+                            appStr("Removing…", "हटा रहे हैं…")
+                        } else {
+                            appStr("Remove", "हटाएँ")
+                        },
+                        color = Color(0xFFEF4444),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRemoveCpConfirm = false }, enabled = !isRemovingCp) {
+                    Text(
+                        text = appStr("Cancel", "कैंसल"),
+                        color = Color.White.copy(alpha = 0.85f)
+                    )
+                }
+            },
+            containerColor = WallCardFill,
+            titleContentColor = Color.White,
+            textContentColor = Color.White.copy(alpha = 0.85f)
+        )
     }
 }
 
@@ -1300,6 +1385,9 @@ private fun RelationshipApplySheetContent(
     type: String,
     myUserId: String,
     myBalance: Int,
+    hasCp: Boolean,
+    onRemoveCpClick: () -> Unit,
+    isRemovingCp: Boolean,
     onDismiss: () -> Unit,
     onResolveUser: suspend (String) -> FirebaseRoomRepository.PartnerChatMeta?,
     onSend: suspend (String, String) -> String,
@@ -1354,6 +1442,31 @@ private fun RelationshipApplySheetContent(
             color = Color.White.copy(alpha = 0.72f),
             fontSize = 12.sp
         )
+        if (type.trim().uppercase() in setOf("COUPLE", "CP") && hasCp) {
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = onRemoveCpClick,
+                enabled = !isRemovingCp,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFEF4444)),
+                border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.8f))
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteOutline,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (isRemovingCp) {
+                        appStr("Removing CP…", "CP हटा रहे हैं…")
+                    } else {
+                        appStr("Remove CP", "CP हटाएँ")
+                    },
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
         Spacer(modifier = Modifier.height(14.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1564,7 +1677,9 @@ private fun RelationshipCoupleBanner(
     sisterAvatarUrl: String,
     sisterUid: String,
     onOpenProfile: (String) -> Unit,
-    onAddSlot: (String) -> Unit
+    onAddSlot: (String) -> Unit,
+    hasCp: Boolean = false,
+    onRemoveCp: () -> Unit = {}
 ) {
     val lavender = Color(0xFFB9A7F2)
     val darkInk = Color(0xFF1E1B2E)
@@ -1605,16 +1720,32 @@ private fun RelationshipCoupleBanner(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
-                    Surface(shape = RoundedCornerShape(50), color = Color(0xFFEC4899)) {
-                        Text(
-                            text = if (FirebaseRoomRepository.relationshipPriceForType("COUPLE") <= 0L) {
-                                appStr("FREE", "फ्री")
-                            } else "$couplePriceLabel 💎",
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(shape = RoundedCornerShape(50), color = Color(0xFFEC4899)) {
+                            Text(
+                                text = if (FirebaseRoomRepository.relationshipPriceForType("COUPLE") <= 0L) {
+                                    appStr("FREE", "फ्री")
+                                } else "$couplePriceLabel 💎",
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                        if (isMe && hasCp) {
+                            Spacer(modifier = Modifier.width(4.dp))
+                            IconButton(
+                                onClick = onRemoveCp,
+                                modifier = Modifier.size(22.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = appStr("Remove CP", "CP हटाएँ"),
+                                    tint = Color(0xFFDC2626),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))

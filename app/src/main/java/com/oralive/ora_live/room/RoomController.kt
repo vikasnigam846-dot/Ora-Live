@@ -204,6 +204,7 @@ class RoomController(
             if (isLocalOwner) add(LOCAL_USER_ID)
             addAll(savedAdmins)
             addAll(savedJoinedMembers)
+            addAll(savedMembers.map { it.userId })
         }
         val mergedSavedMembers = (savedMembers + listOfNotNull(
             if (isLocalOwner || initialJoinedMembers.contains(LOCAL_USER_ID)) meParticipant else null
@@ -238,7 +239,7 @@ class RoomController(
         myNetworkId = authUid.ifBlank { "uid_$myUid" }
         myNumericUid = myUid
         myPhotoUrl = currentUser.avatarUrl
-        myEntryEffectId = currentUser.equippedEntryId
+        myEntryEffectId = entryPattiId
         myVipLevel = visibleVipLevel
         enteredRoomAtMs = System.currentTimeMillis()
         lastLocalSeatEditAtMs = 0L
@@ -276,10 +277,15 @@ class RoomController(
             }
             // Direct URL from the equipped profile (Firestore/DataStore), NOT from in-memory catalog.
             // Catalog may be empty right after login/reinstall; profile URL is authoritative.
-            // Banner-only ENTRY_EFFECT pattis play inside RoomEntryBanner, never full-screen like rides.
-            val isRideBannerOnly = currentUser.equippedEntryId?.let { id ->
-                ProfileStoreData.shopItemById(id)?.category == com.oralive.ora_live.data.ShopCategory.ENTRY_EFFECT
-            } ?: false
+            // Banner-only ENTRY_EFFECT pattis play inside RoomEntryBanner (with user name),
+            // never full-screen like rides.
+            val isRideBannerOnly = listOfNotNull(
+                currentUser.equippedEntryId,
+                currentUser.equippedEntryEffectId
+            ).any { id ->
+                ProfileStoreData.shopItemById(id)?.category ==
+                    com.oralive.ora_live.data.ShopCategory.ENTRY_EFFECT
+            }
             val initialEntryUrl: String? = if (isRideBannerOnly) {
                 null
             } else {
@@ -355,8 +361,14 @@ class RoomController(
                 }
                 val finalEvent = immediateEvent ?: run {
                     ProfileStoreData.ensureRemoteCatalogLoaded()
-                    val item = currentUser.equippedEntryId?.let { ProfileStoreData.shopItemById(it) }
-                    val catalogUrl = if (item?.category == com.oralive.ora_live.data.ShopCategory.ENTRY_EFFECT) {
+                    val hasEntryEffectCategory = listOfNotNull(
+                        currentUser.equippedEntryId,
+                        currentUser.equippedEntryEffectId
+                    ).any {
+                        ProfileStoreData.shopItemById(it)?.category ==
+                            com.oralive.ora_live.data.ShopCategory.ENTRY_EFFECT
+                    }
+                    val catalogUrl = if (hasEntryEffectCategory) {
                         null
                     } else {
                         ProfileStoreData.entryUrlForId(currentUser.equippedEntryId)
@@ -1805,6 +1817,7 @@ class RoomController(
                         )
                     )
                     _session.value = next
+                    persistModeration(next)
                     null
                 }
             }
@@ -2701,6 +2714,12 @@ class RoomController(
             }
         }
 
+        // Accepted member IDs are permanent: union Firestore members with local state so
+        // nobody's ID disappears from the Members list when presence refreshes or they go offline.
+        val mergedSavedMembers = (current.savedMembers + snapshot.savedMembers)
+            .distinctBy { it.userId }
+        val mergedJoinedMemberIds = current.joinedMemberIds + mergedSavedMembers.map { it.userId }
+
         val next = current.copy(
             room = roomAfterMusicCheck,
             seats = mergedSeats,
@@ -2708,6 +2727,8 @@ class RoomController(
             messages = messagesAfterEntries.takeLast(90),
             adminIds = mappedAdmins,
             blockedUsers = mappedBlocked,
+            joinedMemberIds = mergedJoinedMemberIds,
+            savedMembers = mergedSavedMembers,
             entryBannerQueue = current.entryBannerQueue + newEntryBanners,
             giftBanners = snapshot.giftBanners,
             entryEvents = current.entryEvents + incomingEntryEvents

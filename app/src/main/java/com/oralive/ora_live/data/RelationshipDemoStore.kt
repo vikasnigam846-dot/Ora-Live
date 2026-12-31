@@ -59,6 +59,12 @@ object RelationshipDemoStore {
         return true
     }
 
+    fun clearDemoPartner(type: String) {
+        val cleanType = type.trim().uppercase()
+        _requests.value = _requests.value.filterNot { it.type == cleanType }
+        _partners.value = _partners.value - cleanType
+    }
+
     fun clearDemo() {
         _requests.value = emptyList()
         _partners.value = emptyMap()

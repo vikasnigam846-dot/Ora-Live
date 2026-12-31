@@ -200,6 +200,7 @@ import com.oralive.ora_live.room.RoomSessionState
 import com.oralive.ora_live.ui.components.ActiveLaunchGift
 import com.oralive.ora_live.ui.components.ActiveStageGift
 import com.oralive.ora_live.ui.components.AuraSvgaParser
+import com.oralive.ora_live.ui.components.RoomCatalogPrefetcher
 import com.oralive.ora_live.ui.components.AvatarWithFrame
 import com.oralive.ora_live.ui.components.ChatBubbleBackgroundLayer
 import com.oralive.ora_live.ui.components.EmojiProfileOverlay
@@ -407,13 +408,7 @@ fun RoomScreen(
     val isPendingJoinRequest = session.pendingJoinRequests.any { it.userId == RoomController.LOCAL_USER_ID }
 
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) {
-            RoomGiftCatalog.gifts
-                .filter { it.mediaType == GiftMediaType.SVGA }
-                .forEach { gift ->
-                    AuraSvgaParser.getOrLoadIconBitmap(context, gift.mediaUrl)
-                }
-        }
+        RoomCatalogPrefetcher.warmRoomCatalogs(context.applicationContext)
     }
 
     LaunchedEffect(session.messages.size) {
@@ -424,7 +419,8 @@ fun RoomScreen(
 
     LaunchedEffect(showEmojiSheet) {
         if (showEmojiSheet) {
-            withContext(Dispatchers.IO) {
+            // Show cached emojis instantly, then refresh the catalog in the background.
+            launch(Dispatchers.IO) {
                 RoomEmojiCatalog.mergeRemote(CloudflareR2Uploader.fetchEmojiCatalog(forceRefresh = true))
             }
         }
@@ -665,21 +661,21 @@ fun RoomScreen(
                                 }
                             }
 
-                            // + Join / Joined badge inside right end of header pill.
-                            // Room owner is already the Host — no member-join action for owner.
+                            // + Join / Joined / Requested badge inside right end of header pill.
+                            // No "Host" text: Join action is visible to everyone (including owner).
+                            val headerJoinLabel = when {
+                                isPendingJoinRequest -> "Requested"
+                                isJoinedMember && myRole != RoomRole.OWNER -> "Joined"
+                                else -> "Join"
+                            }
                             Surface(
-                                modifier = if (myRole == RoomRole.OWNER) {
-                                    Modifier.clip(RoundedCornerShape(50))
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .clickable { onJoinRoomMember() }
-                                },
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable { onJoinRoomMember() },
                                 shape = RoundedCornerShape(50),
-                                color = when {
-                                    myRole == RoomRole.OWNER -> Color(0xCCF59E0B)
-                                    isJoinedMember -> Color(0x33FFFFFF)
-                                    isPendingJoinRequest -> Color(0xCCF59E0B)
+                                color = when (headerJoinLabel) {
+                                    "Joined" -> Color(0x33FFFFFF)
+                                    "Requested" -> Color(0xCCF59E0B)
                                     else -> Color(0xCCEC4899)
                                 }
                             ) {
@@ -687,47 +683,25 @@ fun RoomScreen(
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    if (myRole == RoomRole.OWNER) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Lock,
-                                            contentDescription = "Host",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(2.dp))
-                                        Text(
-                                            text = "Host",
-                                            color = Color.White,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    } else {
-                                        Icon(
-                                            imageVector = if (isJoinedMember) Icons.Rounded.Check else Icons.Rounded.Add,
-                                            contentDescription = when {
-                                                isJoinedMember -> "Joined"
-                                                isPendingJoinRequest -> "Requested"
-                                                else -> "Join"
-                                            },
-                                            tint = Color.White,
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(2.dp))
-                                        Text(
-                                            text = when {
-                                                isJoinedMember -> "Joined"
-                                                isPendingJoinRequest -> "Requested"
-                                                else -> "Join"
-                                            },
-                                            color = Color.White,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = if (headerJoinLabel == "Joined") {
+                                            Icons.Rounded.Check
+                                        } else {
+                                            Icons.Rounded.Add
+                                        },
+                                        contentDescription = headerJoinLabel,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(2.dp))
+                                    Text(
+                                        text = headerJoinLabel,
+                                        color = Color.White,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
                             }
                         }

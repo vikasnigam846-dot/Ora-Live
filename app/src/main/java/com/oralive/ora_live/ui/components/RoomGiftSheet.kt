@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -58,9 +59,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import com.oralive.ora_live.data.CloudflareR2Uploader
 import com.oralive.ora_live.data.GiftMediaType
 import com.oralive.ora_live.data.ProfileStoreData
 import com.oralive.ora_live.data.RoomGift
@@ -83,6 +81,7 @@ fun RoomGiftSheet(
     session: RoomSessionState,
     profile: UserProfile,
     ownedItemIds: Set<String> = emptySet(),
+    isSending: Boolean = false,
     onDismiss: () -> Unit,
     onOpenWallet: () -> Unit,
     onSendGift: (gift: RoomGift, recipients: List<RoomParticipant>, isAll: Boolean, isSelf: Boolean) -> Unit
@@ -92,18 +91,10 @@ fun RoomGiftSheet(
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     val maxSheetHeight = (screenHeight * 0.68f).coerceIn(480.dp, 580.dp)
 
+    var isPreparing by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
-        CloudflareR2Uploader.fetchR2Catalog()?.let { catalog ->
-            ProfileStoreData.mergeRemoteCatalog(catalog)
-            RoomGiftCatalog.mergeRemoteGifts(catalog.publicItems + catalog.hiddenItems)
-        }
-        withContext(Dispatchers.IO) {
-            RoomGiftCatalog.allGifts
-                .filter { it.mediaType == GiftMediaType.SVGA }
-                .forEach { gift ->
-                    AuraSvgaParser.getOrLoadIconBitmap(context, gift.mediaUrl)
-                }
-        }
+        RoomCatalogPrefetcher.warmRoomCatalogs(context.applicationContext)
+        isPreparing = false
     }
 
     val mySeatNumber = session.seatNumberOf(RoomController.LOCAL_USER_ID)
@@ -380,6 +371,28 @@ fun RoomGiftSheet(
 
             HorizontalDivider(color = colors.cardBorder, thickness = 0.6.dp)
             Spacer(modifier = Modifier.height(6.dp))
+
+            if (isPreparing) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(12.dp),
+                        strokeWidth = 1.6.dp,
+                        color = colors.accentPink
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = appStr("Loading gifts & emojis…", "गिफ्ट और इमोजी लोड हो रहे हैं…"),
+                        color = colors.textSecondary,
+                        fontSize = 10.sp
+                    )
+                }
+            }
 
             if (lowDiamondWarning) {
                 Surface(
@@ -661,20 +674,20 @@ fun RoomGiftSheet(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(
-                            brush = if (canSend) {
+                            brush = if (canSend && !isSending) {
                                 AuraHorizontalBrush
                             } else {
                                 SolidColor(colors.statContainerBackground)
                             }
                         )
                         .then(
-                            if (!canSend) {
+                            if (!canSend || isSending) {
                                 Modifier.border(1.dp, colors.cardBorder, RoundedCornerShape(50))
                             } else {
                                 Modifier
                             }
                         )
-                        .clickable(enabled = canSend) {
+                        .clickable(enabled = canSend && !isSending) {
                             val gift = selectedGift ?: return@clickable
                             if (effectiveTargets.isEmpty()) return@clickable
                             val cost = gift.priceDiamonds * effectiveTargets.size
@@ -690,19 +703,34 @@ fun RoomGiftSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = if (canSend) colors.onGradient else colors.textMuted,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = if (canSend) "Send (💎 $totalCost)" else "Send",
-                            color = if (canSend) colors.onGradient else colors.textMuted,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
+                        if (isSending) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 1.8.dp,
+                                color = colors.accentPink
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = appStr("Sending…", "भेज रहे हैं…"),
+                                color = colors.textPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = if (canSend) colors.onGradient else colors.textMuted,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = if (canSend) "Send (💎 $totalCost)" else "Send",
+                                color = if (canSend) colors.onGradient else colors.textMuted,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
                     }
                 }
             }

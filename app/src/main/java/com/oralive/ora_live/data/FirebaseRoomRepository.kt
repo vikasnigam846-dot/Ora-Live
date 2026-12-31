@@ -104,7 +104,8 @@ data class LiveRoomRealtimeSnapshot(
     val kickedTimestamps: Map<String, Long>,
     val chatClearedAt: Long,
     val giftBanners: List<RoomGiftBannerEvent> = emptyList(),
-    val entryEvents: List<RoomEntryEvent> = emptyList()
+    val entryEvents: List<RoomEntryEvent> = emptyList(),
+    val savedMembers: List<RoomParticipant> = emptyList()
 )
 
 data class TopGifterEntry(
@@ -2033,6 +2034,107 @@ object FirebaseRoomRepository {
         }
     }
 
+    /**
+     * Removes the signed-in user's CP/Couple relationship: marks every active COUPLE request
+     * between this user and their partner as REMOVED (so no sync can re-apply it) and clears
+     * this user's own partner fields. The former partner's fields are cleared by
+     * [syncRelationshipRemovalsForMe] on their next profile sync, since Firestore rules only
+     * allow a user to write their own users/{uid} document.
+     * Returns true if a CP or an active COUPLE request was found and cleared.
+     */
+    suspend fun removeCpRelationship(context: Context): Boolean {
+        val fs = getFirestore(context) ?: return false
+        val myUid = currentAuthUid()
+        if (myUid.isBlank()) return false
+        return try {
+            val myRef = fs.collection(COL_USERS).document(myUid)
+            val mySnap = myRef.get().await()
+            val partnerUid = mySnap.getString("cpPartnerUid").orEmpty()
+            val fromDocs = fs.collection(COL_RELATIONSHIP_DOCS)
+                .whereEqualTo("fromUid", myUid)
+                .get().await().documents
+            val toDocs = fs.collection(COL_RELATIONSHIP_DOCS)
+                .whereEqualTo("toUid", myUid)
+                .get().await().documents
+            val activeRequests = (fromDocs + toDocs).filter { doc ->
+                doc.getString("docKind").orEmpty() == REL_DOC_KIND_REQUEST &&
+                    normalizeRelationshipType(doc.getString("type").orEmpty()) == "COUPLE" &&
+                    doc.getString("status").orEmpty() in setOf("PENDING", "ACCEPTED") &&
+                    (partnerUid.isBlank() ||
+                        doc.getString("fromUid").orEmpty() == partnerUid ||
+                        doc.getString("toUid").orEmpty() == partnerUid)
+            }
+            if (partnerUid.isBlank() && activeRequests.isEmpty()) return false
+            val now = System.currentTimeMillis()
+            logWrite("removeCpRelationship", "users/$myUid + ${activeRequests.size} request(s)")
+            val batch = fs.batch()
+            for (doc in activeRequests) {
+                batch.update(
+                    fs.collection(COL_RELATIONSHIP_DOCS).document(doc.id),
+                    mapOf(
+                        "status" to "REMOVED",
+                        "removedAt" to now,
+                        "removedBy" to myUid
+                    )
+                )
+            }
+            batch.update(
+                myRef,
+                mapOf(
+                    "cpPartnerUid" to "",
+                    "cpPartnerName" to "",
+                    "cpPartnerAvatarUrl" to ""
+                )
+            )
+            batch.commit().await()
+            true
+        } catch (e: Exception) {
+            android.util.Log.w("RelationshipRemove", "removeCpRelationship failed", e)
+            false
+        }
+    }
+
+    /**
+     * Clears my own CP fields when the other side removed the relationship.
+     * Safe to call repeatedly from the profile sync loop.
+     */
+    suspend fun syncRelationshipRemovalsForMe(context: Context) {
+        val fs = getFirestore(context) ?: return
+        val myUid = currentAuthUid()
+        if (myUid.isBlank()) return
+        try {
+            val myRef = fs.collection(COL_USERS).document(myUid)
+            val partnerUid = myRef.get().await().getString("cpPartnerUid").orEmpty()
+            if (partnerUid.isBlank()) return
+            val fromDocs = fs.collection(COL_RELATIONSHIP_DOCS)
+                .whereEqualTo("fromUid", myUid)
+                .get().await().documents
+            val toDocs = fs.collection(COL_RELATIONSHIP_DOCS)
+                .whereEqualTo("toUid", myUid)
+                .get().await().documents
+            val related = (fromDocs + toDocs).filter { doc ->
+                doc.getString("docKind").orEmpty() == REL_DOC_KIND_REQUEST &&
+                    normalizeRelationshipType(doc.getString("type").orEmpty()) == "COUPLE" &&
+                    (doc.getString("fromUid").orEmpty() == partnerUid ||
+                        doc.getString("toUid").orEmpty() == partnerUid)
+            }
+            val removed = related.any { it.getString("status").orEmpty() == "REMOVED" }
+            val stillAccepted = related.any { it.getString("status").orEmpty() == "ACCEPTED" }
+            if (removed && !stillAccepted) {
+                logWrite("syncRelationshipRemovalsForMe", "users/$myUid")
+                myRef.update(
+                    mapOf(
+                        "cpPartnerUid" to "",
+                        "cpPartnerName" to "",
+                        "cpPartnerAvatarUrl" to ""
+                    )
+                ).await()
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("RelationshipSync", "syncRelationshipRemovalsForMe failed", e)
+        }
+    }
+
     /** Listens for public CP celebration events so every signed-in app user sees the center SVGA. */
     fun observeCpCelebrationEvents(
         context: Context,
@@ -2505,11 +2607,13 @@ object FirebaseRoomRepository {
             val prevMembers = getMemberSnapshotCached(context, roomId)
             val nextMembers = prevMembers.toMutableMap()
             var membersChanged = false
+            val canWriteAllMembers = ownerId == RoomController.LOCAL_USER_ID ||
+                moderation.adminIds.contains(RoomController.LOCAL_USER_ID)
             members.forEach { member ->
                 val netId = if (member.userId == RoomController.LOCAL_USER_ID) authUid else member.userId
                 val key = sanitizeKey(netId)
                 val sig = "${member.name}|${member.username}|${member.uid}|${member.avatarIndex}|${member.avatarUrl}|${member.frameId.orEmpty()}|${member.role.name}"
-                if (key == authUid || moderation.adminIds.contains(RoomController.LOCAL_USER_ID)) {
+                if (canWriteAllMembers || key == authUid) {
                     if (prevMembers[key] != sig) {
                         logWrite("saveRoomMembersAndModeration.member", "$COL_ROOMS/$roomId/$SUB_MEMBERS/$key")
                         runCatching {
@@ -3568,6 +3672,7 @@ object FirebaseRoomRepository {
         var kickedTimestamps = emptyMap<String, Long>()
         var giftBanners = emptyList<RoomGiftBannerEvent>()
         var entryEvents = emptyList<RoomEntryEvent>()
+        var savedMembers = emptyList<RoomParticipant>()
 
         fun emit() {
             // Audience & seat documents in Firestore are the single source of truth.
@@ -3595,7 +3700,8 @@ object FirebaseRoomRepository {
                     kickedTimestamps = kickedTimestamps,
                     chatClearedAt = chatClearedAt,
                     giftBanners = giftBanners,
-                    entryEvents = entryEvents
+                    entryEvents = entryEvents,
+                    savedMembers = savedMembers
                 )
             )
         }
@@ -3648,6 +3754,35 @@ object FirebaseRoomRepository {
                             vipLevel = (d.getLong("vipLevel") ?: 0L).toInt(),
                             joinedAt = d.getLong("joinedAt") ?: 0L,
                             lastSeenAt = d.getLong("lastSeenAt") ?: 0L
+                        )
+                    }
+                    emit()
+                }
+            }
+
+            // Permanent room members: keeps accepted member IDs visible in Members for all users.
+            regs += roomRef.collection(SUB_MEMBERS).addSnapshotListener { snap, _ ->
+                if (snap != null) {
+                    savedMembers = snap.documents.mapNotNull { d ->
+                        val rawId = d.getString("userId").orEmpty().ifBlank { d.id }
+                        if (rawId.isBlank()) return@mapNotNull null
+                        val displayName = d.getString("name").orEmpty().ifBlank { "User" }
+                        val roleStr = d.getString("role").orEmpty()
+                        val mappedId = when {
+                            rawId == localNetworkId || rawId == authUid -> RoomController.LOCAL_USER_ID
+                            else -> rawId
+                        }
+                        RoomParticipant(
+                            userId = mappedId,
+                            name = displayName,
+                            username = d.getString("username").orEmpty()
+                                .ifBlank { deriveUsername("", displayName, d.getString("uid").orEmpty()) },
+                            uid = d.getString("uid").orEmpty(),
+                            avatarIndex = (d.getLong("avatarIndex") ?: 0L).toInt(),
+                            avatarUrl = d.getString("avatarUrl").orEmpty(),
+                            frameId = d.getString("frameId")?.ifBlank { null },
+                            role = RoomRole.entries.firstOrNull { it.name == roleStr } ?: RoomRole.MEMBER,
+                            isMicOn = false
                         )
                     }
                     emit()

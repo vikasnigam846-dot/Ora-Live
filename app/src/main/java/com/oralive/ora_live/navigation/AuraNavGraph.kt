@@ -673,6 +673,7 @@ fun AuraNavGraph(
     }
     var showOverlayPermissionDialog by remember { mutableStateOf(false) }
     var showGiftSheet by remember { mutableStateOf(false) }
+    var isSendingGift by remember { mutableStateOf(false) }
     var showGiftLowDiamondDialog by remember { mutableStateOf(false) }
     var activeLaunchGift by remember { mutableStateOf<ActiveLaunchGift?>(null) }
     var pendingStageAfterLaunch by remember { mutableStateOf<ActiveStageGift?>(null) }
@@ -4147,6 +4148,7 @@ fun AuraNavGraph(
                     while (true) {
                         pendingRelRequests =
                             FirebaseRoomRepository.fetchPendingRelationshipRequests(context)
+                        FirebaseRoomRepository.syncRelationshipRemovalsForMe(context)
                         FirebaseRoomRepository.syncAcceptedRelationshipsForMe(context)
                         val freshWall = FirebaseRoomRepository.fetchUserProfileWallData(
                             context,
@@ -4343,6 +4345,19 @@ fun AuraNavGraph(
                             "Demo request created — tap Confirm / Decline on profile",
                             Toast.LENGTH_SHORT
                         ).show()
+                    },
+                    onRemoveCp = {
+                        val ok = FirebaseRoomRepository.removeCpRelationship(context)
+                        if (ok) {
+                            wallData = FirebaseRoomRepository.fetchUserProfileWallData(
+                                context,
+                                rawUserId
+                            )
+                        }
+                        ok
+                    },
+                    onClearDemoCp = {
+                        RelationshipDemoStore.clearDemoPartner("COUPLE")
                     },
                     onResolveUser = { query ->
                         FirebaseRoomRepository.fetchPartnerChatMeta(context, query)
@@ -5151,15 +5166,21 @@ fun AuraNavGraph(
             session = giftSession,
             profile = currentProfile,
             ownedItemIds = backpackItemIds,
-            onDismiss = { showGiftSheet = false },
+            isSending = isSendingGift,
+            onDismiss = { if (!isSendingGift) showGiftSheet = false },
             onOpenWallet = {
                 navController.navigate(Screen.Wallet.route) {
                     launchSingleTop = true
                 }
             },
             onSendGift = { gift, recipients, isAll, isSelf ->
-                showGiftSheet = false
-                val liveSession = activeRoomSession ?: return@RoomGiftSheet
+                if (isSendingGift) return@RoomGiftSheet
+                isSendingGift = true
+                val liveSession = activeRoomSession ?: run {
+                    isSendingGift = false
+                    showGiftSheet = false
+                    return@RoomGiftSheet
+                }
                 val roomId = liveSession.room.id
                 val myAuthUid = AuthManager.currentAuthUid()
                 if (!AuraSignalingManager.isConnected.value) {
@@ -5175,6 +5196,8 @@ fun AuraNavGraph(
                         "Live khabar nahi jud rahi",
                         Toast.LENGTH_SHORT
                     ).show()
+                    isSendingGift = false
+                    showGiftSheet = false
                     return@RoomGiftSheet
                 }
 
@@ -5225,6 +5248,8 @@ fun AuraNavGraph(
                             Toast.LENGTH_SHORT
                         ).show()
                         showGiftLowDiamondDialog = true
+                        isSendingGift = false
+                        showGiftSheet = false
                         return@launch
                     }
 
@@ -5282,6 +5307,8 @@ fun AuraNavGraph(
                             "Live khabar nahi jud rahi",
                             Toast.LENGTH_SHORT
                         ).show()
+                        isSendingGift = false
+                        showGiftSheet = false
                         return@launch
                     }
 
@@ -5327,6 +5354,8 @@ fun AuraNavGraph(
                         isRemote = false,
                         isComboTap = false
                     )
+                    isSendingGift = false
+                    showGiftSheet = false
                 }
             }
         )

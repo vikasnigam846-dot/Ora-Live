@@ -87,12 +87,16 @@ fun RoomEntryBanner(
             ProfileStoreData.shopItemById(id)?.takeIf { it.category == ShopCategory.ENTRY_EFFECT }
         }
     }
-    val customPattiUrl = remember(event.entryPattiUrl, entryEffectItem) {
+    val customPattiUrl = remember(event.entryPattiUrl, event.entryEffectId, ProfileStoreData.catalogRevision) {
         val direct = event.entryPattiUrl?.trim().orEmpty()
         val fromItem = entryEffectItem?.frameAssetName?.trim().orEmpty()
-        direct.ifBlank { fromItem }
+        val fromCatalog = event.entryEffectId?.let { ProfileStoreData.entryUrlForId(it) }.orEmpty().trim()
+        direct.ifBlank { fromItem }.ifBlank { fromCatalog }
     }
-    val hasCustomPatti = customPattiUrl.startsWith("http://", true) || customPattiUrl.startsWith("https://", true)
+    // Entry effect equipped -> render its patti with the user's name layered on top.
+    // No entry effect -> render the default Royal Black + Gold gradient banner.
+    val hasCustomPatti = (event.entryEffectId != null || event.entryPattiUrl != null) &&
+        customPattiUrl.isNotBlank()
 
     val defaultBgBrush = remember {
         Brush.horizontalGradient(
@@ -208,7 +212,17 @@ fun RoomEntryBanner(
                     Spacer(modifier = Modifier.width(10.dp))
 
                     Column(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .then(
+                                if (hasCustomPatti) {
+                                    Modifier
+                                        .background(Color(0x99000000), RoundedCornerShape(10.dp))
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                } else {
+                                    Modifier
+                                }
+                            ),
                         verticalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
                         Row(

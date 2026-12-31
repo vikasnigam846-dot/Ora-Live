@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -212,6 +213,15 @@ fun RoomEmojiSheet(
     onSelect: (RoomEmoji) -> Unit
 ) {
     val colors = AuraTheme.colors
+    val context = LocalContext.current
+    var isLoadingMedia by remember(emojis) { mutableStateOf(emojis.isNotEmpty()) }
+    LaunchedEffect(emojis) {
+        RoomCatalogPrefetcher.warmMedia(
+            context.applicationContext,
+            emojis.mapNotNull { it.url }
+        )
+        isLoadingMedia = false
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -238,7 +248,29 @@ fun RoomEmojiSheet(
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.textSecondary
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+            if (isLoadingMedia) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(12.dp),
+                        strokeWidth = 1.6.dp,
+                        color = colors.accentPink
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = appStr("Loading emojis…", "इमोजी लोड हो रही हैं…"),
+                        color = colors.textSecondary,
+                        fontSize = 10.sp
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
 
             if (emojis.isEmpty()) {
                 Box(
