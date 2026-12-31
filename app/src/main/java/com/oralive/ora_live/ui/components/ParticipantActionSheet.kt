@@ -41,9 +41,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.oralive.ora_live.data.ProfileStoreData
 import com.oralive.ora_live.data.appStr
 import com.oralive.ora_live.room.RoomController
 import com.oralive.ora_live.room.RoomParticipant
@@ -101,8 +103,11 @@ fun ParticipantActionSheet(
                 GradientRingAvatar(
                     name = participant.name,
                     avatarIndex = participant.avatarIndex,
-                    size = 78.dp,
+                    size = 96.dp,
                     avatarUrl = participant.avatarUrl,
+                    frameAssetName = ProfileStoreData.frameAssetForId(participant.frameId),
+                    frameColors = ProfileStoreData.frameColorsForId(participant.frameId)
+                        ?.map { Color(it) },
                     modifier = Modifier.align(Alignment.Center)
                 )
 
@@ -141,11 +146,24 @@ fun ParticipantActionSheet(
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = participant.name,
-                style = MaterialTheme.typography.titleLarge,
-                color = colors.textPrimary
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = participant.name,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.textPrimary,
+                    maxLines = 2,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                VerifiedBadge(
+                    uid = participant.uid,
+                    size = 22.dp,
+                    animated = true,
+                    modifier = Modifier.padding(start = 6.dp)
+                )
+            }
             Text(
                 text = "UID: ${participant.uid}",
                 style = MaterialTheme.typography.bodyMedium,
