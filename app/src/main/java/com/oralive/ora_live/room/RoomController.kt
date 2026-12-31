@@ -186,7 +186,11 @@ class RoomController(
                     ?.trim()
             }.orEmpty()
         }
-        val entryBanner = RoomEntryBannerEvent(
+        val hasEquippedShopEntry = !entryPattiId.isNullOrBlank() ||
+            entryPattiUrl.isNotBlank() ||
+            !currentUser.equippedEntryId.isNullOrBlank() ||
+            currentUser.equippedEntryUrl.isNotBlank()
+        val entryBanner = if (hasEquippedShopEntry) null else RoomEntryBannerEvent(
             id = System.nanoTime(),
             userId = LOCAL_USER_ID,
             userName = myName,
@@ -227,7 +231,7 @@ class RoomController(
             blockedUsers = savedBlocked,
             joinedMemberIds = initialJoinedMembers,
             savedMembers = mergedSavedMembers,
-            entryBannerQueue = listOf(entryBanner),
+            entryBannerQueue = if (entryBanner != null) listOf(entryBanner) else emptyList(),
             isMinimized = false
         )
 
@@ -2423,7 +2427,8 @@ class RoomController(
                 "$cleanName रूम में आए"
             )
         }
-        val banner = RoomEntryBannerEvent(
+        val hasEquippedRemoteEntry = !entryEffectId.isNullOrBlank()
+        val banner = if (hasEquippedRemoteEntry) null else RoomEntryBannerEvent(
             id = System.nanoTime(),
             userId = participant.userId,
             userName = cleanName,
@@ -2442,7 +2447,7 @@ class RoomController(
                 text = entryMsgText,
                 isSystem = true
             ),
-            entryBannerQueue = current.entryBannerQueue + banner
+            entryBannerQueue = if (banner != null) current.entryBannerQueue + banner else current.entryBannerQueue
         )
     }
 
@@ -2615,7 +2620,11 @@ class RoomController(
             emptyList()
         } else {
             remoteOnlyEntries
-                .filter { !prevKnown.contains(it.participant.userId) }
+                .filter { entry ->
+                    !prevKnown.contains(entry.participant.userId) &&
+                        entry.entryEffectId.isNullOrBlank() &&
+                        entry.entryPattiUrl.isBlank()
+                }
                 .map { entry ->
                     RoomEntryBannerEvent(
                         id = System.nanoTime(),

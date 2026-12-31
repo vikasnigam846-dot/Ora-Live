@@ -1416,9 +1416,17 @@ fun RoomScreen(
             }
         }
 
-        // Single sliding "enters in this room" patti overlaid below the Room Name pill and above Seats.
+        // Single sliding "enters in this room" patti: show ONLY when no shop entry effect is equipped.
         val activeEntryBanner = session.entryBannerQueue.firstOrNull()
-        if (activeEntryBanner != null) {
+        val hasBannerShopEntry = activeEntryBanner != null && (
+            !activeEntryBanner.entryEffectId.isNullOrBlank() ||
+                !activeEntryBanner.entryPattiUrl.isNullOrBlank()
+            )
+        if (activeEntryBanner != null && hasBannerShopEntry) {
+            LaunchedEffect(activeEntryBanner.id) {
+                onConsumeEntryBanner(activeEntryBanner.id)
+            }
+        } else if (activeEntryBanner != null && activeEntryEvent == null) {
             val headerBottomPx = headerPillBottomOffsetPx
             RoomEntryBanner(
                 event = activeEntryBanner,
