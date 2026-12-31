@@ -150,6 +150,12 @@ fun ParticipantActionSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
+                if (participant.role == RoomRole.ADMIN) {
+                    AdminBadge(
+                        size = 34.dp,
+                        modifier = Modifier.padding(end = 6.dp)
+                    )
+                }
                 Text(
                     text = participant.name,
                     style = MaterialTheme.typography.titleLarge,

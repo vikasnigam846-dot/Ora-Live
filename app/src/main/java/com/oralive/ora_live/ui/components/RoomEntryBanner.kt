@@ -214,6 +214,12 @@ fun RoomEntryBanner(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
+                            if (event.isAdmin) {
+                                AdminBadge(
+                                    size = 16.dp,
+                                    modifier = Modifier.padding(end = 2.dp)
+                                )
+                            }
                             Text(
                                 text = event.userName,
                                 style = TextStyle(

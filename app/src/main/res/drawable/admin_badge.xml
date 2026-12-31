@@ -1,0 +1,93 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="110dp"
+    android:viewportWidth="240"
+    android:viewportHeight="220">
+
+    <!-- Left golden wing -->
+    <path
+        android:fillColor="#F6D77A"
+        android:pathData="M84,92 C58,64 34,46 10,46 C24,60 38,68 54,78 C36,68 20,68 4,76 C24,88 44,92 64,98 C44,94 26,102 12,114 C34,114 58,110 80,116 C60,120 44,132 34,148 C56,140 76,132 96,136 Z" />
+    <path
+        android:fillColor="#E3A72F"
+        android:pathData="M78,96 C56,76 36,62 18,60 C30,70 42,78 58,86 C40,80 26,82 12,88 C30,96 48,100 66,104 C50,102 34,108 22,118 C42,118 62,114 82,120 C66,124 52,134 44,146 C62,140 78,134 94,138 Z" />
+    <path
+        android:fillColor="#FFF3C4"
+        android:pathData="M86,90 C62,64 38,46 14,44 C28,58 42,64 58,72 C44,64 30,62 14,68 C32,76 50,80 68,88 Z" />
+
+    <!-- Right golden wing -->
+    <group
+        android:pivotX="120"
+        android:pivotY="110"
+        android:scaleX="-1">
+        <path
+            android:fillColor="#F6D77A"
+            android:pathData="M84,92 C58,64 34,46 10,46 C24,60 38,68 54,78 C36,68 20,68 4,76 C24,88 44,92 64,98 C44,94 26,102 12,114 C34,114 58,110 80,116 C60,120 44,132 34,148 C56,140 76,132 96,136 Z" />
+        <path
+            android:fillColor="#E3A72F"
+            android:pathData="M78,96 C56,76 36,62 18,60 C30,70 42,78 58,86 C40,80 26,82 12,88 C30,96 48,100 66,104 C50,102 34,108 22,118 C42,118 62,114 82,120 C66,124 52,134 44,146 C62,140 78,134 94,138 Z" />
+        <path
+            android:fillColor="#FFF3C4"
+            android:pathData="M86,90 C62,64 38,46 14,44 C28,58 42,64 58,72 C44,64 30,62 14,68 C32,76 50,80 68,88 Z" />
+    </group>
+
+    <!-- Shield outer gold rim -->
+    <path
+        android:fillColor="#F7B733"
+        android:pathData="M120,20 L200,48 L192,134 C180,166 152,190 120,202 C88,190 60,166 48,134 L40,48 Z" />
+    <path
+        android:fillColor="#FFE08A"
+        android:pathData="M120,30 L188,54 L181,130 C170,156 148,176 120,188 C92,176 70,156 59,130 L52,54 Z" />
+    <path
+        android:fillColor="#D97706"
+        android:pathData="M120,36 L182,58 L176,128 C166,150 146,170 120,182 L120,36 Z"
+        android:fillAlpha="0.35" />
+
+    <!-- Shield inner blue field -->
+    <path
+        android:fillColor="#4F46E5"
+        android:pathData="M120,38 L176,58 L170,126 C162,148 144,168 120,180 C96,168 78,148 70,126 L64,58 Z" />
+    <path
+        android:fillColor="#6D5DF6"
+        android:pathData="M120,54 L162,68 L158,122 C152,138 140,152 120,164 Z" />
+    <path
+        android:fillColor="#A78BFA"
+        android:pathData="M120,38 L157,51 L120,120 Z"
+        android:fillAlpha="0.35" />
+    <path
+        android:fillColor="#A78BFA"
+        android:pathData="M120,38 L85,51 L120,120 Z"
+        android:fillAlpha="0.22" />
+
+    <!-- Person icon -->
+    <path
+        android:fillColor="#FDE68A"
+        android:pathData="M120,72 m-18,0 a18,18 0 1,0 36,0 a18,18 0 1,0 -36,0" />
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M92,132 C92,112 104,102 120,102 C136,102 148,112 148,132 C148,136 144,138 140,138 L100,138 C96,138 92,136 92,132 Z" />
+    <path
+        android:fillColor="#4F46E5"
+        android:pathData="M112,104 L120,120 L128,104 Z" />
+
+    <!-- Ribbon tails -->
+    <path
+        android:fillColor="#4338CA"
+        android:pathData="M64,150 L24,142 L36,168 L22,192 L72,184 Z" />
+    <path
+        android:fillColor="#4338CA"
+        android:pathData="M176,150 L216,142 L204,168 L218,192 L168,184 Z" />
+
+    <!-- Ribbon main band -->
+    <path
+        android:fillColor="#7C3AED"
+        android:pathData="M60,148 L180,148 C184,148 186,152 186,156 L186,180 C186,186 182,190 176,190 L64,190 C58,190 54,186 54,180 L54,156 C54,152 56,148 60,148 Z" />
+    <path
+        android:fillColor="#A78BFA"
+        android:pathData="M58,152 L182,152 L182,158 L58,158 Z"
+        android:fillAlpha="0.55" />
+    <path
+        android:fillColor="#5B21B6"
+        android:pathData="M58,180 L182,180 L182,184 C182,187 179,189 176,189 L64,189 C61,189 58,187 58,184 Z"
+        android:fillAlpha="0.65" />
+</vector>

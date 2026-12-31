@@ -236,6 +236,7 @@ import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import com.oralive.ora_live.ui.components.VerifiedBadge
+import com.oralive.ora_live.ui.components.AdminBadge
 
 private val NightSkyTop = Color(0xFF0B0B0F)
 private val NightSkyMid = Color(0xFF17171F)
@@ -1800,12 +1801,22 @@ fun RoomScreen(
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = listener.name,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = colors.textPrimary,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (session.roleOf(listener.userId) == RoomRole.ADMIN) {
+                                            AdminBadge(
+                                                size = 18.dp,
+                                                modifier = Modifier.padding(end = 4.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = listener.name,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = colors.textPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                     Text(
                                         text = if (seatNo != null) {
                                             "UID: ${listener.uid} • Seat $seatNo"
@@ -2155,6 +2166,9 @@ fun RoomScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
+                                            if (role == RoomRole.ADMIN) {
+                                                AdminBadge(size = 18.dp)
+                                            }
                                             Text(
                                                 text = member.name,
                                                 style = MaterialTheme.typography.titleSmall,
@@ -2733,6 +2747,12 @@ private fun RoomMicSeatItem(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (occupant?.role == RoomRole.ADMIN) {
+                AdminBadge(
+                    size = if (compactMode) 12.dp else 14.dp,
+                    modifier = Modifier.padding(end = 2.dp)
+                )
+            }
             Text(
                 text = occupant?.name?.takeIf { it.isNotBlank() } ?: "No.${seat.seatNumber}",
                 fontSize = if (compactMode) 9.sp else 11.sp,

@@ -91,7 +91,8 @@ data class RoomEntryBannerEvent(
     val frameId: String? = null,
     val entryEffectId: String? = null,
     val entryPattiUrl: String? = null,
-    val vipLevel: Int = 0
+    val vipLevel: Int = 0,
+    val isAdmin: Boolean = false
 )
 
 data class RoomSessionState(

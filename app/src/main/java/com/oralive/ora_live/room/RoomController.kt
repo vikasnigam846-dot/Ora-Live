@@ -195,7 +195,8 @@ class RoomController(
             frameId = currentUser.equippedFrameId,
             entryEffectId = entryPattiId,
             entryPattiUrl = entryPattiUrl.ifBlank { null },
-            vipLevel = visibleVipLevel
+            vipLevel = visibleVipLevel,
+            isAdmin = savedAdmins.contains(LOCAL_USER_ID)
         )
 
         val initialJoinedMembers = buildSet {
@@ -2221,7 +2222,8 @@ class RoomController(
             avatarUrl = participant.avatarUrl,
             frameId = participant.frameId,
             entryEffectId = entryEffectId,
-            vipLevel = vipLevel
+            vipLevel = vipLevel,
+            isAdmin = participant.role == RoomRole.ADMIN
         )
         _session.value = current.copy(
             messages = current.messages + RoomChatMessage(
@@ -2413,7 +2415,8 @@ class RoomController(
                         frameId = entry.participant.frameId,
                         entryEffectId = entry.entryEffectId,
                         entryPattiUrl = entry.entryPattiUrl.ifBlank { null },
-                        vipLevel = entry.vipLevel
+                        vipLevel = entry.vipLevel,
+                        isAdmin = entry.participant.role == RoomRole.ADMIN
                     )
                 }
         }
