@@ -1,6 +1,9 @@
 package com.oralive.ora_live.ui.components
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
@@ -79,6 +82,53 @@ enum class YouTubeWindowMode {
 
 private fun ytEmbedWorkerUrl(videoId: String): String =
     "${CloudflareR2Uploader.DEFAULT_WORKER_URL}/yt-embed?v=$videoId"
+
+/**
+ * A WebView that still sends every touch to YouTube untouched, but also reports a clean
+ * single tap in the middle of the video. The player uses that tap to hide/show its own
+ * top & bottom controls, giving a pure full-bleed video while playing.
+ */
+private class TapAwareWebView(context: Context) : WebView(context) {
+    var onCenterTap: (() -> Unit)? = null
+
+    private var downX = 0f
+    private var downY = 0f
+    private var downTime = 0L
+    private var moved = false
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                downTime = SystemClock.uptimeMillis()
+                moved = false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val slop = 18f * resources.displayMetrics.density
+                if (kotlin.math.abs(event.x - downX) > slop ||
+                    kotlin.math.abs(event.y - downY) > slop
+                ) {
+                    moved = true
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                val duration = SystemClock.uptimeMillis() - downTime
+                val w = width.toFloat().coerceAtLeast(1f)
+                val h = height.toFloat().coerceAtLeast(1f)
+                val nx = event.x / w
+                val ny = event.y / h
+                val inMiddle = nx in 0.15f..0.85f && ny in 0.15f..0.82f
+                if (!moved && duration <= 350L && inMiddle) {
+                    onCenterTap?.invoke()
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> moved = true
+        }
+        return super.onTouchEvent(event)
+    }
+}
 
 private fun applyYouTubeVolume(webView: WebView?, percent: Float) {
     val vol = percent.coerceIn(0f, 100f).roundToInt()
@@ -162,9 +212,11 @@ fun RoomYouTubeFloatingPlayer(
     val density = LocalDensity.current
 
     var volumePercent by remember { mutableFloatStateOf(100f) }
+    val chromeVisibleState = remember(videoId) { mutableStateOf(true) }
+    var showPlayerChrome by chromeVisibleState
     val rememberedWebView = remember(videoId) {
         var watchFallbackTriggered = false
-        WebView(context).apply {
+        TapAwareWebView(context).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -223,6 +275,14 @@ fun RoomYouTubeFloatingPlayer(
         }
     }
 
+    // Tap in the middle of the video to hide/show all player side controls (volume, expand, close).
+    // Every touch is still forwarded to YouTube, so play/pause/seek work normally.
+    rememberedWebView.onCenterTap = {
+        if (mode != YouTubeWindowMode.BUBBLE) {
+            chromeVisibleState.value = !chromeVisibleState.value
+        }
+    }
+
     DisposableEffect(rememberedWebView) {
         onDispose {
             runCatching {
@@ -267,8 +327,9 @@ fun RoomYouTubeFloatingPlayer(
         }
 
         val clampedFloatingWidthDp = floatingWidthDp.coerceIn(minFloatingWidthDp, maxFloatingWidthDp)
-        val topHeaderDp = 28.dp
-        val bottomLipDp = 44.dp
+        val showSideChrome = showPlayerChrome && mode != YouTubeWindowMode.BUBBLE
+        val topHeaderDp = if (showSideChrome) 28.dp else 0.dp
+        val bottomLipDp = if (showSideChrome) 44.dp else 0.dp
         val bubbleVideoWidthDp = 74.dp
 
         val targetCardWidthDp = when (mode) {
@@ -336,8 +397,8 @@ fun RoomYouTubeFloatingPlayer(
                 }
                 .width(targetCardWidthDp)
         ) {
-            // Top Header Patti — drag ONLY here
-            if (mode == YouTubeWindowMode.FLOATING || mode == YouTubeWindowMode.FRONT_EXPANDED) {
+            // Top Header Patti — drag ONLY here (hidden when tapping video middle)
+            if (showSideChrome) {
                 val topCapShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
                 Row(
                     modifier = Modifier
@@ -536,8 +597,8 @@ fun RoomYouTubeFloatingPlayer(
                 }
             }
 
-            // Bottom Volume + Resize Strip (below 16:9 Box)
-            if (mode == YouTubeWindowMode.FLOATING) {
+            // Bottom Volume + Resize Strip (below 16:9 Box) — hidden with side controls
+            if (mode == YouTubeWindowMode.FLOATING && showPlayerChrome) {
                 val bottomCapShape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
                 Row(
                     modifier = Modifier
@@ -601,7 +662,7 @@ fun RoomYouTubeFloatingPlayer(
                         }
                     }
                 }
-            } else if (mode == YouTubeWindowMode.FRONT_EXPANDED) {
+            } else if (mode == YouTubeWindowMode.FRONT_EXPANDED && showPlayerChrome) {
                 val bottomCapShape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
                 Row(
                     modifier = Modifier
