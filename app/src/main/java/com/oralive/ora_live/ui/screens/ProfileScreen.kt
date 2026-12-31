@@ -170,21 +170,21 @@ fun ProfileScreen(
 
                 // Profile Header Card (Edit Profile at top-right corner, clickable Lv badge -> Wealth Level)
                 GlassCard(contentPadding = PaddingValues(16.dp)) {
+                    val currentTier = ProfileStoreData.wealthLevels.lastOrNull { it.level <= profile.level }
+                        ?: ProfileStoreData.wealthLevels.first()
+                    val nextTier = ProfileStoreData.wealthLevels.firstOrNull { it.level > profile.level }
+                    val progressFraction = if (nextTier != null) {
+                        val span = (nextTier.requiredXp - currentTier.requiredXp).coerceAtLeast(1)
+                        ((profile.wealthXp - currentTier.requiredXp).toFloat() / span).coerceIn(0.08f, 1f)
+                    } else {
+                        1f
+                    }
+                    val progressText = if (nextTier != null) {
+                        "${profile.wealthXp}/${nextTier.requiredXp}"
+                    } else {
+                        "MAX"
+                    }
                     Box(modifier = Modifier.fillMaxWidth()) {
-                        val currentTier = ProfileStoreData.wealthLevels.lastOrNull { it.level <= profile.level }
-                            ?: ProfileStoreData.wealthLevels.first()
-                        val nextTier = ProfileStoreData.wealthLevels.firstOrNull { it.level > profile.level }
-                        val progressFraction = if (nextTier != null) {
-                            val span = (nextTier.requiredXp - currentTier.requiredXp).coerceAtLeast(1)
-                            ((profile.wealthXp - currentTier.requiredXp).toFloat() / span).coerceIn(0.08f, 1f)
-                        } else {
-                            1f
-                        }
-                        val progressText = if (nextTier != null) {
-                            "${profile.wealthXp}/${nextTier.requiredXp}"
-                        } else {
-                            "MAX"
-                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
