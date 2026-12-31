@@ -1824,7 +1824,15 @@ fun RoomScreen(
                                             color = colors.textPrimary,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier
+                                                .weight(1f, fill = false)
+                                                .basicMarquee(
+                                                    iterations = Int.MAX_VALUE,
+                                                    initialDelayMillis = 700,
+                                                    velocity = 26.dp
+                                                )
                                         )
                                     }
                                     Text(
@@ -2290,8 +2298,15 @@ fun RoomScreen(
                                                 color = colors.textPrimary,
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1,
+                                                softWrap = false,
                                                 overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f, fill = false)
+                                                modifier = Modifier
+                                                    .weight(1f, fill = false)
+                                                    .basicMarquee(
+                                                        iterations = Int.MAX_VALUE,
+                                                        initialDelayMillis = 700,
+                                                        velocity = 26.dp
+                                                    )
                                             )
                                             VerifiedBadge(
                                                 uid = requester.uid,
@@ -2399,7 +2414,15 @@ fun RoomScreen(
                                                 color = colors.textPrimary,
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier
+                                                    .weight(1f, fill = false)
+                                                    .basicMarquee(
+                                                        iterations = Int.MAX_VALUE,
+                                                        initialDelayMillis = 700,
+                                                        velocity = 26.dp
+                                                    )
                                             )
                                             VerifiedBadge(uid = member.uid, size = 15.dp)
                                             Surface(
@@ -3001,11 +3024,18 @@ private fun RoomMicSeatItem(
                         blurRadius = 4f
                     )
                 ),
-                maxLines = 2,
+                maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
                 lineHeight = if (compactMode) 11.sp else 13.sp,
-                modifier = Modifier.weight(1f, fill = false)
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .basicMarquee(
+                        iterations = Int.MAX_VALUE,
+                        initialDelayMillis = 700,
+                        velocity = 22.dp
+                    )
             )
             VerifiedBadge(
                 uid = occupant?.uid,

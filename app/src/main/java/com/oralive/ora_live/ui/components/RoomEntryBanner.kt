@@ -48,6 +48,7 @@ import com.oralive.ora_live.data.appStr
 import com.oralive.ora_live.room.RoomEntryBannerEvent
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import androidx.compose.foundation.basicMarquee
 
 /**
  * Sliding room entry banner ("entry show") positioned at the Room Chat entrance.
@@ -229,8 +230,15 @@ fun RoomEntryBanner(
                                     shadow = textHalo
                                 ),
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .basicMarquee(
+                                        iterations = Int.MAX_VALUE,
+                                        initialDelayMillis = 700,
+                                        velocity = 26.dp
+                                    )
                             )
                             VerifiedBadge(
                                 uid = event.uid,

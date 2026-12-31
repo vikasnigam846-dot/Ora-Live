@@ -43,6 +43,7 @@ import com.oralive.ora_live.ui.theme.AuraOrange
 import com.oralive.ora_live.ui.theme.AuraPink
 import com.oralive.ora_live.ui.theme.AuraPurple
 import com.oralive.ora_live.ui.theme.AuraTheme
+import androidx.compose.foundation.basicMarquee
 
 @Composable
 fun LiveRoomCard(
@@ -234,8 +235,11 @@ fun LiveRoomCard(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.textSecondary,
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 700, velocity = 24.dp)
                             )
                             VerifiedBadge(
                                 uid = room.ownerUid,

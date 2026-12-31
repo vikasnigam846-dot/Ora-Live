@@ -53,6 +53,8 @@ import com.oralive.ora_live.room.RoomRole
 import com.oralive.ora_live.room.RoomSeat
 import com.oralive.ora_live.ui.theme.AuraHorizontalBrush
 import com.oralive.ora_live.ui.theme.AuraTheme
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -160,8 +162,16 @@ fun ParticipantActionSheet(
                     text = participant.name,
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.textPrimary,
-                    maxLines = 2,
-                    modifier = Modifier.weight(1f, fill = false)
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .basicMarquee(
+                            iterations = Int.MAX_VALUE,
+                            initialDelayMillis = 700,
+                            velocity = 28.dp
+                        )
                 )
                 VerifiedBadge(
                     uid = participant.uid,

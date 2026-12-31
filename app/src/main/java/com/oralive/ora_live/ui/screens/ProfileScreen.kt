@@ -86,6 +86,7 @@ import com.oralive.ora_live.ui.theme.AuraPink
 import com.oralive.ora_live.ui.theme.AuraPurple
 import com.oralive.ora_live.ui.theme.AuraTheme
 import com.oralive.ora_live.ui.components.VerifiedBadge
+import androidx.compose.foundation.basicMarquee
 
 @Composable
 fun ProfileScreen(
@@ -201,8 +202,15 @@ fun ProfileScreen(
                                         color = colors.textPrimary,
                                         fontWeight = FontWeight.ExtraBold,
                                         maxLines = 1,
+                                        softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
+                                        modifier = Modifier
+                                            .weight(1f, fill = false)
+                                            .basicMarquee(
+                                                iterations = Int.MAX_VALUE,
+                                                initialDelayMillis = 700,
+                                                velocity = 28.dp
+                                            )
                                     )
                                     VerifiedBadge(
                                         uid = profile.uid,

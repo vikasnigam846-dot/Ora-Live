@@ -105,6 +105,7 @@ import com.oralive.ora_live.ui.theme.AuraPink
 import com.oralive.ora_live.ui.theme.AuraPurple
 import com.oralive.ora_live.ui.theme.AuraTheme
 import com.oralive.ora_live.ui.components.VerifiedBadge
+import androidx.compose.foundation.basicMarquee
 
 private val WallGold = Color(0xFFD4AF37)
 private val WallBrightGold = Color(0xFFFACC15)
@@ -533,7 +534,15 @@ fun UserProfileScreen(
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .basicMarquee(
+                                    iterations = Int.MAX_VALUE,
+                                    initialDelayMillis = 700,
+                                    velocity = 28.dp
+                                )
                         )
                         VerifiedBadge(
                             uid = displayUid,

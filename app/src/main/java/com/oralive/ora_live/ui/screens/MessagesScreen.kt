@@ -80,6 +80,7 @@ import com.oralive.ora_live.ui.theme.AuraPrimaryBrush
 import com.oralive.ora_live.ui.theme.AuraPurple
 import com.oralive.ora_live.ui.theme.AuraTheme
 import com.oralive.ora_live.ui.components.VerifiedBadge
+import androidx.compose.foundation.basicMarquee
 
 data class FollowedLiveContact(
     val userId: String,
@@ -450,9 +451,12 @@ private fun FollowedLiveContactItem(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f, fill = false)
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 700, velocity = 20.dp)
             )
             VerifiedBadge(
                 uid = contact.userId,
@@ -536,8 +540,11 @@ private fun ChatThreadCard(
                         color = colors.textPrimary,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 700, velocity = 26.dp)
                     )
                     VerifiedBadge(
                         uid = thread.uid,

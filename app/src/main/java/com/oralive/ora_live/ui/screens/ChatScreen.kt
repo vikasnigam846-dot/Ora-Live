@@ -75,6 +75,7 @@ import com.oralive.ora_live.ui.theme.AuraPrimaryBrush
 import com.oralive.ora_live.ui.theme.AuraPurple
 import com.oralive.ora_live.ui.theme.AuraTheme
 import com.oralive.ora_live.ui.components.VerifiedBadge
+import androidx.compose.foundation.basicMarquee
 
 private val QuickEmojis = listOf("😊", "😂", "❤️", "🔥", "🎙️", "🎵", "🙌", "✨")
 
@@ -180,8 +181,11 @@ fun ChatScreen(
                                     color = colors.textPrimary,
                                     fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
+                                    modifier = Modifier
+                                        .weight(1f, fill = false)
+                                        .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 700, velocity = 26.dp)
                                 )
                                 VerifiedBadge(uid = thread.uid, size = 17.dp)
                                 if (partnerVipLevel > 0) {

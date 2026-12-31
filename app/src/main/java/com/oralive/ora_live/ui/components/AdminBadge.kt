@@ -38,14 +38,14 @@ fun AdminBadge(
         )
         if (showLabel) {
             Text(
-                text = "Admin",
+                text = "ADMIN",
                 color = Color.White,
-                fontSize = (size.value * 0.155f).sp,
+                fontSize = (size.value * 0.145f).sp,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = size * 0.185f)
+                    .padding(bottom = size * 0.215f)
             )
         }
     }
