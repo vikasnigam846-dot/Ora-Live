@@ -214,6 +214,7 @@ import com.oralive.ora_live.ui.components.RoomComboFloatingButton
 import com.oralive.ora_live.ui.components.RoomEmojiSheet
 import com.oralive.ora_live.ui.components.RoomEntryBanner
 import com.oralive.ora_live.ui.components.RoomYouTubeFloatingPlayer
+import com.oralive.ora_live.ui.components.configureYouTubeWebView
 import com.oralive.ora_live.ui.components.SeatGiftArrivalBurst
 import com.oralive.ora_live.ui.components.SvgaFrameView
 import com.oralive.ora_live.ui.components.SvgaStaticIcon
@@ -1573,12 +1574,24 @@ fun RoomScreen(
                                         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                                         android.view.ViewGroup.LayoutParams.MATCH_PARENT
                                     )
-                                    settings.javaScriptEnabled = true
-                                    settings.domStorageEnabled = true
-                                    settings.loadsImagesAutomatically = true
-                                    settings.mediaPlaybackRequiresUserGesture = false
+                                    configureYouTubeWebView(this, ctx)
                                     webChromeClient = android.webkit.WebChromeClient()
                                     webViewClient = object : android.webkit.WebViewClient() {
+                                        override fun onReceivedError(
+                                            view: android.webkit.WebView?,
+                                            request: android.webkit.WebResourceRequest?,
+                                            error: android.webkit.WebResourceError?
+                                        ) {
+                                            super.onReceivedError(view, request, error)
+                                            if (request?.isForMainFrame == true) {
+                                                val current = view?.url.orEmpty()
+                                                if (current.contains("m.youtube.com")) {
+                                                    view?.loadUrl(
+                                                        current.replace("://m.youtube.com", "://www.youtube.com")
+                                                    )
+                                                }
+                                            }
+                                        }
                                         override fun shouldOverrideUrlLoading(
                                             view: android.webkit.WebView?,
                                             request: android.webkit.WebResourceRequest?
@@ -1624,6 +1637,7 @@ fun RoomScreen(
                                             }
                                         }
                                     }
+                                    tag = youtubeSearchUrl
                                     loadUrl(youtubeSearchUrl)
                                 }
                             },

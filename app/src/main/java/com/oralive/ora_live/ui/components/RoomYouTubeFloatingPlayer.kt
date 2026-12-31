@@ -7,8 +7,11 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
+import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -84,6 +87,39 @@ private fun ytEmbedWorkerUrl(videoId: String): String =
     "${CloudflareR2Uploader.DEFAULT_WORKER_URL}/yt-embed?v=$videoId"
 
 /**
+ * Shared WebView setup for all in-app YouTube pages (player + search).
+ * Uses a normal Chrome mobile user agent (without the "; wv" WebView marker that
+ * YouTube sometimes rejects) and enables cookies so YouTube pages and embeds load properly.
+ */
+internal fun configureYouTubeWebView(view: WebView, context: Context) {
+    val rawUa = runCatching { WebSettings.getDefaultUserAgent(context) }.getOrDefault("")
+    val cleanUa = rawUa
+        .replace("; wv", "")
+        .replace(Regex(" Version/[0-9.]+"), "")
+        .trim()
+        .ifBlank {
+            "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+        }
+    view.settings.apply {
+        javaScriptEnabled = true
+        domStorageEnabled = true
+        databaseEnabled = true
+        loadsImagesAutomatically = true
+        mediaPlaybackRequiresUserGesture = false
+        useWideViewPort = false
+        loadWithOverviewMode = false
+        mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        javaScriptCanOpenWindowsAutomatically = false
+        cacheMode = WebSettings.LOAD_DEFAULT
+        userAgentString = cleanUa
+    }
+    CookieManager.getInstance().apply {
+        setAcceptCookie(true)
+        setAcceptThirdPartyCookies(view, true)
+    }
+}
+
+/**
  * A WebView that still sends every touch to YouTube untouched, but also reports a clean
  * single tap in the middle of the video. The player uses that tap to hide/show its own
  * top & bottom controls, giving a pure full-bleed video while playing.
@@ -141,6 +177,7 @@ private fun applyYouTubeVolume(webView: WebView?, percent: Float) {
             try {
               f.contentWindow.postMessage(JSON.stringify({event:'command', func:'setVolume', args:[v]}), '*');
               f.contentWindow.postMessage(JSON.stringify({event:'command', func: v > 0 ? 'unMute' : 'mute', args:[]}), '*');
+              f.contentWindow.postMessage(JSON.stringify({event:'listening', id:'ora-volume'}), '*');
             } catch (_) {}
           }
           try {
@@ -187,6 +224,14 @@ private fun injectSafeWatchCleanCss(webView: WebView?) {
             document.head.appendChild(s);
           }
           try { window.dispatchEvent(new Event('resize')); } catch (_) {}
+          var v = document.querySelector('video');
+          if (v) {
+            try {
+              v.volume = typeof window.__oraYtVolume === 'number' ? window.__oraYtVolume / 100 : 1;
+              v.muted = false;
+              if (v.paused) v.play();
+            } catch (_) {}
+          }
         })();
         """.trimIndent(),
         null
@@ -216,6 +261,7 @@ fun RoomYouTubeFloatingPlayer(
     var showPlayerChrome by chromeVisibleState
     val rememberedWebView = remember(videoId) {
         var watchFallbackTriggered = false
+        var workerPageFinished = false
         TapAwareWebView(context).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -224,23 +270,22 @@ fun RoomYouTubeFloatingPlayer(
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.mediaPlaybackRequiresUserGesture = false
-            settings.loadsImagesAutomatically = true
-            settings.useWideViewPort = false
-            settings.loadWithOverviewMode = false
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-            settings.javaScriptCanOpenWindowsAutomatically = false
+            configureYouTubeWebView(this, context)
             setBackgroundColor(android.graphics.Color.BLACK)
+
+            fun fallbackToWatchPage() {
+                if (watchFallbackTriggered) return
+                watchFallbackTriggered = true
+                post {
+                    loadUrl("https://m.youtube.com/watch?v=$videoId")
+                }
+            }
+
             webChromeClient = object : WebChromeClient() {
                 override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
                     val msg = consoleMessage?.message().orEmpty()
-                    if (!watchFallbackTriggered && msg.startsWith("ORALIVE_YT_ERR:")) {
-                        watchFallbackTriggered = true
-                        post {
-                            loadUrl("https://m.youtube.com/watch?v=$videoId")
-                        }
+                    if (msg.startsWith("ORALIVE_YT_ERR:")) {
+                        fallbackToWatchPage()
                     }
                     return super.onConsoleMessage(consoleMessage)
                 }
@@ -260,18 +305,51 @@ fun RoomYouTubeFloatingPlayer(
                     return !(url.startsWith("http://", true) || url.startsWith("https://", true))
                 }
 
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?
+                ) {
+                    super.onReceivedError(view, request, error)
+                    if (request?.isForMainFrame == true) {
+                        fallbackToWatchPage()
+                    }
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    errorResponse: WebResourceResponse?
+                ) {
+                    super.onReceivedHttpError(view, request, errorResponse)
+                    if (request?.isForMainFrame == true) {
+                        fallbackToWatchPage()
+                    }
+                }
+
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
+                    if (url != null && url.contains("/yt-embed")) {
+                        workerPageFinished = true
+                    }
                     if (url != null && url.contains("youtube.com/watch")) {
                         injectSafeWatchCleanCss(view)
                         view?.postDelayed({ injectSafeWatchCleanCss(view) }, 450L)
+                        view?.postDelayed({ injectSafeWatchCleanCss(view) }, 1200L)
                     }
                     applyYouTubeVolume(view, volumePercent)
                     view?.postDelayed({ applyYouTubeVolume(view, volumePercent) }, 500L)
                     view?.postDelayed({ applyYouTubeVolume(view, volumePercent) }, 1400L)
+                    view?.postDelayed({ applyYouTubeVolume(view, volumePercent) }, 2800L)
                 }
             }
             loadUrl(ytEmbedWorkerUrl(videoId))
+            // If the embed page never finishes (network/YouTube API issue), switch to watch page.
+            postDelayed({
+                if (!workerPageFinished && !watchFallbackTriggered) {
+                    fallbackToWatchPage()
+                }
+            }, 12000L)
         }
     }
 
