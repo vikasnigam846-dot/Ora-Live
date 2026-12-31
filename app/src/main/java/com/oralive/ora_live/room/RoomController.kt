@@ -105,7 +105,8 @@ class RoomController(
         val authUid = AuthManager.currentAuthUid()
         val isLocalOwner = room.ownerId == LOCAL_USER_ID ||
             room.isUserCreated ||
-            (authUid.isNotBlank() && room.ownerId.removePrefix("owner_") == authUid)
+            (myUid.isNotBlank() && room.ownerUid.trim() == myUid) ||
+            (authUid.isNotBlank() && (room.ownerId.removePrefix("owner_") == authUid || room.ownerUid.trim() == authUid))
         val myUsername = currentUser.username.ifBlank {
             FirebaseRoomRepository.deriveUsername(currentUser.email, myName, myUid)
         }
@@ -2466,7 +2467,9 @@ class RoomController(
         val current = _session.value ?: return
         if (current.room.id != snapshot.roomId) return
 
-        val isLocalOwner = current.room.ownerId == LOCAL_USER_ID || current.room.isUserCreated
+        val isLocalOwner = current.room.ownerId == LOCAL_USER_ID ||
+            current.room.isUserCreated ||
+            (myNumericUid.isNotBlank() && current.room.ownerUid.trim() == myNumericUid.trim())
         val netId = myNetworkId
         val now = System.currentTimeMillis()
 

@@ -1939,9 +1939,19 @@ fun AuraNavGraph(
         }
     }
 
+    fun isRoomOwnedByMe(room: LiveRoom): Boolean {
+        val myUid = currentProfile.uid.trim()
+        val authUid = com.oralive.ora_live.auth.AuthManager.currentAuthUid().trim()
+        return room.ownerId == RoomController.LOCAL_USER_ID ||
+            room.isUserCreated ||
+            (myUid.isNotBlank() && (room.ownerUid.trim() == myUid || room.ownerId.removePrefix("owner_") == myUid)) ||
+            (authUid.isNotBlank() && (room.ownerUid.trim() == authUid || room.ownerId.removePrefix("owner_") == authUid))
+    }
+
     fun enterRoomInternal(room: LiveRoom) {
+        val ownedByMe = isRoomOwnedByMe(room)
         val mod = latestModerationMap[room.id] ?: RoomModerationState()
-        if (mod.blockedUsers.any { it.userId == RoomController.LOCAL_USER_ID }) {
+        if (!ownedByMe && mod.blockedUsers.any { it.userId == RoomController.LOCAL_USER_ID }) {
             Toast.makeText(
                 context,
                 runtimeStr("You are blocked from this room", "आप इस रूम में ब्लॉक हैं"),
@@ -1949,49 +1959,59 @@ fun AuraNavGraph(
             ).show()
             return
         }
+        val myNumericUid = currentProfile.uid.ifBlank { com.oralive.ora_live.auth.AuthManager.currentAuthUid() }
+        val entryRoom = if (ownedByMe) {
+            // Room owner always re-enters own room as Host, even from stale/cached room data.
+            room.copy(
+                ownerId = RoomController.LOCAL_USER_ID,
+                ownerUid = myNumericUid,
+                isUserCreated = true,
+                isLive = true
+            )
+        } else room
         RoomFloatingService.stop(context)
         isMusicBarVisible = false
         musicStartedByNumericUid = ""
         musicPositionMs = 0L
         musicDurationMs = 0L
         // Connect to Agora Signaling on the room's channel using our numeric UID.
-        val myNumericUid = currentProfile.uid.ifBlank { com.oralive.ora_live.auth.AuthManager.currentAuthUid() }
         com.oralive.ora_live.audio.AuraSignalingManager.connect(
             context = context.applicationContext,
             scope = coroutineScope,
             userId = myNumericUid,
-            roomId = room.id
+            roomId = entryRoom.id
         )
         roomController.enterRoom(
-            room = room,
+            room = entryRoom,
             currentUser = currentProfile,
             savedAdmins = mod.adminIds,
-            savedBlocked = mod.blockedUsers,
+            savedBlocked = if (ownedByMe) emptyList() else mod.blockedUsers,
             savedJoinedMembers = mod.joinedMemberIds,
             savedMembers = mod.savedMembers
         )
         FloatingRoomBridge.updateSnapshot(
             FloatingRoomSnapshot(
-                roomId = room.id,
-                roomName = room.name,
-                hostName = room.hostName,
-                avatarIndex = room.hostAvatarIndex,
-                hostAvatarUrl = room.hostAvatarUrl,
-                roomPhotoPath = room.photoPath,
-                roomGradientIndex = room.gradientIndex,
-                roomEmoji = room.emoji
+                roomId = entryRoom.id,
+                roomName = entryRoom.name,
+                hostName = entryRoom.hostName,
+                avatarIndex = entryRoom.hostAvatarIndex,
+                hostAvatarUrl = entryRoom.hostAvatarUrl,
+                roomPhotoPath = entryRoom.photoPath,
+                roomGradientIndex = entryRoom.gradientIndex,
+                roomEmoji = entryRoom.emoji
             )
         )
-        navController.navigate(Screen.Room.createRoute(room.id))
+        navController.navigate(Screen.Room.createRoute(entryRoom.id))
     }
 
     fun joinRoomWithChecks(room: LiveRoom) {
-        if (room.isFull) {
+        val ownedByMe = isRoomOwnedByMe(room)
+        if (!ownedByMe && room.isFull) {
             Toast.makeText(context, runtimeStr("Room is full", "रूम भरा हुआ है"), Toast.LENGTH_SHORT).show()
             return
         }
         val mod = latestModerationMap[room.id] ?: RoomModerationState()
-        if (mod.blockedUsers.any { it.userId == RoomController.LOCAL_USER_ID }) {
+        if (!ownedByMe && mod.blockedUsers.any { it.userId == RoomController.LOCAL_USER_ID }) {
             Toast.makeText(
                 context,
                 runtimeStr("You are blocked from this room", "आप इस रूम में ब्लॉक हैं"),
@@ -1999,7 +2019,7 @@ fun AuraNavGraph(
             ).show()
             return
         }
-        if (room.hasPassword && room.ownerId != RoomController.LOCAL_USER_ID) {
+        if (!ownedByMe && room.hasPassword) {
             passwordPromptRoom = room
         } else {
             enterRoomInternal(room)

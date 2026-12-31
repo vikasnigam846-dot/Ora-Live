@@ -103,7 +103,6 @@ import com.oralive.ora_live.ui.components.AuraGradientButton
 import com.oralive.ora_live.ui.components.AvatarWithFrame
 import com.oralive.ora_live.ui.components.GiftThumbIcon
 import com.oralive.ora_live.ui.theme.AuraPink
-import com.oralive.ora_live.ui.theme.AuraPurple
 import com.oralive.ora_live.ui.theme.AuraTheme
 import com.oralive.ora_live.ui.components.VerifiedBadge
 import androidx.compose.foundation.basicMarquee
@@ -1022,79 +1021,7 @@ fun UserProfileScreen(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // D. CP Wall
-                        WallSectionHeader(
-                            title = appStr("CP Wall", "सीपी वॉल"),
-                            trailing = if (!wallData?.cpPartnerName.isNullOrBlank()) {
-                                "${RoomCatalog.formatCompactCount(wallData?.cpPoints ?: 0L)} Intimacy"
-                            } else "0 Intimacy"
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color.Transparent,
-                            border = BorderStroke(1.dp, AuraPink.copy(alpha = 0.5f))
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(
-                                                AuraPurple.copy(alpha = 0.25f),
-                                                AuraPink.copy(alpha = 0.20f),
-                                                WallCardFill
-                                            )
-                                        )
-                                    )
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    AvatarWithFrame(
-                                        name = displayName,
-                                        avatarIndex = user.avatarIndex,
-                                        svgaSource = null,
-                                        size = 48.dp,
-                                        avatarUrl = displayAvatarUrl
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = displayName,
-                                        color = Color.White,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Favorite,
-                                        contentDescription = "CP Heart",
-                                        tint = AuraPink,
-                                        modifier = Modifier.size(26.dp)
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = if (!wallData?.cpPartnerName.isNullOrBlank()) "CP" else "Open",
-                                        color = WallBrightGold,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // E. Badge Wall
+                        // D. Badge Wall
                         WallSectionHeader(
                             title = appStr("Badge Wall", "बैज वॉल"),
                             trailing = "${badges.count { it.unlocked }}/${badges.size}"

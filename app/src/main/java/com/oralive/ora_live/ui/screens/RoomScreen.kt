@@ -665,13 +665,19 @@ fun RoomScreen(
                                 }
                             }
 
-                            // + Join / Joined badge inside right end of header pill
+                            // + Join / Joined badge inside right end of header pill.
+                            // Room owner is already the Host — no member-join action for owner.
                             Surface(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .clickable { onJoinRoomMember() },
+                                modifier = if (myRole == RoomRole.OWNER) {
+                                    Modifier.clip(RoundedCornerShape(50))
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable { onJoinRoomMember() }
+                                },
                                 shape = RoundedCornerShape(50),
                                 color = when {
+                                    myRole == RoomRole.OWNER -> Color(0xCCF59E0B)
                                     isJoinedMember -> Color(0x33FFFFFF)
                                     isPendingJoinRequest -> Color(0xCCF59E0B)
                                     else -> Color(0xCCEC4899)
@@ -681,29 +687,47 @@ fun RoomScreen(
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = if (isJoinedMember) Icons.Rounded.Check else Icons.Rounded.Add,
-                                        contentDescription = when {
-                                            isJoinedMember -> "Joined"
-                                            isPendingJoinRequest -> "Requested"
-                                            else -> "Join"
-                                        },
-                                        tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(2.dp))
-                                    Text(
-                                        text = when {
-                                            isJoinedMember -> "Joined"
-                                            isPendingJoinRequest -> "Requested"
-                                            else -> "Join"
-                                        },
-                                        color = Color.White,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
+                                    if (myRole == RoomRole.OWNER) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Lock,
+                                            contentDescription = "Host",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(2.dp))
+                                        Text(
+                                            text = "Host",
+                                            color = Color.White,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = if (isJoinedMember) Icons.Rounded.Check else Icons.Rounded.Add,
+                                            contentDescription = when {
+                                                isJoinedMember -> "Joined"
+                                                isPendingJoinRequest -> "Requested"
+                                                else -> "Join"
+                                            },
+                                            tint = Color.White,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(2.dp))
+                                        Text(
+                                            text = when {
+                                                isJoinedMember -> "Joined"
+                                                isPendingJoinRequest -> "Requested"
+                                                else -> "Join"
+                                            },
+                                            color = Color.White,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -2934,10 +2958,13 @@ private fun RoomMicSeatItem(
                         .offset(y = 2.dp)
                         .zIndex(3f)
                         .size(micBadgeSize)
-                        .background(NightSkyMid, CircleShape)
+                        .background(
+                            if (micActuallyOn) SeatGreenRing else MicOffRed,
+                            CircleShape
+                        )
                         .border(
                             1.2.dp,
-                            if (micActuallyOn) SeatGreenRing else MicOffRed,
+                            Color.White.copy(alpha = 0.9f),
                             CircleShape
                         ),
                     contentAlignment = Alignment.Center
@@ -2952,7 +2979,7 @@ private fun RoomMicSeatItem(
                         Icon(
                             imageVector = Icons.Rounded.MicOff,
                             contentDescription = "Mic muted",
-                            tint = Color(0xFFFCA5A5),
+                            tint = Color.White,
                             modifier = Modifier.size(micIconSize)
                         )
                     }
@@ -3515,7 +3542,7 @@ private fun RoomControlIconButton(
     onClick: () -> Unit
 ) {
     val tint = when {
-        isDestructive -> MicOffRed
+        isDestructive -> Color.White
         isHighlightedCenter -> Color(0xFF140D02)
         isActive -> SeatGreenRing
         else -> Color(0xFFA8A8B3)
@@ -3537,12 +3564,17 @@ private fun RoomControlIconButton(
                         .border(1.dp, SeatGoldLight.copy(alpha = 0.65f), CircleShape)
                 } else {
                     Modifier
-                        .background(GlassPillDark, CircleShape)
+                        .background(
+                            if (isDestructive) MicOffRed else GlassPillDark,
+                            CircleShape
+                        )
                         .border(
                             0.8.dp,
-                            if (isDestructive) MicOffRed.copy(alpha = 0.75f)
-                            else if (isActive) SeatGreenRing
-                            else GlassBorderSubtle,
+                            when {
+                                isDestructive -> Color.White.copy(alpha = 0.85f)
+                                isActive -> SeatGreenRing
+                                else -> GlassBorderSubtle
+                            },
                             CircleShape
                         )
                 }
