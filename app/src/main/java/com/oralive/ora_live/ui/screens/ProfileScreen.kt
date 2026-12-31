@@ -110,7 +110,9 @@ fun ProfileScreen(
     onOpenFamily: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenCpPartner: () -> Unit = {},
-    onOpenMyProfileWall: () -> Unit = {}
+    onOpenMyProfileWall: () -> Unit = {},
+    cpPartnerName: String = "",
+    cpPartnerAvatarUrl: String = ""
 ) {
     val colors = AuraTheme.colors
     val context = LocalContext.current
@@ -466,8 +468,8 @@ fun ProfileScreen(
                     ownName = profile.name,
                     ownAvatarIndex = profile.avatarIndex,
                     ownAvatarUrl = profile.avatarUrl,
-                    partnerName = profile.cpPartnerName,
-                    partnerAvatarUrl = profile.cpPartnerAvatarUrl,
+                    partnerName = cpPartnerName,
+                    partnerAvatarUrl = cpPartnerAvatarUrl,
                     onClick = onOpenCpPartner
                 )
 
