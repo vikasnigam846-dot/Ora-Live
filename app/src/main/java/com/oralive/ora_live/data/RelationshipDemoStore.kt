@@ -27,7 +27,6 @@ object RelationshipDemoStore {
     fun createDemoRequest(type: String, toUid: String, toName: String) {
         val cleanType = type.trim().uppercase()
         val price = FirebaseRoomRepository.relationshipPriceForType(cleanType)
-        if (price <= 0L) return
         val demoName = when (cleanType) {
             "COUPLE" -> "Demo Partner"
             "FRIEND" -> "Demo Friend"

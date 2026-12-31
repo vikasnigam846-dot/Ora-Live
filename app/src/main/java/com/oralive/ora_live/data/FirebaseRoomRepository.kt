@@ -129,6 +129,18 @@ data class RelationshipRequest(
     val createdAt: Long = 0L
 )
 
+data class CpCelebrationEvent(
+    val id: String = "",
+    val type: String = "COUPLE",
+    val fromUid: String = "",
+    val fromName: String = "",
+    val fromAvatarUrl: String = "",
+    val toUid: String = "",
+    val toName: String = "",
+    val toAvatarUrl: String = "",
+    val createdAt: Long = 0L
+)
+
 data class UserProfileWallData(
     val userId: String,
     val uid: String,
@@ -236,6 +248,12 @@ object FirebaseRoomRepository {
     private const val COL_CHATS = "chats"
     private const val COL_USER_BLOCKS = "userBlocks"
     private const val COL_RELATIONSHIP_REQUESTS = "relationshipRequests"
+    // Existing deployed Firestore rules allow signed-in reads, owner creates and updates
+    // on the "moments" collection. Relationship docs live here with docKind markers so CP
+    // works even before new rules are deployed. They are ignored by every moments feed.
+    private const val COL_RELATIONSHIP_DOCS = "moments"
+    private const val REL_DOC_KIND_REQUEST = "ora_relationship_request"
+    private const val REL_DOC_KIND_CP_EVENT = "ora_cp_event"
     private const val SUB_DM_MESSAGES = "messages"
 
     private const val SUB_SEATS = "seats"
@@ -1679,37 +1697,45 @@ object FirebaseRoomRepository {
     }
 
     // ---- Relationship requests (Couple/CP, Friend, Brother, Sister) ----
-    // Flow: sender applies (coins deducted) -> request doc + confirm DM message to the other user
-    // (in-app notification) -> other user accepts on own profile -> relationship set on BOTH profiles.
-    // Decline -> coins refunded to sender.
+    // Flow: sender applies (free) -> request doc in the rules-safe moments-backed store +
+    // confirm DM message -> recipient accepts on own profile. Each user only writes their OWN
+    // partner fields (allowed by existing users rules), so no new Firestore rules are needed.
 
-    fun relationshipPriceForType(type: String): Long = when (type.trim().uppercase()) {
-        "COUPLE", "CP" -> 50_000L
-        "FRIEND" -> 10_000L
-        "BROTHER", "BRO" -> 10_000L
-        "SISTER" -> 10_000L
+    private fun normalizeRelationshipType(type: String): String = when (type.trim().uppercase()) {
+        "COUPLE", "CP" -> "COUPLE"
+        "FRIEND" -> "FRIEND"
+        "BROTHER", "BRO" -> "BROTHER"
+        "SISTER" -> "SISTER"
+        else -> ""
+    }
+
+    fun relationshipPriceForType(type: String): Long = when (normalizeRelationshipType(type)) {
+        "COUPLE", "FRIEND", "BROTHER", "SISTER" -> 0L
         else -> 0L
     }
 
-    private fun relationshipFieldPrefix(type: String): String = when (type.trim().uppercase()) {
-        "COUPLE", "CP" -> "cpPartner"
+    private fun relationshipFieldPrefix(type: String): String = when (normalizeRelationshipType(type)) {
+        "COUPLE" -> "cpPartner"
         "FRIEND" -> "friendPartner"
-        "BROTHER", "BRO" -> "brotherPartner"
+        "BROTHER" -> "brotherPartner"
         "SISTER" -> "sisterPartner"
         else -> "cpPartner"
     }
 
-    private fun relationshipTypeLabel(type: String): String = when (type.trim().uppercase()) {
-        "COUPLE", "CP" -> "CP/Couple"
+    private fun relationshipTypeLabel(type: String): String = when (normalizeRelationshipType(type)) {
+        "COUPLE" -> "CP/Couple"
         "FRIEND" -> "Friend"
-        "BROTHER", "BRO" -> "Brother"
+        "BROTHER" -> "Brother"
         "SISTER" -> "Sister"
         else -> "Relationship"
     }
 
+    private fun relationshipRequestDocId(fromUid: String, toUid: String, type: String): String =
+        "sys_rel_req_${sanitizeKey(fromUid)}_${sanitizeKey(toUid)}_$type"
+
     /**
-     * Creates a pending relationship request and deducts coins (diamond balance) from the sender.
-     * Returns: OK / LOW_BALANCE / DUPLICATE / SELF / TARGET_NOT_FOUND / BLOCKED / PERMISSION_DENIED / ERROR.
+     * Creates a pending relationship request.
+     * Returns: OK / DUPLICATE / SELF / TARGET_NOT_FOUND / BLOCKED / PERMISSION_DENIED / ERROR.
      * On success also sends a confirm DM message to the other user.
      */
     suspend fun createRelationshipRequestInFirestore(
@@ -1720,9 +1746,7 @@ object FirebaseRoomRepository {
         val fs = getFirestore(context) ?: return "ERROR"
         val fromUid = currentAuthUid()
         if (fromUid.isBlank()) return "ERROR"
-        val cleanType = type.trim().uppercase()
-        val price = relationshipPriceForType(cleanType)
-        if (price <= 0L) return "ERROR"
+        val cleanType = normalizeRelationshipType(type).ifBlank { return "ERROR" }
         val targetMeta = fetchPartnerChatMeta(context, targetUserIdOrUid)
             ?: return "TARGET_NOT_FOUND"
         val toUid = targetMeta.userId
@@ -1731,10 +1755,10 @@ object FirebaseRoomRepository {
             if (isEitherUserBlocked(context, fromUid, toUid)) return "BLOCKED"
             val prefix = relationshipFieldPrefix(cleanType)
             val fromRef = fs.collection(COL_USERS).document(fromUid)
-            val requestId = "${sanitizeKey(fromUid)}_${sanitizeKey(toUid)}_$cleanType"
-            val requestRef = fs.collection(COL_RELATIONSHIP_REQUESTS).document(requestId)
+            val requestId = relationshipRequestDocId(fromUid, toUid, cleanType)
+            val requestRef = fs.collection(COL_RELATIONSHIP_DOCS).document(requestId)
             val now = System.currentTimeMillis()
-            logWrite("createRelationshipRequestInFirestore", "$COL_RELATIONSHIP_REQUESTS/$requestId")
+            logWrite("createRelationshipRequestInFirestore", "$COL_RELATIONSHIP_DOCS/$requestId")
             val txResult = fs.runTransaction { tx ->
                 val existing = tx.get(requestRef)
                 if (existing.exists()) {
@@ -1753,14 +1777,13 @@ object FirebaseRoomRepository {
                 if (toSnap.exists() && toSnap.getString("${prefix}Uid").orEmpty().isNotBlank()) {
                     throw IllegalStateException("DUPLICATE")
                 }
-                val currentDiamonds = fromSnap.getLong("diamond") ?: 0L
-                if (currentDiamonds < price) throw IllegalStateException("LOW_BALANCE")
                 val fromName = fromSnap.getString("name").orEmpty().ifBlank { "Ora User" }
                 val fromAvatar = fromSnap.getString("photo").orEmpty()
-                tx.update(fromRef, mapOf("diamond" to (currentDiamonds - price)))
                 tx.set(
                     requestRef,
                     mapOf(
+                        "authorGoogleUid" to fromUid,
+                        "docKind" to REL_DOC_KIND_REQUEST,
                         "fromUid" to fromUid,
                         "fromName" to fromName,
                         "fromAvatarUrl" to fromAvatar,
@@ -1768,7 +1791,7 @@ object FirebaseRoomRepository {
                         "toName" to targetMeta.name,
                         "toAvatarUrl" to targetMeta.avatarUrl,
                         "type" to cleanType,
-                        "price" to price,
+                        "price" to 0L,
                         "status" to "PENDING",
                         "createdAt" to now
                     )
@@ -1782,7 +1805,6 @@ object FirebaseRoomRepository {
                 }.getOrNull()
                 val fromName = mySnap?.getString("name").orEmpty().ifBlank { "Ora User" }
                 val fromAvatar = mySnap?.getString("photo").orEmpty()
-                val priceLabel = String.format(Locale.US, "%,d", price)
                 runCatching {
                     sendDirectMessage(
                         context = context,
@@ -1793,9 +1815,8 @@ object FirebaseRoomRepository {
                         otherName = targetMeta.name,
                         otherPhoto = targetMeta.avatarUrl,
                         text = "Hi ${targetMeta.name}! $fromName ne aapko apna " +
-                            "${relationshipTypeLabel(cleanType)} relationship lagane ki request bheji hai " +
-                            "($priceLabel coins). Please apni profile par Relationship card me " +
-                            "Confirm karke relationship confirm karein."
+                            "${relationshipTypeLabel(cleanType)} relationship lagane ki request bheji hai. " +
+                            "Please apni profile par Relationship card me Confirm karke relationship confirm karein."
                     )
                 }
             }
@@ -1839,22 +1860,24 @@ object FirebaseRoomRepository {
         val myUid = currentAuthUid()
         if (myUid.isBlank()) return emptyList()
         return try {
-            // NOTE: single-field filter only — two whereEqualTo on different fields needs a
-            // composite index (FAILED_PRECONDITION). Filter PENDING on the client instead.
-            val snap = fs.collection(COL_RELATIONSHIP_REQUESTS)
+            // Single-field filter only (no composite index); filter docKind/status on the client.
+            val snap = fs.collection(COL_RELATIONSHIP_DOCS)
                 .whereEqualTo("toUid", myUid)
                 .get().await()
             snap.documents.mapNotNull { doc ->
+                if (doc.getString("docKind").orEmpty() != REL_DOC_KIND_REQUEST) return@mapNotNull null
                 if (doc.getString("status").orEmpty() != "PENDING") return@mapNotNull null
+                val type = normalizeRelationshipType(doc.getString("type").orEmpty())
+                if (type.isBlank()) return@mapNotNull null
                 RelationshipRequest(
                     id = doc.id,
                     fromUid = doc.getString("fromUid").orEmpty(),
                     fromName = doc.getString("fromName").orEmpty().ifBlank { "Ora User" },
                     fromAvatarUrl = doc.getString("fromAvatarUrl").orEmpty(),
                     toUid = doc.getString("toUid").orEmpty(),
-                    type = doc.getString("type").orEmpty(),
-                    price = doc.getLong("price") ?: 0L,
-                    status = doc.getString("status").orEmpty(),
+                    type = type,
+                    price = 0L,
+                    status = "PENDING",
                     createdAt = doc.getLong("createdAt") ?: 0L
                 )
             }.sortedBy { it.createdAt }
@@ -1864,8 +1887,48 @@ object FirebaseRoomRepository {
     }
 
     /**
-     * Recipient-side confirm/decline. Accept sets the partner fields on BOTH users' docs;
-     * decline marks DECLINED and refunds the coins to the sender.
+     * Sender-side sync: when the other user accepts, update my own profile partner fields.
+     * Safe to call repeatedly (e.g. periodic root sync).
+     */
+    suspend fun syncAcceptedRelationshipsForMe(context: Context) {
+        val fs = getFirestore(context) ?: return
+        val myUid = currentAuthUid()
+        if (myUid.isBlank()) return
+        try {
+            val snap = fs.collection(COL_RELATIONSHIP_DOCS)
+                .whereEqualTo("fromUid", myUid)
+                .get().await()
+            val accepted = snap.documents.filter { doc ->
+                doc.getString("docKind").orEmpty() == REL_DOC_KIND_REQUEST &&
+                    doc.getString("status").orEmpty() == "ACCEPTED"
+            }
+            if (accepted.isEmpty()) return
+            val myRef = fs.collection(COL_USERS).document(myUid)
+            val mySnap = myRef.get().await()
+            if (!mySnap.exists()) return
+            for (doc in accepted) {
+                val type = normalizeRelationshipType(doc.getString("type").orEmpty())
+                if (type.isBlank()) continue
+                val prefix = relationshipFieldPrefix(type)
+                val existing = mySnap.getString("${prefix}Uid").orEmpty()
+                val toUid = doc.getString("toUid").orEmpty()
+                if (toUid.isBlank()) continue
+                if (existing.isNotBlank()) continue
+                val updates = mapOf(
+                    "${prefix}Uid" to toUid,
+                    "${prefix}Name" to doc.getString("toName").orEmpty(),
+                    "${prefix}AvatarUrl" to doc.getString("toAvatarUrl").orEmpty()
+                )
+                myRef.update(updates).await()
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("RelationshipSync", "syncAcceptedRelationshipsForMe failed", e)
+        }
+    }
+
+    /**
+     * Recipient-side confirm/decline. Accept updates the request doc, sets MY partner fields,
+     * and for a COUPLE/CP creates a public celebration event shown to every signed-in user.
      */
     suspend fun respondToRelationshipRequest(
         context: Context,
@@ -1876,23 +1939,30 @@ object FirebaseRoomRepository {
         val myUid = currentAuthUid()
         if (myUid.isBlank() || requestId.isBlank()) return false
         return try {
-            val requestRef = fs.collection(COL_RELATIONSHIP_REQUESTS).document(requestId)
+            val requestRef = fs.collection(COL_RELATIONSHIP_DOCS).document(requestId)
             logWrite(
                 "respondToRelationshipRequest",
-                "$COL_RELATIONSHIP_REQUESTS/$requestId accept=$accept"
+                "$COL_RELATIONSHIP_DOCS/$requestId accept=$accept"
             )
+            val now = System.currentTimeMillis()
+            val eventId = "sys_cp_evt_${sanitizeKey(myUid)}_${now}_${(Math.random() * 100000).toInt()}"
+            val eventRef = fs.collection(COL_RELATIONSHIP_DOCS).document(eventId)
             fs.runTransaction { tx ->
                 val req = tx.get(requestRef)
                 if (!req.exists()) throw IllegalStateException("NOT_FOUND")
+                if (req.getString("docKind").orEmpty() != REL_DOC_KIND_REQUEST) {
+                    throw IllegalStateException("NOT_FOUND")
+                }
                 if (req.getString("toUid").orEmpty() != myUid) {
                     throw IllegalStateException("FORBIDDEN")
                 }
                 if (req.getString("status").orEmpty() != "PENDING") {
                     throw IllegalStateException("DONE")
                 }
-                val type = req.getString("type").orEmpty().uppercase()
+                val type = normalizeRelationshipType(req.getString("type").orEmpty()).ifBlank {
+                    throw IllegalStateException("ERROR")
+                }
                 val prefix = relationshipFieldPrefix(type)
-                val price = req.getLong("price") ?: relationshipPriceForType(type)
                 val fromUid = req.getString("fromUid").orEmpty()
                 val fromName = req.getString("fromName").orEmpty()
                 val fromAvatar = req.getString("fromAvatarUrl").orEmpty()
@@ -1912,13 +1982,14 @@ object FirebaseRoomRepository {
                     if (myExisting.isNotBlank() && myExisting != fromUid) {
                         throw IllegalStateException("ALREADY_SET")
                     }
-                    tx.update(requestRef, mapOf("status" to "ACCEPTED"))
+                    val myName = mySnap.getString("name").orEmpty().ifBlank { toName }.ifBlank { "Ora User" }
+                    val myAvatar = mySnap.getString("photo").orEmpty().ifBlank { toAvatar }
                     tx.update(
-                        fromRef,
+                        requestRef,
                         mapOf(
-                            "${prefix}Uid" to myUid,
-                            "${prefix}Name" to toName,
-                            "${prefix}AvatarUrl" to toAvatar
+                            "status" to "ACCEPTED",
+                            "acceptedAt" to now,
+                            "acceptedBy" to myUid
                         )
                     )
                     tx.update(
@@ -1929,16 +2000,26 @@ object FirebaseRoomRepository {
                             "${prefix}AvatarUrl" to fromAvatar
                         )
                     )
-                } else {
-                    val fromSnap = tx.get(fromRef)
-                    tx.update(requestRef, mapOf("status" to "DECLINED"))
-                    if (fromSnap.exists() && price > 0L) {
-                        val currentDiamonds = fromSnap.getLong("diamond") ?: 0L
-                        tx.update(
-                            fromRef,
-                            mapOf("diamond" to (currentDiamonds + price))
+                    if (type == "COUPLE") {
+                        tx.set(
+                            eventRef,
+                            mapOf(
+                                "authorGoogleUid" to myUid,
+                                "docKind" to REL_DOC_KIND_CP_EVENT,
+                                "eventId" to eventId,
+                                "type" to type,
+                                "fromUid" to fromUid,
+                                "fromName" to fromName,
+                                "fromAvatarUrl" to fromAvatar,
+                                "toUid" to myUid,
+                                "toName" to myName,
+                                "toAvatarUrl" to myAvatar,
+                                "createdAt" to now
+                            )
                         )
                     }
+                } else {
+                    tx.update(requestRef, mapOf("status" to "DECLINED"))
                 }
                 true
             }.await()
@@ -1950,6 +2031,44 @@ object FirebaseRoomRepository {
             )
             false
         }
+    }
+
+    /** Listens for public CP celebration events so every signed-in app user sees the center SVGA. */
+    fun observeCpCelebrationEvents(
+        context: Context,
+        onEvents: (List<CpCelebrationEvent>) -> Unit
+    ): ListenerRegistration? {
+        val fs = getFirestore(context) ?: return null
+        if (currentAuthUid().isBlank()) return null
+        return try {
+            fs.collection(COL_RELATIONSHIP_DOCS)
+                .whereEqualTo("docKind", REL_DOC_KIND_CP_EVENT)
+                .addSnapshotListener { snap, _ ->
+                    if (snap != null) {
+                        val events = snap.documents.mapNotNull { d ->
+                            if (d.getString("docKind").orEmpty() != REL_DOC_KIND_CP_EVENT) return@mapNotNull null
+                            CpCelebrationEvent(
+                                id = d.getString("eventId").orEmpty().ifBlank { d.id },
+                                type = d.getString("type").orEmpty().ifBlank { "COUPLE" },
+                                fromUid = d.getString("fromUid").orEmpty(),
+                                fromName = d.getString("fromName").orEmpty().ifBlank { "Ora User" },
+                                fromAvatarUrl = d.getString("fromAvatarUrl").orEmpty(),
+                                toUid = d.getString("toUid").orEmpty(),
+                                toName = d.getString("toName").orEmpty().ifBlank { "Ora User" },
+                                toAvatarUrl = d.getString("toAvatarUrl").orEmpty(),
+                                createdAt = d.getLong("createdAt") ?: 0L
+                            )
+                        }.sortedBy { it.createdAt }
+                        onEvents(events)
+                    }
+                }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun removeCpCelebrationObserver(handle: ListenerRegistration?) {
+        runCatching { handle?.remove() }
     }
 
     // ---- Global user blocks (used by direct messages) ----

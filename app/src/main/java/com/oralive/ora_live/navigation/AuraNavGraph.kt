@@ -84,6 +84,7 @@ import com.oralive.ora_live.data.runtimeStr
 import com.oralive.ora_live.data.ChatMessage
 import com.oralive.ora_live.data.ChatThread
 import com.oralive.ora_live.data.CloudflareR2Uploader
+import com.oralive.ora_live.data.CpCelebrationEvent
 import com.oralive.ora_live.data.DiscoverCatalog
 import com.oralive.ora_live.data.DiscoverUser
 import com.oralive.ora_live.data.FamilyDetail
@@ -119,6 +120,7 @@ import com.oralive.ora_live.ui.components.ActiveLaunchGift
 import com.oralive.ora_live.ui.components.ActiveStageGift
 import com.oralive.ora_live.ui.components.AuraInputField
 import com.oralive.ora_live.ui.components.CreateRoomSheet
+import com.oralive.ora_live.ui.components.CpCelebrationOverlay
 import com.oralive.ora_live.ui.components.FlyGiftBurst
 import com.oralive.ora_live.ui.components.GradientRingAvatar
 import com.oralive.ora_live.ui.components.InAppFloatingBubble
@@ -683,6 +685,9 @@ fun AuraNavGraph(
     var activeGiftCombo by remember { mutableStateOf<ActiveGiftComboState?>(null) }
     var activeVipBanner by remember { mutableStateOf<VipGiftBannerEvent?>(null) }
     var vipBannerQueue by remember { mutableStateOf<List<VipGiftBannerEvent>>(emptyList()) }
+    var activeCpCelebration by remember { mutableStateOf<CpCelebrationEvent?>(null) }
+    val cpSeenEventIds = remember { mutableSetOf<String>() }
+    var openCoupleSheetOnWall by remember { mutableStateOf(false) }
 
     LaunchedEffect(vipBannerQueue, activeVipBanner) {
         if (activeVipBanner == null && vipBannerQueue.isNotEmpty()) {
@@ -1155,6 +1160,39 @@ fun AuraNavGraph(
             myUid = myAuthUid
         ) { threads -> remoteChatThreads = threads }
         onDispose { registration?.remove() }
+    }
+    // Public CP celebration listener: every signed-in user sees the centre CP SVGA when a
+    // CP/Couple relationship is confirmed anywhere in the app.
+    DisposableEffect(myAuthUid, currentProfile.isLoggedIn) {
+        if (!currentProfile.isLoggedIn || myAuthUid.isBlank()) {
+            return@DisposableEffect onDispose {}
+        }
+        var initialSnapshotHandled = false
+        val registration = FirebaseRoomRepository.observeCpCelebrationEvents(context) { events ->
+            if (!initialSnapshotHandled) {
+                // Ignore old celebration docs present before this session started.
+                initialSnapshotHandled = true
+                events.forEach { event -> cpSeenEventIds.add(event.id) }
+            } else {
+                val fresh = events.filter { event ->
+                    event.id.isNotBlank() && cpSeenEventIds.add(event.id)
+                }
+                if (fresh.isNotEmpty()) {
+                    activeCpCelebration = fresh.last()
+                }
+            }
+        }
+        onDispose {
+            FirebaseRoomRepository.removeCpCelebrationObserver(registration)
+        }
+    }
+    // Sender-side sync: when the partner accepts my request, write my own CP partner fields.
+    LaunchedEffect(myAuthUid, currentProfile.isLoggedIn) {
+        if (!currentProfile.isLoggedIn || myAuthUid.isBlank()) return@LaunchedEffect
+        while (true) {
+            FirebaseRoomRepository.syncAcceptedRelationshipsForMe(context)
+            delay(20_000L)
+        }
     }
     val allChatThreads = remember(chatThreads, remoteChatThreads, rooms) {
         val liveUserIds = rooms
@@ -2852,6 +2890,12 @@ fun AuraNavGraph(
                     onOpenSettings = {
                         navController.navigate(Screen.Settings.route)
                     },
+                    onOpenCpPartner = {
+                        openCoupleSheetOnWall = true
+                        val targetId = AuthManager.currentAuthUid()
+                            .ifBlank { currentProfile.uid.ifBlank { "me" } }
+                        navController.navigate(Screen.UserProfileRoute.createRoute(targetId))
+                    },
                     onOpenMyProfileWall = {
                         val targetId = AuthManager.currentAuthUid()
                             .ifBlank { currentProfile.uid.ifBlank { "me" } }
@@ -4079,9 +4123,17 @@ fun AuraNavGraph(
                     mutableStateOf<List<com.oralive.ora_live.data.RelationshipRequest>>(emptyList())
                 }
                 LaunchedEffect(rawUserId, isMe) {
-                    if (isMe) {
+                    if (!isMe) return@LaunchedEffect
+                    while (true) {
                         pendingRelRequests =
                             FirebaseRoomRepository.fetchPendingRelationshipRequests(context)
+                        FirebaseRoomRepository.syncAcceptedRelationshipsForMe(context)
+                        val freshWall = FirebaseRoomRepository.fetchUserProfileWallData(
+                            context,
+                            rawUserId
+                        )
+                        if (freshWall != null) wallData = freshWall
+                        delay(6_000L)
                     }
                 }
 
@@ -4258,6 +4310,8 @@ fun AuraNavGraph(
                     myDiamondBalance = currentProfile.diamonds,
                     pendingRelationshipRequests = pendingRelRequests + demoRelRequests,
                     demoPartners = demoRelPartners,
+                    autoOpenCoupleSheet = openCoupleSheetOnWall,
+                    onAutoOpenCoupleSheetConsumed = { openCoupleSheetOnWall = false },
                     onStartDemo = { relType ->
                         RelationshipDemoStore.createDemoRequest(
                             type = relType,
@@ -4284,7 +4338,23 @@ fun AuraNavGraph(
                     },
                     onRespondRelationshipRequest = { reqId, accept ->
                         if (reqId.startsWith("demo_")) {
-                            RelationshipDemoStore.respondDemoRequest(reqId, accept)
+                            val demoReq = RelationshipDemoStore.requests.value
+                                .firstOrNull { it.id == reqId }
+                            val demoOk = RelationshipDemoStore.respondDemoRequest(reqId, accept)
+                            if (demoOk && accept && demoReq != null && demoReq.type == "COUPLE") {
+                                activeCpCelebration = CpCelebrationEvent(
+                                    id = "demo_cp_${System.currentTimeMillis()}",
+                                    type = "COUPLE",
+                                    fromUid = demoReq.fromUid,
+                                    fromName = demoReq.fromName,
+                                    fromAvatarUrl = demoReq.fromAvatarUrl,
+                                    toUid = currentProfile.uid,
+                                    toName = currentProfile.name.ifBlank { "You" },
+                                    toAvatarUrl = currentProfile.avatarUrl,
+                                    createdAt = System.currentTimeMillis()
+                                )
+                            }
+                            demoOk
                         } else {
                             val ok = FirebaseRoomRepository.respondToRelationshipRequest(
                                 context = context,
@@ -4471,6 +4541,22 @@ fun AuraNavGraph(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .zIndex(60f)
+            )
+        }
+
+        // Global CP celebration (centre SVGA for every user when CP is set)
+        val cpCelebration = activeCpCelebration
+        if (cpCelebration != null) {
+            CpCelebrationOverlay(
+                event = cpCelebration,
+                onFinished = { finishedId ->
+                    if (activeCpCelebration?.id == finishedId) {
+                        activeCpCelebration = null
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .zIndex(95f)
             )
         }
     }

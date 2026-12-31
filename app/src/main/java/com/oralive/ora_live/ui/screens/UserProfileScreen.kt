@@ -60,6 +60,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -144,6 +145,8 @@ fun UserProfileScreen(
     myDiamondBalance: Int = 0,
     pendingRelationshipRequests: List<RelationshipRequest> = emptyList(),
     demoPartners: Map<String, com.oralive.ora_live.data.RelationshipDemoStore.DemoPartner> = emptyMap(),
+    autoOpenCoupleSheet: Boolean = false,
+    onAutoOpenCoupleSheetConsumed: () -> Unit = {},
     onResolveUser: suspend (String) -> FirebaseRoomRepository.PartnerChatMeta? = { null },
     onSendRelationshipRequest: suspend (String, String) -> String = { _, _ -> "ERROR" },
     onRespondRelationshipRequest: suspend (String, Boolean) -> Boolean = { _, _ -> false },
@@ -157,6 +160,12 @@ fun UserProfileScreen(
     val relScope = rememberCoroutineScope()
     var relSheetType by remember { mutableStateOf<String?>(null) }
     var respondingRequestId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(autoOpenCoupleSheet, isMe) {
+        if (autoOpenCoupleSheet && isMe) {
+            relSheetType = "COUPLE"
+            onAutoOpenCoupleSheetConsumed()
+        }
+    }
     val relationshipConfirmedMessage =
         appStr("Relationship confirmed!", "रिलेशनशिप कन्फर्म हो गया!")
     val relationshipConfirmFailureMessage =
@@ -164,7 +173,7 @@ fun UserProfileScreen(
     val demoRequestDeclinedMessage =
         appStr("Demo request declined.", "Demo रिक्वेस्ट रिजेक्ट हो गई।")
     val requestDeclinedMessage =
-        appStr("Request declined. Coins refunded to sender.", "रिक्वेस्ट रिजेक्ट हो गई। कॉइन्स भेजने वाले को वापिस मिल गए।")
+        appStr("Request declined.", "रिक्वेस्ट रिजेक्ट हो गई।")
     val relationshipDeclineFailureMessage =
         appStr("Could not decline. Try again.", "रिजेक्ट नहीं हो सका। फिर कोशिश करें।")
 
@@ -1308,10 +1317,17 @@ private fun RelationshipRequestBanner(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = appStr(
-                            "${request.fromName} sent ${relationshipTypeLabel(request.type)} relationship request (${formatCoinsAmount(request.price)} coins)",
-                            "${request.fromName} ne ${relationshipTypeLabel(request.type)} relationship request bheji hai (${formatCoinsAmount(request.price)} coins)"
-                        ),
+                        text = if (request.price <= 0L) {
+                            appStr(
+                                "${request.fromName} sent ${relationshipTypeLabel(request.type)} relationship request (FREE)",
+                                "${request.fromName} ne ${relationshipTypeLabel(request.type)} relationship request bheji hai (फ्री)"
+                            )
+                        } else {
+                            appStr(
+                                "${request.fromName} sent ${relationshipTypeLabel(request.type)} relationship request (${formatCoinsAmount(request.price)} coins)",
+                                "${request.fromName} ne ${relationshipTypeLabel(request.type)} relationship request bheji hai (${formatCoinsAmount(request.price)} coins)"
+                            )
+                        },
                         color = Color.White.copy(alpha = 0.72f),
                         fontSize = 11.sp
                     )
@@ -1390,10 +1406,14 @@ private fun RelationshipApplySheetContent(
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = appStr(
-                "Price: ${formatCoinsAmount(price)} coins • Your balance: ${formatCoinsAmount(myBalance.toLong())} coins",
-                "कीमत: ${formatCoinsAmount(price)} कॉइन्स • आपका बैलेंस: ${formatCoinsAmount(myBalance.toLong())} कॉइन्स"
-            ),
+            text = if (price <= 0L) {
+                appStr("FREE • No coins needed", "फ्री • कोई कॉइन नहीं चाहिए")
+            } else {
+                appStr(
+                    "Price: ${formatCoinsAmount(price)} coins • Your balance: ${formatCoinsAmount(myBalance.toLong())} coins",
+                    "कीमत: ${formatCoinsAmount(price)} कॉइन्स • आपका बैलेंस: ${formatCoinsAmount(myBalance.toLong())} कॉइन्स"
+                )
+            },
             color = WallBrightGold,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold
@@ -1472,10 +1492,14 @@ private fun RelationshipApplySheetContent(
                 "Request sent! Relationship will be set when ${found.name} confirms.",
                 "रिक्वेस्ट भेज दी गई! ${found.name} के confirm करने पर relationship लगेगा।"
             )
-            val insufficientCoinsMessage = appStr(
-                "Not enough coins. This needs ${formatCoinsAmount(price)} coins.",
-                "कॉइन्स कम हैं। इसके लिए ${formatCoinsAmount(price)} कॉइन्स चाहिए।"
-            )
+            val insufficientCoinsMessage = if (price <= 0L) {
+                appStr("Could not send request.", "रिक्वेस्ट नहीं भेजी जा सकी।")
+            } else {
+                appStr(
+                    "Not enough coins. This needs ${formatCoinsAmount(price)} coins.",
+                    "कॉइन्स कम हैं। इसके लिए ${formatCoinsAmount(price)} कॉइन्स चाहिए।"
+                )
+            }
             val duplicateRequestMessage = appStr(
                 "Request already sent, or relationship already exists.",
                 "रिक्वेस्ट पहले से भेजी हुई है, या relationship पहले से है।"
@@ -1555,6 +1579,8 @@ private fun RelationshipApplySheetContent(
                     Text(
                         text = if (isSending) {
                             appStr("Sending…", "भेज रहे हैं…")
+                        } else if (price <= 0L) {
+                            appStr("Send request • FREE", "रिक्वेस्ट भेजें • फ्री")
                         } else {
                             appStr(
                                 "Send request • ${formatCoinsAmount(price)} coins",
@@ -1654,7 +1680,9 @@ private fun RelationshipCoupleBanner(
                     )
                     Surface(shape = RoundedCornerShape(50), color = Color(0xFFEC4899)) {
                         Text(
-                            text = "$couplePriceLabel 💎",
+                            text = if (FirebaseRoomRepository.relationshipPriceForType("COUPLE") <= 0L) {
+                                appStr("FREE", "फ्री")
+                            } else "$couplePriceLabel 💎",
                             color = Color.White,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -1722,7 +1750,9 @@ private fun RelationshipCoupleBanner(
                         }
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
-                            text = coupleName.ifBlank { if (isMe) "Tap +" else "Single" },
+                            text = coupleName.ifBlank {
+                                if (isMe) appStr("Set CP", "CP लगाएँ") else "Single"
+                            },
                             color = darkInk,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,

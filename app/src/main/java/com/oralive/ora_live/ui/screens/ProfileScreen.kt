@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -106,6 +107,7 @@ fun ProfileScreen(
     onOpenDataCenter: () -> Unit,
     onOpenFamily: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenCpPartner: () -> Unit = {},
     onOpenMyProfileWall: () -> Unit = {}
 ) {
     val colors = AuraTheme.colors
@@ -445,7 +447,12 @@ fun ProfileScreen(
                             accentColor = colors.accentGold,
                             onClick = onOpenSettings
                         )
-                        Spacer(modifier = Modifier.width(74.dp))
+                        ProfileShortcutItem(
+                            icon = Icons.Rounded.Favorite,
+                            label = appStr("CP", "CP"),
+                            accentColor = colors.accentPink,
+                            onClick = onOpenCpPartner
+                        )
                         Spacer(modifier = Modifier.width(74.dp))
                         Spacer(modifier = Modifier.width(74.dp))
                     }
