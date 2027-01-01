@@ -323,6 +323,23 @@ const CATALOG_PREFIXES = [
   { prefix: "app icon/", category: "app_icon", hidden: false },
   { prefix: "app_icon/", category: "app_icon", hidden: false },
   { prefix: "app-icon/", category: "app_icon", hidden: false },
+  { prefix: "vip/vip title/", category: "vip_title", hidden: false },
+  { prefix: "vip/vip_title/", category: "vip_title", hidden: false },
+  { prefix: "vip/vip-title/", category: "vip_title", hidden: false },
+  { prefix: "vip/frame/", category: "vip_frame", hidden: false },
+  { prefix: "vip/frames/", category: "vip_frame", hidden: false },
+  { prefix: "vip/chat bubble/", category: "vip_bubble", hidden: false },
+  { prefix: "vip/chat_bubble/", category: "vip_bubble", hidden: false },
+  { prefix: "vip/chat-bubble/", category: "vip_bubble", hidden: false },
+  { prefix: "vip/entry show/", category: "vip_entry_show", hidden: false },
+  { prefix: "vip/entry_show/", category: "vip_entry_show", hidden: false },
+  { prefix: "vip/entry-show/", category: "vip_entry_show", hidden: false },
+  { prefix: "vip/gift animation/", category: "vip_gift_animation", hidden: false },
+  { prefix: "vip/gift_animation/", category: "vip_gift_animation", hidden: false },
+  { prefix: "vip/gift-animation/", category: "vip_gift_animation", hidden: false },
+  { prefix: "vip/profile card/", category: "vip_profile_card", hidden: false },
+  { prefix: "vip/profile_card/", category: "vip_profile_card", hidden: false },
+  { prefix: "vip/profile-card/", category: "vip_profile_card", hidden: false },
   { prefix: "hidden/frames/", category: "frame", hidden: true },
   { prefix: "hidden_frames/", category: "frame", hidden: true },
   { prefix: "hidden/entries/", category: "entry", hidden: true },
@@ -401,7 +418,7 @@ async function scanCatalog(env, origin, { includeHidden = false, unlockIds = new
           const nsFile = await env.MEDIA_BUCKET.get(nsKey);
           if (nsFile) nineSlice = await nsFile.json();
         } catch {}
-      } else if (cfg.category === "bubble" && detectMediaType(key) === "image") {
+      } else if ((cfg.category === "bubble" || cfg.category === "vip_bubble") && detectMediaType(key) === "image") {
         // Smart default 9-slice insets (ratios from center box) when no sidecar JSON uploaded
         nineSlice = { left: 0.34, top: 0.34, right: 0.34, bottom: 0.34 };
       }
@@ -1305,6 +1322,20 @@ export default {
       const items = await scanCatalog(env, origin, { includeHidden: false });
       const icons = items.filter((it) => it.category === "app_icon");
       return jsonRes({ ok: true, count: icons.length, icons });
+    }
+
+    // VIP tier assets endpoint (R2 vip/{vip title, frame, chat bubble, entry show, gift animation, profile card}/)
+    if (path === "/vip" && (request.method === "GET" || request.method === "HEAD")) {
+      const items = await scanCatalog(env, origin, { includeHidden: false });
+      return jsonRes({
+        ok: true,
+        vipTitles: items.filter((it) => it.category === "vip_title"),
+        frames: items.filter((it) => it.category === "vip_frame"),
+        chatBubbles: items.filter((it) => it.category === "vip_bubble"),
+        entryShows: items.filter((it) => it.category === "vip_entry_show"),
+        giftAnimations: items.filter((it) => it.category === "vip_gift_animation"),
+        profileCards: items.filter((it) => it.category === "vip_profile_card"),
+      });
     }
 
     // Dynamic R2 asset catalog (frames, entries, chat-bubbles, gifts, wallpapers, vip-badges, emojis + hidden items)

@@ -54,6 +54,7 @@ import com.oralive.ora_live.data.ProfileStoreData
 import com.oralive.ora_live.data.ShopCategory
 import com.oralive.ora_live.data.ShopItem
 import com.oralive.ora_live.data.UserProfile
+import com.oralive.ora_live.data.VipCatalog
 import com.oralive.ora_live.data.appStr
 import com.oralive.ora_live.data.runtimeStr
 import com.oralive.ora_live.ui.components.AuraBackground
@@ -79,19 +80,33 @@ fun BackpackScreen(
         ProfileStoreData.ensureRemoteCatalogLoaded()
     }
     var selectedCategory by remember { mutableStateOf(ShopCategory.FRAME) }
-    val catalogRev = ProfileStoreData.catalogRevision
+    val activeVip = profile.vipLevel.coerceIn(0, VipCatalog.MAX_VIP_LEVEL)
+    val catalogRev = ProfileStoreData.catalogRevision + VipCatalog.catalogRevision
 
-    val ownedFrames = remember(ownedItemIds, selectedCategory, catalogRev) {
+    LaunchedEffect(Unit) {
+        ProfileStoreData.ensureRemoteCatalogLoaded()
+    }
+
+    val ownedFrames = remember(ownedItemIds, selectedCategory, catalogRev, activeVip) {
         if (selectedCategory == ShopCategory.FRAME) {
-            ProfileStoreData.frames.filter { ownedItemIds.contains(it.id) }
+            val nonVipOwned = ProfileStoreData.frames.filter {
+                ownedItemIds.contains(it.id) && it.vipLevel == 0 && !VipCatalog.isVipAssetId(it.id)
+            }
+            val activeVipFrame = VipCatalog.activeTierFrameItem(activeVip)
+            listOfNotNull(activeVipFrame) + nonVipOwned
         } else {
             emptyList()
         }
     }
-    val ownedInCategory = remember(ownedItemIds, selectedCategory, catalogRev) {
-        ProfileStoreData.shopItems.filter {
-            it.category == selectedCategory && ownedItemIds.contains(it.id)
+    val ownedInCategory = remember(ownedItemIds, selectedCategory, catalogRev, activeVip) {
+        val nonVipOwned = ProfileStoreData.shopItems.filter {
+            it.category == selectedCategory &&
+                ownedItemIds.contains(it.id) &&
+                !VipCatalog.isVipAssetId(it.id)
         }
+        val activeVipItems = VipCatalog.activeTierBackpackItems(activeVip)
+            .filter { it.category == selectedCategory }
+        (activeVipItems + nonVipOwned).distinctBy { it.id }
     }
     val isEmptyCategory = if (selectedCategory == ShopCategory.FRAME) {
         ownedFrames.isEmpty()
@@ -192,20 +207,29 @@ fun BackpackScreen(
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = appStr(
-                            "Your backpack is empty. Get items from the Shop!",
-                            "बैकपैक खाली है, शॉप से कुछ खरीदें"
-                        ),
+                        text = if (selectedCategory == ShopCategory.PROFILE_CARD || selectedCategory == ShopCategory.VIP_TITLE) {
+                            appStr(
+                                "Unlock an active VIP tier to receive your exclusive ${selectedCategory.label} here.",
+                                "सक्रिय VIP स्तर होने पर ${selectedCategory.label} सीधे यहां बैग में दिखेगा।"
+                            )
+                        } else {
+                            appStr(
+                                "Your backpack is empty. Get items from the Shop!",
+                                "बैकपैक खाली है, शॉप से कुछ खरीदें"
+                            )
+                        },
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary,
                         textAlign = TextAlign.Center
                     )
-                    Spacer(modifier = Modifier.height(18.dp))
-                    AuraGradientButton(
-                        text = appStr("Go to Shop", "शॉप पर जाएं"),
-                        onClick = onOpenShop,
-                        modifier = Modifier.width(200.dp)
-                    )
+                    if (selectedCategory != ShopCategory.PROFILE_CARD && selectedCategory != ShopCategory.VIP_TITLE) {
+                        Spacer(modifier = Modifier.height(18.dp))
+                        AuraGradientButton(
+                            text = appStr("Go to Shop", "शॉप पर जाएं"),
+                            onClick = onOpenShop,
+                            modifier = Modifier.width(200.dp)
+                        )
+                    }
                 }
             } else {
                 LazyVerticalGrid(
@@ -321,6 +345,8 @@ fun BackpackScreen(
                             ShopCategory.CHAT_BUBBLE -> profile.equippedBubbleId == item.id
                             ShopCategory.SPECIAL_UID -> profile.uid == item.previewLabel
                             ShopCategory.GIFT_PATTI -> profile.equippedGiftPattiId == item.id
+                            ShopCategory.PROFILE_CARD -> profile.equippedProfileCardId == item.id
+                            ShopCategory.VIP_TITLE -> profile.equippedVipTitleId == item.id
                             ShopCategory.PROP -> false
                         }
                         val itemColors = item.colorHexList.map { Color(it) }

@@ -1,7 +1,7 @@
 package com.oralive.ora_live.ui.screens
 
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,79 +21,85 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Cake
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.CardGiftcard
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Diamond
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Hexagon
+import androidx.compose.material.icons.rounded.FeaturedPlayList
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Mood
+import androidx.compose.material.icons.rounded.NoAccounts
+import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material.icons.rounded.Slideshow
+import androidx.compose.material.icons.rounded.Stars
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
-import com.oralive.ora_live.data.FirebaseRoomRepository
 import com.oralive.ora_live.data.ProfileStoreData
+import com.oralive.ora_live.data.R2CatalogItem
 import com.oralive.ora_live.data.UserProfile
-import com.oralive.ora_live.data.VipStylePrivilege
-import com.oralive.ora_live.data.VipTier
+import com.oralive.ora_live.data.VipAssetSlot
+import com.oralive.ora_live.data.VipCatalog
+import com.oralive.ora_live.data.VipPrivilegeSpec
+import com.oralive.ora_live.data.VipVisualTheme
+import com.oralive.ora_live.data.appStr
+import com.oralive.ora_live.ui.components.AuraFrameImageLoader
 import com.oralive.ora_live.ui.components.AvatarWithFrame
-import java.text.NumberFormat
-import java.util.Locale
-
-private val NobleBgTop = Color(0xFF0B0B0F)
-private val NobleBgMid = Color(0xFF17171F)
-private val NobleBgBot = Color(0xFF0B0B0F)
-private val NobleCardBg = Color(0xFF17171F)
-private val NobleCardBorder = Color(0xFF2A2A35)
-private val NobleGoldLight = Color(0xFFF6E27A)
-private val NobleGold = Color(0xFFD4AF37)
-private val NobleGoldDeep = Color(0xFFAA771C)
-private val NobleBarBronze = Color(0xFF2A2A35)
-private val NobleTextMuted = Color(0xFFA8A8B3)
-
-private fun fmtNum(v: Long): String = NumberFormat.getNumberInstance(Locale.US).format(v)
+import com.oralive.ora_live.ui.components.Mp4GiftTexturePlayer
+import com.oralive.ora_live.ui.components.SvgaFrameView
+import com.oralive.ora_live.ui.components.SvgaStaticIcon
+import kotlinx.coroutines.launch
 
 @Composable
 fun VipScreen(
@@ -103,560 +109,299 @@ fun VipScreen(
     onEquipFrame: (String) -> Unit,
     onEquipBubble: (String) -> Unit,
     onUpdateVipSettings: (hideBadge: Boolean?, showEntryAnnouncement: Boolean?) -> Unit,
-    onClaimDailyBonus: (bonusDiamonds: Int) -> Unit
+    onClaimDailyBonus: (Int) -> Unit,
+    onOpenBackpack: () -> Unit = {}
 ) {
-    val context = LocalContext.current
-    var selectedLevel by remember { mutableIntStateOf(profile.vipLevel.coerceIn(1, 7)) }
-    var selectedRightTab by remember { mutableIntStateOf(0) } // 0 = Exclusive rights, 1 = Birthday privileges
-    var showSettingsDialog by remember { mutableStateOf(false) }
+    val activeVip = profile.vipLevel.coerceIn(0, VipCatalog.MAX_VIP_LEVEL)
+    var selectedLevel by remember { mutableIntStateOf(activeVip.coerceIn(1, VipCatalog.MAX_VIP_LEVEL)) }
+    val catalogRev = ProfileStoreData.catalogRevision + VipCatalog.catalogRevision
+
+    LaunchedEffect(Unit) {
+        ProfileStoreData.ensureRemoteCatalogLoaded(forceRefresh = true)
+    }
+
+    val theme = remember(selectedLevel) { VipCatalog.themeForLevel(selectedLevel) }
+    val tierAssets = remember(selectedLevel, catalogRev) { VipCatalog.assetsForLevel(selectedLevel) }
+    val selectedTier = remember(selectedLevel) {
+        ProfileStoreData.vipTiers.firstOrNull { it.level == selectedLevel } ?: ProfileStoreData.vipTiers.first()
+    }
+
+    var previewSlot by remember { mutableStateOf<VipAssetSlot?>(null) }
+    var previewPrivilege by remember { mutableStateOf<VipPrivilegeSpec?>(null) }
     var showHelpDialog by remember { mutableStateOf(false) }
-    var previewStyle by remember { mutableStateOf<VipStylePrivilege?>(null) }
 
-    val selectedTier = ProfileStoreData.vipTiers.first { it.level == selectedLevel }
-    val isOwned = profile.ownedVipLevels.contains(selectedTier.level) ||
-        profile.vipLevel >= selectedTier.level ||
-        profile.noblePoints >= selectedTier.requiredNoblePoints
+    val bgPrimary = Color(theme.bgTopHex)
+    val bgMid = Color(theme.bgMidHex)
+    val bgBottom = Color(theme.bgBottomHex)
+    val accentPrimary = Color(theme.primaryHex)
+    val accentSecondary = Color(theme.secondaryHex)
+    val borderColor = Color(theme.borderHex)
+    val goldAccent = Color(theme.goldAccentHex)
 
-    val vipFrameItem = remember(selectedTier.frameItemId) {
-        ProfileStoreData.frameItemById(selectedTier.frameItemId)
-    }
-    val vipFrameColors = remember(vipFrameItem) {
-        vipFrameItem?.colorHexList?.map { Color(it) }
-    }
-    val tierGradient = remember(selectedTier) {
+    val goldPillBrush = remember {
         Brush.horizontalGradient(
-            listOf(Color(selectedTier.primaryColorHex), Color(selectedTier.secondaryColorHex))
+            listOf(Color(0xFFF6E27A), Color(0xFFD4AF37), Color(0xFFAA771C))
         )
     }
-    val goldPillBrush = remember {
-        Brush.horizontalGradient(listOf(NobleGoldLight, NobleGold, NobleGoldDeep))
-    }
-
-    val unlockedStylesCount = remember(selectedLevel) {
-        ProfileStoreData.vipStylePrivileges.count { selectedLevel >= it.minVipLevel }
-    }
-    val unlockedFeaturesCount = remember(selectedLevel) {
-        ProfileStoreData.vipFeaturePrivileges.count { selectedLevel >= it.minVipLevel }
-    }
-
-    val displayProgress = if (isOwned) {
-        selectedTier.requiredNoblePoints
-    } else {
-        profile.noblePoints.coerceAtMost(selectedTier.requiredNoblePoints)
-    }
-    val remainingToActivate = (selectedTier.requiredNoblePoints - profile.noblePoints).coerceAtLeast(0L)
-    val progressFrac = (displayProgress.toFloat() / selectedTier.requiredNoblePoints.coerceAtLeast(1L).toFloat())
-        .coerceIn(0f, 1f)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(NobleBgTop, NobleBgMid, NobleBgBot)))
+            .background(Brush.verticalGradient(listOf(bgPrimary, bgMid, bgBottom)))
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-        ) {
-            // Top Bar: < Become a Noble + Settings Hexagon + Help
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color.White
-                    )
-                }
-                Text(
-                    text = "Become a Noble",
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = { showSettingsDialog = true }) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Hexagon,
-                            contentDescription = "Noble Settings",
-                            tint = Color.White,
-                            modifier = Modifier.size(23.dp)
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.Settings,
-                            contentDescription = null,
-                            tint = NobleBgTop,
-                            modifier = Modifier.size(11.dp)
-                        )
-                    }
-                }
-                IconButton(onClick = { showHelpDialog = true }) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                        contentDescription = "Noble Rules",
-                        tint = Color.White,
-                        modifier = Modifier.size(23.dp)
-                    )
-                }
-            }
+        // Subtle geometric lattice texture across the full screen matching VIP reference
+        VipLatticePatternCanvas(
+            lineColor = accentPrimary.copy(alpha = 0.08f),
+            modifier = Modifier.fillMaxSize()
+        )
 
-            // VIP1 .. VIP7 Horizontal Selector Bar
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(bottom = 10.dp)
-            ) {
-                items(ProfileStoreData.vipTiers, key = { it.level }) { tier ->
-                    val selected = tier.level == selectedLevel
-                    val tierOwned = profile.ownedVipLevels.contains(tier.level) ||
-                        profile.vipLevel >= tier.level ||
-                        profile.noblePoints >= tier.requiredNoblePoints
-                    Surface(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .clickable { selectedLevel = tier.level },
-                        shape = RoundedCornerShape(50),
-                        color = Color.Transparent,
-                        border = if (selected) null else BorderStroke(1.dp, Color(0xFF3E3024))
-                    ) {
-                        Box(
-                            modifier = if (selected) {
-                                Modifier.background(goldPillBrush)
-                            } else {
-                                Modifier.background(Color(0xFF1A140F))
-                            }
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
-                            ) {
-                                Text(
-                                    text = "VIP${tier.level}",
-                                    color = if (selected) Color(0xFF3D2709) else Color(0xFFA89984),
-                                    fontSize = 13.sp,
-                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
-                                )
-                                if (tierOwned) {
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(
-                                        imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = null,
-                                        tint = if (selected) Color(0xFF3D2709) else NobleGold,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Main Scrollable Noble Body
+        Column(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 110.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                contentPadding = PaddingValues(bottom = 22.dp)
             ) {
-                // 1. Curtain & Metallic Pedestal Hero Stage (matches Reference Screenshot 1)
+                // 1. Palace Hero Stage + Curved VIP1..VIP7 Timeline + Winged Crest
                 item {
-                    NoblePedestalHeroStage(
-                        profile = profile,
-                        tier = selectedTier,
-                        isOwned = isOwned,
-                        displayProgress = displayProgress,
-                        progressFrac = progressFrac,
-                        frameAssetName = vipFrameItem?.frameAssetName,
-                        frameColors = vipFrameColors,
-                        goldBrush = goldPillBrush
+                    VipHeroStageBanner(
+                        theme = theme,
+                        activeVip = activeVip,
+                        selectedLevel = selectedLevel,
+                        onSelectLevel = { selectedLevel = it },
+                        onBack = onBack,
+                        onOpenHelp = { showHelpDialog = true }
                     )
                 }
 
-                // 2. Segmented Switcher: Exclusive rights | Birthday privileges
+                // 2. Identification 6/6 Header
                 item {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(50),
-                        color = Color(0xFF1A130E),
-                        border = BorderStroke(1.dp, Color(0xFF3D2D1E))
-                    ) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(3.dp)) {
-                            listOf("Exclusive rights", "Birthday privileges").forEachIndexed { idx, title ->
-                                val active = selectedRightTab == idx
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(50))
-                                        .then(if (active) Modifier.background(goldPillBrush) else Modifier)
-                                        .clickable { selectedRightTab = idx }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = title,
-                                        color = if (active) Color(0xFF3D2608) else Color(0xFFEDE0CE),
-                                        fontSize = 14.sp,
-                                        fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    VipSectionHeader(
+                        title = "Identification 6/6",
+                        goldColor = goldAccent,
+                        borderColor = borderColor
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
                 }
 
-                if (selectedRightTab == 0) {
-                    // 3. Style Privilege Header
-                    item {
-                        NobleSectionTitle(text = "Style Privilege $unlockedStylesCount/11")
+                // 3. Identification 2x3 Grid (fetched from R2 vip/* folders)
+                item {
+                    val slots = listOf(
+                        VipAssetSlot.VIP_TITLE,
+                        VipAssetSlot.AVATAR_FRAME,
+                        VipAssetSlot.CHAT_BUBBLE,
+                        VipAssetSlot.ENTRY_SHOW,
+                        VipAssetSlot.GIFT_ANIMATION,
+                        VipAssetSlot.PROFILE_CARD
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp)
+                    ) {
+                        slots.chunked(3).forEach { rowSlots ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                rowSlots.forEach { slot ->
+                                    VipIdentificationCard(
+                                        slot = slot,
+                                        level = selectedLevel,
+                                        theme = theme,
+                                        remoteItem = tierAssets.itemForSlot(slot),
+                                        profile = profile,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { previewSlot = slot }
+                                    )
+                                }
+                            }
+                        }
                     }
+                    Spacer(modifier = Modifier.height(22.dp))
+                }
 
-                    // Row 1: 3 cards (Car, Noble Identity, Nameplate)
-                    item {
-                        val items = ProfileStoreData.vipStylePrivileges
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            items.take(3).forEach { priv ->
-                                StylePrivilegeCard(
-                                    privilege = priv,
-                                    selectedTier = selectedTier,
-                                    profile = profile,
-                                    frameAssetName = vipFrameItem?.frameAssetName,
-                                    frameColors = vipFrameColors,
-                                    unlocked = selectedLevel >= priv.minVipLevel,
-                                    tierGradient = tierGradient,
-                                    modifier = Modifier.weight(1f).height(136.dp),
-                                    onClick = { previewStyle = priv }
+                // 4. Exclusive Privileges X/15 Header
+                item {
+                    VipSectionHeader(
+                        title = "Exclusive Privileges ${theme.unlockedPrivilegeCount}/15",
+                        goldColor = goldAccent,
+                        borderColor = borderColor
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+
+                // 5. Exclusive Privileges 3x5 Grid (1/15..15/15)
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        VipCatalog.exclusivePrivileges.chunked(3).forEach { rowSpecs ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowSpecs.forEach { spec ->
+                                    val unlocked = selectedLevel >= spec.unlockVipLevel
+                                    VipPrivilegeGridCell(
+                                        spec = spec,
+                                        unlocked = unlocked,
+                                        theme = theme,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { previewPrivilege = spec }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+            }
+
+            // 6. Fixed Bottom Price / Status Bar (100000/30 Day .. Special event)
+            Surface(
+                color = Color(theme.bannerBottomHex).copy(alpha = 0.96f),
+                border = BorderStroke(0.8.dp, goldAccent.copy(alpha = 0.35f)),
+                shadowElevation = 10.dp
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    VipLatticePatternCanvas(
+                        lineColor = accentPrimary.copy(alpha = 0.09f),
+                        modifier = Modifier.matchParentSize()
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.radialGradient(
+                                            listOf(Color(0xFFFFF59D), Color(0xFFF59E0B), Color(0xFFB45309))
+                                        )
+                                    )
+                                    .border(1.dp, Color(0xFFFEF08A), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Stars,
+                                    contentDescription = null,
+                                    tint = Color(0xFF78350F),
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
-                        }
-                    }
-
-                    // Row 2: Wide Royal Entry Announcement (2f) + Exclusive Tiara (1f)
-                    item {
-                        val items = ProfileStoreData.vipStylePrivileges
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            StylePrivilegeCard(
-                                privilege = items[3],
-                                selectedTier = selectedTier,
-                                profile = profile,
-                                frameAssetName = vipFrameItem?.frameAssetName,
-                                frameColors = vipFrameColors,
-                                unlocked = selectedLevel >= items[3].minVipLevel,
-                                tierGradient = tierGradient,
-                                modifier = Modifier.weight(1.9f).height(140.dp),
-                                onClick = { previewStyle = items[3] }
-                            )
-                            StylePrivilegeCard(
-                                privilege = items[4],
-                                selectedTier = selectedTier,
-                                profile = profile,
-                                frameAssetName = vipFrameItem?.frameAssetName,
-                                frameColors = vipFrameColors,
-                                unlocked = selectedLevel >= items[4].minVipLevel,
-                                tierGradient = tierGradient,
-                                modifier = Modifier.weight(1f).height(140.dp),
-                                onClick = { previewStyle = items[4] }
-                            )
-                        }
-                    }
-
-                    // Row 3: Exclusive Taillight (1f) + Exclusive Entry Effect (2f)
-                    item {
-                        val items = ProfileStoreData.vipStylePrivileges
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            StylePrivilegeCard(
-                                privilege = items[5],
-                                selectedTier = selectedTier,
-                                profile = profile,
-                                frameAssetName = vipFrameItem?.frameAssetName,
-                                frameColors = vipFrameColors,
-                                unlocked = selectedLevel >= items[5].minVipLevel,
-                                tierGradient = tierGradient,
-                                modifier = Modifier.weight(1f).height(136.dp),
-                                onClick = { previewStyle = items[5] }
-                            )
-                            StylePrivilegeCard(
-                                privilege = items[6],
-                                selectedTier = selectedTier,
-                                profile = profile,
-                                frameAssetName = vipFrameItem?.frameAssetName,
-                                frameColors = vipFrameColors,
-                                unlocked = selectedLevel >= items[6].minVipLevel,
-                                tierGradient = tierGradient,
-                                modifier = Modifier.weight(1.9f).height(136.dp),
-                                onClick = { previewStyle = items[6] }
-                            )
-                        }
-                    }
-
-                    // Row 4: Profile Background (1.6f) + Exclusive Colorful Nickname (1f)
-                    item {
-                        val items = ProfileStoreData.vipStylePrivileges
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            StylePrivilegeCard(
-                                privilege = items[7],
-                                selectedTier = selectedTier,
-                                profile = profile,
-                                frameAssetName = vipFrameItem?.frameAssetName,
-                                frameColors = vipFrameColors,
-                                unlocked = selectedLevel >= items[7].minVipLevel,
-                                tierGradient = tierGradient,
-                                modifier = Modifier.weight(1.5f).height(140.dp),
-                                onClick = { previewStyle = items[7] }
-                            )
-                            StylePrivilegeCard(
-                                privilege = items[8],
-                                selectedTier = selectedTier,
-                                profile = profile,
-                                frameAssetName = vipFrameItem?.frameAssetName,
-                                frameColors = vipFrameColors,
-                                unlocked = selectedLevel >= items[8].minVipLevel,
-                                tierGradient = tierGradient,
-                                modifier = Modifier.weight(1f).height(140.dp),
-                                onClick = { previewStyle = items[8] }
-                            )
-                        }
-                    }
-
-                    // Row 5: Exclusive Chat Skin (1f) + Exclusive Card Skin (1.8f)
-                    item {
-                        val items = ProfileStoreData.vipStylePrivileges
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            StylePrivilegeCard(
-                                privilege = items[9],
-                                selectedTier = selectedTier,
-                                profile = profile,
-                                frameAssetName = vipFrameItem?.frameAssetName,
-                                frameColors = vipFrameColors,
-                                unlocked = selectedLevel >= items[9].minVipLevel,
-                                tierGradient = tierGradient,
-                                modifier = Modifier.weight(1f).height(140.dp),
-                                onClick = { previewStyle = items[9] }
-                            )
-                            StylePrivilegeCard(
-                                privilege = items[10],
-                                selectedTier = selectedTier,
-                                profile = profile,
-                                frameAssetName = vipFrameItem?.frameAssetName,
-                                frameColors = vipFrameColors,
-                                unlocked = selectedLevel >= items[10].minVipLevel,
-                                tierGradient = tierGradient,
-                                modifier = Modifier.weight(1.8f).height(140.dp),
-                                onClick = { previewStyle = items[10] }
-                            )
-                        }
-                    }
-
-                    // 4. Feature Privilege Header
-                    item {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        NobleSectionTitle(text = "Feature Privilege $unlockedFeaturesCount/18")
-                    }
-
-                    // Daily Noble Allowance Quick Claim Card
-                    item {
-                        val todayKey = remember { FirebaseRoomRepository.currentDayKey() }
-                        val activeHighestTier = ProfileStoreData.vipTiers.firstOrNull { it.level == profile.vipLevel }
-                        val claimedToday = profile.vipLastDailyBonusDay == todayKey
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            color = NobleCardBg,
-                            border = BorderStroke(1.dp, NobleGold.copy(alpha = 0.6f))
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF3A2611)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Rounded.CardGiftcard, contentDescription = null, tint = NobleGold)
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Daily Noble Allowance",
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
-                                    )
-                                    Text(
-                                        text = if (activeHighestTier != null) {
-                                            "Claim +${activeHighestTier.dailyBonusDiamonds} 💎 every day (VIP${activeHighestTier.level})"
-                                        } else {
-                                            "Activate VIP${selectedTier.level} for +${selectedTier.dailyBonusDiamonds} 💎 daily"
-                                        },
-                                        color = NobleTextMuted,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                                if (activeHighestTier != null) {
-                                    Surface(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(50))
-                                            .clickable(enabled = !claimedToday) {
-                                                onClaimDailyBonus(activeHighestTier.dailyBonusDiamonds)
-                                            },
-                                        shape = RoundedCornerShape(50),
-                                        color = if (claimedToday) Color(0xFF2D2218) else NobleGold
-                                    ) {
-                                        Text(
-                                            text = if (claimedToday) "Claimed ✓" else "Claim +${activeHighestTier.dailyBonusDiamonds}",
-                                            color = if (claimedToday) NobleGoldSoftOrMuted() else Color(0xFF3D2608),
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // 18 Feature Privileges 2-column grid
-                    item {
-                        val rows = remember { ProfileStoreData.vipFeaturePrivileges.chunked(2) }
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            rows.forEach { pair ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    pair.forEach { feat ->
-                                        val unlocked = selectedLevel >= feat.minVipLevel
-                                        Surface(
-                                            modifier = Modifier.weight(1f),
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = NobleCardBg,
-                                            border = BorderStroke(
-                                                1.dp,
-                                                if (unlocked) NobleCardBorder else Color(0xFF2C2017)
-                                            )
-                                        ) {
-                                            Column(modifier = Modifier.padding(12.dp)) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Icon(
-                                                        imageVector = if (unlocked) Icons.Rounded.VerifiedUser else Icons.Rounded.Lock,
-                                                        contentDescription = null,
-                                                        tint = if (unlocked) NobleGold else Color(0xFF6E5C49),
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                    Text(
-                                                        text = if (unlocked) "Unlocked" else "VIP${feat.minVipLevel}",
-                                                        color = if (unlocked) NobleGold else Color(0xFF8C7760),
-                                                        fontSize = 10.sp,
-                                                        fontWeight = FontWeight.Bold
-                                                    )
-                                                }
-                                                Spacer(modifier = Modifier.height(8.dp))
-                                                Text(
-                                                    text = feat.title,
-                                                    color = if (unlocked) Color.White else Color.White.copy(alpha = 0.55f),
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 13.sp,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Spacer(modifier = Modifier.height(3.dp))
-                                                Text(
-                                                    text = feat.description,
-                                                    color = NobleTextMuted,
-                                                    fontSize = 11.sp,
-                                                    maxLines = 2,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
-                                    }
-                                    if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    // Birthday Privileges Tab
-                    item {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
-                            color = NobleCardBg,
-                            border = BorderStroke(1.2.dp, NobleGold.copy(alpha = 0.7f))
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(18.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(64.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF3A2510))
-                                        .border(1.5.dp, NobleGold, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Rounded.Cake, contentDescription = null, tint = NobleGold, modifier = Modifier.size(34.dp))
-                                }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
                                 Text(
-                                    text = "VIP${selectedTier.level} Birthday Gift Package",
-                                    color = NobleGoldLight,
-                                    fontSize = 17.sp,
+                                    text = theme.costLabel,
+                                    color = Color(0xFFFACC15),
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
-                                Text(
-                                    text = "Active VIP${selectedTier.level} Nobles receive ${fmtNum(selectedTier.birthdayDiamonds.toLong())} Bonus Diamonds + Exclusive Birthday Crown & Room Celebration Banner during their birthday month!",
-                                    color = Color.White.copy(alpha = 0.82f),
-                                    fontSize = 13.sp,
-                                    textAlign = TextAlign.Center
-                                )
-                                val perks = listOf(
-                                    "🎁 ${fmtNum(selectedTier.birthdayDiamonds.toLong())} Birthday Diamonds Box",
-                                    "👑 Limited Birthday Noble Avatar Frame",
-                                    "🎉 Golden Birthday Entrance Greeting in Rooms"
-                                )
-                                perks.forEach { p ->
-                                    Surface(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = Color(0xFF160E09)
+                                if (activeVip > 0 && selectedLevel < activeVip) {
+                                    Text(
+                                        text = appStr(
+                                            "VIP $activeVip active • Lower tier locked",
+                                            "VIP $activeVip सक्रिय • पुराना स्तर लॉक है"
+                                        ),
+                                        color = Color.White.copy(alpha = 0.65f),
+                                        fontSize = 10.sp
+                                    )
+                                } else if (activeVip == selectedLevel) {
+                                    Text(
+                                        text = appStr(
+                                            "Your Active VIP Tier • Available in Bag",
+                                            "आपका सक्रिय VIP • बैग में उपलब्ध"
+                                        ),
+                                        color = Color(0xFF86EFAC),
+                                        fontSize = 10.sp
+                                    )
+                                } else {
+                                    val needed = (selectedTier.requiredNoblePoints - profile.noblePoints).coerceAtLeast(0L)
+                                    Text(
+                                        text = if (selectedLevel == 7) {
+                                            appStr("Official Top-Up Event Tier", "ऑफिशियल टॉप-अप इवेंट स्तर")
+                                        } else {
+                                            appStr("Need ${formatCompactPts(needed)} more pts", "${formatCompactPts(needed)} पॉइंट्स बाकी")
+                                        },
+                                        color = Color.White.copy(alpha = 0.68f),
+                                        fontSize = 10.sp
+                                    )
+                                }
+                            }
+                        }
+
+                        when {
+                            activeVip == selectedLevel -> {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(goldPillBrush)
+                                        .clickable { onOpenBackpack() }
+                                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = appStr("Open Bag", "बैग खोलें"),
+                                        color = Color(0xFF2B1A04),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                }
+                            }
+                            activeVip > selectedLevel -> {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = Color.White.copy(alpha = 0.08f),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Lock,
+                                            contentDescription = null,
+                                            tint = Color.White.copy(alpha = 0.72f),
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(5.dp))
                                         Text(
-                                            text = p,
-                                            color = Color.White,
-                                            fontSize = 13.sp,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                            text = "VIP $activeVip",
+                                            color = Color.White.copy(alpha = 0.75f),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
                                         )
                                     }
+                                }
+                            }
+                            else -> {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(goldPillBrush)
+                                        .clickable { onOpenWallet() }
+                                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = appStr("Recharge", "रिचार्ज"),
+                                        color = Color(0xFF2B1A04),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
                                 }
                             }
                         }
@@ -664,271 +409,234 @@ fun VipScreen(
                 }
             }
         }
+    }
 
-        // Sticky Bottom Bar (matches Reference Screenshots 1-3: Noble Point + Recharge X more to activate VIP + Recharge button)
-        Surface(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(),
-            color = Color.Transparent
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(Color(0xFF473317), Color(0xFF694D26), Color(0xFF8C6937))
-                        )
-                    )
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
+    // Identification Item Preview Dialog (strictly blocks equipping lower VIP tiers!)
+    val openSlot = previewSlot
+    if (openSlot != null) {
+        val remote = tierAssets.itemForSlot(openSlot)
+        val isActiveTier = activeVip == selectedLevel
+        val isLowerLocked = activeVip > selectedLevel
+        Dialog(onDismissRequest = { previewSlot = null }) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = Color(theme.bgMidHex),
+                border = BorderStroke(1.2.dp, borderColor.copy(alpha = 0.8f))
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Noble Point: ${fmtNum(profile.noblePoints)}",
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = if (isOwned) {
-                            "VIP${selectedTier.level} Active ✓ • ${selectedTier.rankTitle}"
-                        } else {
-                            "Recharge ${fmtNum(remainingToActivate)} more to activate VIP${selectedTier.level}"
-                        },
-                        color = NobleGoldLight.copy(alpha = 0.9f),
-                        fontSize = 12.sp
-                    )
-                }
-
-                if (isOwned) {
-                    val frameEquipped = profile.equippedFrameId == selectedTier.frameItemId
-                    Surface(
-                        modifier = Modifier
-                            .padding(end = 8.dp)
-                            .clip(RoundedCornerShape(50))
-                            .clickable {
-                                onEquipFrame(selectedTier.frameItemId)
-                                Toast.makeText(
-                                    context,
-                                    if (frameEquipped) "Frame removed" else "VIP${selectedTier.level} frame equipped!",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            },
-                        shape = RoundedCornerShape(50),
-                        color = Color(0xFF2B1C0B),
-                        border = BorderStroke(1.dp, NobleGold)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (frameEquipped) "Equipped ✓" else "Equip",
-                            color = NobleGoldLight,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                            text = "VIP$selectedLevel • ${openSlot.title}",
+                            color = goldAccent,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        IconButton(
+                            onClick = { previewSlot = null },
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Close",
+                                tint = Color.White.copy(alpha = 0.8f)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(176.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.Black.copy(alpha = 0.35f))
+                            .border(1.dp, borderColor.copy(alpha = 0.35f), RoundedCornerShape(16.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        VipSlotAssetVisual(
+                            slot = openSlot,
+                            level = selectedLevel,
+                            theme = theme,
+                            remoteItem = remote,
+                            profile = profile,
+                            large = true
                         )
                     }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(goldPillBrush)
-                        .clickable(onClick = onOpenWallet)
-                        .padding(horizontal = 24.dp, vertical = 11.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Recharge",
-                        color = Color(0xFF3A2406),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        text = when {
+                            isActiveTier -> appStr(
+                                "This VIP $selectedLevel item is in your Bag. Open Bag to equip or remove it.",
+                                "यह VIP $selectedLevel आइटम आपके बैग में है। इसे लगाने के लिए बैग खोलें।"
+                            )
+                            isLowerLocked -> appStr(
+                                "You hold VIP $activeVip. Older VIP $selectedLevel items are replaced and cannot be equipped.",
+                                "आपके पास VIP $activeVip है। पुराने VIP $selectedLevel आइटम लॉक हैं और इक्विप नहीं हो सकते।"
+                            )
+                            else -> appStr(
+                                "Unlock VIP $selectedLevel via recharge to automatically add this to your Bag (not sold in Shop).",
+                                "VIP $selectedLevel अनलॉक होते ही यह आइटम सीधे आपके बैग में मिलेगा (शॉप में उपलब्ध नहीं है)।"
+                            )
+                        },
+                        color = Color.White.copy(alpha = 0.82f),
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center
                     )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    when {
+                        isActiveTier -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(50))
+                                    .background(goldPillBrush)
+                                    .clickable {
+                                        previewSlot = null
+                                        onOpenBackpack()
+                                    }
+                                    .padding(vertical = 11.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = appStr("Open Bag to Equip", "बैग में जाकर लगाएं"),
+                                    color = Color(0xFF2B1A04),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                        isLowerLocked -> {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(50),
+                                color = Color.White.copy(alpha = 0.08f)
+                            ) {
+                                Text(
+                                    text = appStr("Lower Tier Disabled (VIP $activeVip)", "VIP $activeVip पर पुराना स्तर बंद है"),
+                                    color = Color.White.copy(alpha = 0.65f),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(vertical = 11.dp)
+                                )
+                            }
+                        }
+                        else -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(50))
+                                    .background(goldPillBrush)
+                                    .clickable {
+                                        previewSlot = null
+                                        onOpenWallet()
+                                    }
+                                    .padding(vertical = 11.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = appStr("Recharge to Unlock VIP $selectedLevel", "VIP $selectedLevel के लिए रिचार्ज करें"),
+                                    color = Color(0xFF2B1A04),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 
-    // Style Preview & Equip Dialog
-    previewStyle?.let { priv ->
-        val styleUnlocked = isOwned && selectedLevel >= priv.minVipLevel
-        val isFrameCard = priv.id == "style_tiara"
-        val isBubbleCard = priv.id == "style_chat_skin"
+    // Privilege detail dialog
+    val openPriv = previewPrivilege
+    if (openPriv != null) {
+        val unlocked = selectedLevel >= openPriv.unlockVipLevel
         AlertDialog(
-            onDismissRequest = { previewStyle = null },
-            containerColor = NobleCardBg,
-            titleContentColor = NobleGoldLight,
-            textContentColor = Color.White,
-            title = { Text(priv.title, fontWeight = FontWeight.ExtraBold) },
+            onDismissRequest = { previewPrivilege = null },
+            containerColor = Color(theme.bgMidHex),
+            titleContentColor = goldAccent,
+            textContentColor = Color.White.copy(alpha = 0.88f),
+            title = {
+                Text(text = openPriv.title, fontWeight = FontWeight.ExtraBold)
+            },
             text = {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    StylePreviewVisual(
-                        priv = priv,
-                        selectedTier = selectedTier,
-                        profile = profile,
-                        frameAssetName = vipFrameItem?.frameAssetName,
-                        frameColors = vipFrameColors,
-                        tierGradient = tierGradient
-                    )
-                    Text(priv.subtitle, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, textAlign = TextAlign.Center)
-                    Text(
-                        text = if (styleUnlocked) {
-                            "Unlocked with VIP${selectedTier.level}!"
-                        } else if (!isOwned) {
-                            "Recharge ${fmtNum(remainingToActivate)} more Noble Points to unlock VIP${selectedTier.level}"
-                        } else {
-                            "Available at VIP${priv.minVipLevel} & above"
-                        },
-                        color = NobleGold,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                Text(
+                    text = if (unlocked) {
+                        appStr(
+                            "Included in VIP $selectedLevel (unlocked at VIP ${openPriv.unlockVipLevel}).",
+                            "VIP $selectedLevel में शामिल है (VIP ${openPriv.unlockVipLevel} से अनलॉक)।"
+                        )
+                    } else {
+                        appStr(
+                            "Unlocks at VIP ${openPriv.unlockVipLevel} and above.",
+                            "VIP ${openPriv.unlockVipLevel} और उससे ऊपर के स्तर पर अनलॉक होता है।"
+                        )
+                    }
+                )
             },
             confirmButton = {
-                when {
-                    styleUnlocked && isFrameCard -> {
-                        Button(
-                            onClick = {
-                                onEquipFrame(selectedTier.frameItemId)
-                                previewStyle = null
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = NobleGold, contentColor = Color(0xFF3A2406))
-                        ) {
-                            Text(
-                                if (profile.equippedFrameId == selectedTier.frameItemId) "Remove Tiara" else "Equip Tiara",
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                    styleUnlocked && isBubbleCard -> {
-                        Button(
-                            onClick = {
-                                onEquipBubble(selectedTier.bubbleItemId)
-                                previewStyle = null
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = NobleGold, contentColor = Color(0xFF3A2406))
-                        ) {
-                            Text(
-                                if (profile.equippedBubbleId == selectedTier.bubbleItemId) "Remove Chat Skin" else "Equip Chat Skin",
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                    !isOwned -> {
-                        Button(
-                            onClick = {
-                                previewStyle = null
-                                onOpenWallet()
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = NobleGold, contentColor = Color(0xFF3A2406))
-                        ) {
-                            Text("Recharge", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    else -> {
-                        TextButton(onClick = { previewStyle = null }) {
-                            Text("Close", color = NobleGold)
-                        }
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { previewStyle = null }) {
-                    Text("Close", color = NobleTextMuted)
+                TextButton(onClick = { previewPrivilege = null }) {
+                    Text("OK", color = goldAccent, fontWeight = FontWeight.Bold)
                 }
             }
         )
     }
 
-    // Hexagon Settings Dialog
-    if (showSettingsDialog) {
-        AlertDialog(
-            onDismissRequest = { showSettingsDialog = false },
-            containerColor = NobleCardBg,
-            titleContentColor = NobleGoldLight,
-            textContentColor = Color.White,
-            title = { Text("Noble Privilege Settings", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Hide Noble Badge in Rooms", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("Mystery visit without displaying VIP badge", color = NobleTextMuted, fontSize = 11.sp)
-                        }
-                        Switch(
-                            checked = profile.vipHideBadge,
-                            onCheckedChange = { onUpdateVipSettings(it, null) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = NobleBgTop, checkedTrackColor = NobleGold)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Royal Entry Announcement", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("Show Noble banner when entering live rooms", color = NobleTextMuted, fontSize = 11.sp)
-                        }
-                        Switch(
-                            checked = profile.vipShowEntryAnnouncement,
-                            onCheckedChange = { onUpdateVipSettings(null, it) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = NobleBgTop, checkedTrackColor = NobleGold)
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showSettingsDialog = false }) {
-                    Text("Done", color = NobleGold, fontWeight = FontWeight.Bold)
-                }
-            }
-        )
-    }
-
-    // Help (?) Rules Dialog
+    // Rules + VIP Badge / Entry Settings Help Dialog
     if (showHelpDialog) {
         AlertDialog(
             onDismissRequest = { showHelpDialog = false },
-            containerColor = NobleCardBg,
-            titleContentColor = NobleGoldLight,
-            textContentColor = Color.White,
-            title = { Text("How Noble VIP Works", fontWeight = FontWeight.ExtraBold) },
+            containerColor = Color(theme.bgMidHex),
+            titleContentColor = goldAccent,
+            textContentColor = Color.White.copy(alpha = 0.88f),
+            title = {
+                Text(appStr("Privileges VIP Guide", "VIP नियम व सेटिंग्स"), fontWeight = FontWeight.ExtraBold)
+            },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "• Every 1 Diamond recharged gives ${ProfileStoreData.NOBLE_POINTS_PER_DIAMOND} Noble Points.",
-                        color = NobleGoldLight,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
+                        text = appStr(
+                            "1. VIP items (Title, Avatar Frame, Chat Bubble, Entry Show, Gift Animation, Profile Card) are exclusive rewards shown only in your Bag—never sold in Shop.\n" +
+                                "2. Only your current active VIP tier's items are kept and equippable in Bag (lower tiers cannot be equipped once upgraded).\n" +
+                                "3. Unlock thresholds: VIP1 (100K), VIP2 (400K), VIP3 (800K), VIP4 (2.8M), VIP5 (6M), VIP6 (10M), VIP7 (Special Event).",
+                            "1. सभी 6 VIP आइटम केवल आपके बैग में मिलते हैं (शॉप में नहीं बिकते)।\n" +
+                                "2. जिस VIP स्तर पर आप हैं (जैसे VIP7), केवल उसी के आइटम बैग में दिखेंगे और इक्विप होंगे; पुराने VIP स्तर लॉक रहते हैं।\n" +
+                                "3. VIP1 (100K), VIP2 (400K), VIP3 (800K), VIP4 (2.8M), VIP5 (6M), VIP6 (10M), VIP7 (Special Event)।"
+                        ),
+                        fontSize = 12.sp
                     )
-                    Text(
-                        "• Noble VIP activates automatically based on your cumulative Noble Points (no extra Diamond fee):",
-                        fontSize = 12.sp,
-                        color = Color.White.copy(alpha = 0.85f)
-                    )
-                    ProfileStoreData.vipTiers.forEach { t ->
+                    if (activeVip > 0) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("VIP${t.level} (${t.rankTitle})", color = NobleGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Text("${fmtNum(t.requiredNoblePoints)} NP", color = Color.White, fontSize = 12.sp)
+                            Text(
+                                text = appStr("Hide VIP badge in rooms", "रूम में VIP बैज छिपाएं"),
+                                fontSize = 12.sp,
+                                color = Color.White
+                            )
+                            Switch(
+                                checked = profile.vipHideBadge,
+                                onCheckedChange = { onUpdateVipSettings(it, null) },
+                                colors = SwitchDefaults.colors(checkedTrackColor = accentPrimary)
+                            )
                         }
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showHelpDialog = false }) {
-                    Text("Got it", color = NobleGold, fontWeight = FontWeight.Bold)
+                    Text("Close", color = goldAccent, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -936,486 +644,688 @@ fun VipScreen(
 }
 
 @Composable
-private fun NobleGoldSoftOrMuted(): Color = NobleTextMuted
-
-@Composable
-private fun NoblePedestalHeroStage(
-    profile: UserProfile,
-    tier: VipTier,
-    isOwned: Boolean,
-    displayProgress: Long,
-    progressFrac: Float,
-    frameAssetName: String?,
-    frameColors: List<Color>?,
-    goldBrush: Brush
+private fun VipHeroStageBanner(
+    theme: VipVisualTheme,
+    activeVip: Int,
+    selectedLevel: Int,
+    onSelectLevel: (Int) -> Unit,
+    onBack: () -> Unit,
+    onOpenHelp: () -> Unit
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, Color(0xFF3E2D1D))
+    val bannerTop = Color(theme.bannerTopHex)
+    val bannerBottom = Color(theme.bannerBottomHex)
+    val primary = Color(theme.primaryHex)
+    val secondary = Color(theme.secondaryHex)
+    val border = Color(theme.borderHex)
+    val gold = Color(theme.goldAccentHex)
+
+    val rowState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(selectedLevel) {
+        scope.launch {
+            rowState.animateScrollToItem((selectedLevel - 1).coerceIn(0, 6))
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    listOf(bannerTop, bannerBottom, Color(theme.bgTopHex))
+                )
+            )
     ) {
-        Row(
+        // Palace spotlight & architectural rays behind central VIP crest
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val cx = size.width / 2f
+            val cy = size.height * 0.42f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        primary.copy(alpha = 0.42f),
+                        secondary.copy(alpha = 0.16f),
+                        Color.Transparent
+                    ),
+                    center = Offset(cx, cy),
+                    radius = size.width * 0.56f
+                ),
+                center = Offset(cx, cy),
+                radius = size.width * 0.56f
+            )
+            // Grand palace archway lines
+            drawCircle(
+                color = gold.copy(alpha = 0.16f),
+                radius = size.width * 0.36f,
+                center = Offset(cx, cy),
+                style = Stroke(width = 2.dp.toPx())
+            )
+            drawCircle(
+                color = primary.copy(alpha = 0.22f),
+                radius = size.width * 0.28f,
+                center = Offset(cx, cy),
+                style = Stroke(width = 1.dp.toPx())
+            )
+            // Curved horizontal tier arc
+            val arcY = size.height * 0.72f
+            val path = Path().apply {
+                moveTo(0f, arcY + 12.dp.toPx())
+                quadraticTo(cx, arcY - 22.dp.toPx(), size.width, arcY + 12.dp.toPx())
+            }
+            drawPath(
+                path = path,
+                brush = Brush.horizontalGradient(
+                    listOf(Color.Transparent, gold.copy(alpha = 0.7f), Color.Transparent)
+                ),
+                style = Stroke(width = 1.6.dp.toPx())
+            )
+        }
+
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(Color(0xFF140E0A), Color(0xFF1B1926), Color(0xFF232638))
-                    )
-                )
-                .padding(horizontal = 16.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .statusBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Left User & Noble Point Info
-            Column(modifier = Modifier.weight(1.1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF2A1D13))
-                            .border(1.dp, NobleGold, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (profile.avatarUrl.isNotBlank()) {
-                            AsyncImage(
-                                model = profile.avatarUrl,
-                                contentDescription = profile.name,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
+            // Top bar: <   Privileges VIP   ?
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Text(
+                    text = "Privileges VIP",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onOpenHelp) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                        contentDescription = "VIP Help",
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // Central Ornate Shield + Wings Emblem for VIP1..VIP7
+            Box(
+                modifier = Modifier
+                    .size(width = 210.dp, height = 104.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    // Left & Right stylized metallic wings
+                    listOf(-1f, 1f).forEach { dir ->
+                        val wingPath = Path().apply {
+                            moveTo(cx + dir * 32.dp.toPx(), cy + 6.dp.toPx())
+                            cubicTo(
+                                cx + dir * 74.dp.toPx(), cy - 42.dp.toPx(),
+                                cx + dir * 102.dp.toPx(), cy - 16.dp.toPx(),
+                                cx + dir * 92.dp.toPx(), cy + 12.dp.toPx()
                             )
-                        } else {
-                            Text(
-                                text = profile.name.take(1).uppercase(),
-                                color = NobleGold,
-                                fontWeight = FontWeight.Bold
+                            cubicTo(
+                                cx + dir * 76.dp.toPx(), cy + 28.dp.toPx(),
+                                cx + dir * 48.dp.toPx(), cy + 24.dp.toPx(),
+                                cx + dir * 24.dp.toPx(), cy + 20.dp.toPx()
                             )
+                            close()
                         }
+                        drawPath(
+                            path = wingPath,
+                            brush = Brush.linearGradient(listOf(gold, primary, secondary))
+                        )
+                        drawPath(
+                            path = wingPath,
+                            color = Color.White.copy(alpha = 0.45f),
+                            style = Stroke(width = 1.dp.toPx())
+                        )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("👑", fontSize = 11.sp)
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text(
-                                text = profile.name.ifBlank { "Ora User" },
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = Color(0xFF2E2721),
-                            border = BorderStroke(0.7.dp, NobleGold.copy(alpha = 0.5f))
-                        ) {
-                            Text(
-                                text = if (profile.vipLevel > 0) "VIP ${profile.vipLevel}" else "Lv.${profile.level}",
-                                color = NobleGoldLight,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
-                            )
-                        }
+                    // Diamond shield crest behind VIP pill
+                    val shield = Path().apply {
+                        moveTo(cx, 6.dp.toPx())
+                        lineTo(cx + 42.dp.toPx(), cy - 8.dp.toPx())
+                        lineTo(cx + 26.dp.toPx(), cy + 38.dp.toPx())
+                        lineTo(cx, size.height - 6.dp.toPx())
+                        lineTo(cx - 26.dp.toPx(), cy + 38.dp.toPx())
+                        lineTo(cx - 42.dp.toPx(), cy - 8.dp.toPx())
+                        close()
                     }
+                    drawPath(
+                        path = shield,
+                        brush = Brush.verticalGradient(listOf(primary, bannerBottom, secondary))
+                    )
+                    drawPath(
+                        path = shield,
+                        color = gold,
+                        style = Stroke(width = 1.8.dp.toPx())
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Text(
-                    text = "VIP${tier.level}",
-                    color = NobleGoldLight,
-                    fontSize = 34.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontFamily = FontFamily.Serif
-                )
-                Text(
-                    text = tier.rankTitle,
-                    color = NobleGold,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                LinearProgressIndicator(
-                    progress = { progressFrac },
-                    color = NobleGold,
-                    trackColor = Color(0xFF332D2B),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(50))
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "${fmtNum(displayProgress)}/${fmtNum(tier.requiredNoblePoints)}",
-                    color = Color.White.copy(alpha = 0.85f),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (isOwned) Color.Transparent else Color(0xFF1D1714),
-                    border = if (isOwned) null else BorderStroke(1.dp, Color(0xFF5C4D40))
-                ) {
-                    Box(
-                        modifier = if (isOwned) {
-                            Modifier.background(goldBrush, RoundedCornerShape(50))
-                        } else {
-                            Modifier
-                        }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "♛",
+                        color = gold,
+                        fontSize = 18.sp
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = bannerBottom.copy(alpha = 0.85f),
+                        border = BorderStroke(1.2.dp, gold)
                     ) {
                         Text(
-                            text = if (isOwned) "Activated ✓" else "Not Activated",
-                            color = if (isOwned) Color(0xFF3A2406) else Color(0xFFCBBBA9),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                            text = "VIP$selectedLevel",
+                            color = Color.White,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Black,
+                            fontStyle = FontStyle.Italic,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 3.dp)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Right Metallic Pedestal & VIP Frame Crest
-            Column(
-                modifier = Modifier.weight(0.9f),
-                horizontalAlignment = Alignment.CenterHorizontally
+            // Horizontal Selectable VIP1..VIP7 Node Row sitting along the curved track
+            LazyRow(
+                state = rowState,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(26.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier.size(118.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AvatarWithFrame(
-                        name = profile.name.ifBlank { "VIP" },
-                        avatarIndex = profile.avatarIndex,
-                        svgaSource = frameAssetName,
-                        size = 96.dp,
-                        frameColors = frameColors,
-                        avatarUrl = profile.avatarUrl
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = Color(0xFF28190A),
-                        border = BorderStroke(1.dp, NobleGold),
-                        modifier = Modifier.align(Alignment.BottomCenter)
+                itemsIndexed(VipCatalog.tierThemes) { _, t ->
+                    val selected = t.level == selectedLevel
+                    val owned = activeVip == t.level
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onSelectLevel(t.level) }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
+                        if (selected) {
+                            Text(
+                                text = "▾",
+                                color = gold,
+                                fontSize = 14.sp,
+                                lineHeight = 14.sp
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(gold.copy(alpha = 0.72f))
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "VIP${tier.level}",
-                            color = NobleGoldLight,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                            text = "VIP${t.level}",
+                            color = if (selected) Color.White else gold.copy(alpha = 0.65f),
+                            fontSize = if (selected) 16.sp else 13.sp,
+                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            fontStyle = FontStyle.Italic
+                        )
+                        if (owned) {
+                            Text(
+                                text = "ACTIVE",
+                                color = Color(0xFF86EFAC),
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Ornate V-shaped Metallic Divider + Crest Animal Badge sitting on top of Identification section
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(62.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cx = size.width / 2f
+                    val ridge = Path().apply {
+                        moveTo(0f, size.height * 0.45f)
+                        lineTo(cx - 56.dp.toPx(), size.height * 0.45f)
+                        lineTo(cx, size.height * 0.85f)
+                        lineTo(cx + 56.dp.toPx(), size.height * 0.45f)
+                        lineTo(size.width, size.height * 0.45f)
+                    }
+                    drawPath(
+                        path = ridge,
+                        brush = Brush.horizontalGradient(listOf(primary, gold, primary)),
+                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color(theme.badgeBgHex),
+                    border = BorderStroke(1.4.dp, gold)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(text = "♛", color = gold, fontSize = 13.sp)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "${theme.crestAnimalName} • VIP$selectedLevel",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.height(6.dp))
-                // Metallic Champagne Pedestal Base
-                Box(
-                    modifier = Modifier
-                        .width(126.dp)
-                        .height(14.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xFF5A4322), Color(0xFFE7CE9B), Color(0xFF5A4322))
-                            )
-                        )
-                        .border(0.8.dp, Color(0xFFFDF0B3), RoundedCornerShape(50))
-                )
-                Box(
-                    modifier = Modifier
-                        .width(106.dp)
-                        .height(8.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xFF241B10), Color(0xFF9E7B42), Color(0xFF241B10))
-                            ),
-                            RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)
-                        )
-                )
             }
         }
     }
 }
 
 @Composable
-private fun NobleSectionTitle(text: String) {
+private fun VipSectionHeader(
+    title: String,
+    goldColor: Color,
+    borderColor: Color
+) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = NobleGold, modifier = Modifier.size(16.dp))
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = text,
-            color = NobleGoldLight,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = NobleGold, modifier = Modifier.size(16.dp))
+        Text(text = "♛", color = goldColor, fontSize = 15.sp)
+        Spacer(modifier = Modifier.width(10.dp))
+        Box(
+            modifier = Modifier
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color.Transparent, borderColor.copy(alpha = 0.25f), Color.Transparent)
+                    ),
+                    RoundedCornerShape(50)
+                )
+                .padding(horizontal = 14.dp, vertical = 4.dp)
+        ) {
+            Text(
+                text = title,
+                color = goldColor,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.3.sp
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(text = "♛", color = goldColor, fontSize = 15.sp)
     }
 }
 
 @Composable
-private fun StylePrivilegeCard(
-    privilege: VipStylePrivilege,
-    selectedTier: VipTier,
+private fun VipIdentificationCard(
+    slot: VipAssetSlot,
+    level: Int,
+    theme: VipVisualTheme,
+    remoteItem: R2CatalogItem?,
     profile: UserProfile,
-    frameAssetName: String?,
-    frameColors: List<Color>?,
-    unlocked: Boolean,
-    tierGradient: Brush,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Surface(
+    Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, if (unlocked) NobleCardBorder else Color(0xFF2E2218))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(listOf(Color(0xFF2C1E14), Color(0xFF17100B)))
-                )
-                .padding(8.dp)
+                .fillMaxWidth()
+                .height(74.dp),
+            contentAlignment = Alignment.Center
         ) {
-            // Subtle watermark
-            Text(
-                text = "VIP",
-                color = Color.White.copy(alpha = 0.04f),
-                fontSize = 26.sp,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.align(Alignment.TopStart)
+            VipSlotAssetVisual(
+                slot = slot,
+                level = level,
+                theme = theme,
+                remoteItem = remoteItem,
+                profile = profile,
+                large = false
             )
-            if (!unlocked) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Color.Black.copy(alpha = 0.65f),
-                    modifier = Modifier.align(Alignment.TopEnd)
-                ) {
-                    Text(
-                        text = "VIP${privilege.minVipLevel}",
-                        color = NobleGold,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = slot.title,
+            color = Color.White.copy(alpha = 0.90f),
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun VipSlotAssetVisual(
+    slot: VipAssetSlot,
+    level: Int,
+    theme: VipVisualTheme,
+    remoteItem: R2CatalogItem?,
+    profile: UserProfile,
+    large: Boolean
+) {
+    val context = LocalContext.current
+    val remoteUrl = remoteItem?.url?.trim().orEmpty()
+    val primary = Color(theme.primaryHex)
+    val secondary = Color(theme.secondaryHex)
+    val gold = Color(theme.goldAccentHex)
+
+    if (remoteUrl.startsWith("http", ignoreCase = true)) {
+        val isMp4 = remoteUrl.endsWith(".mp4", true) || remoteUrl.endsWith(".webm", true)
+        val isSvga = remoteUrl.endsWith(".svga", true)
+        when {
+            slot == VipAssetSlot.AVATAR_FRAME -> {
+                AvatarWithFrame(
+                    name = profile.name.ifBlank { "VIP" },
+                    avatarIndex = profile.avatarIndex,
+                    svgaSource = remoteUrl,
+                    size = if (large) 120.dp else 66.dp,
+                    frameColors = listOf(primary, secondary),
+                    avatarUrl = profile.avatarUrl
+                )
+            }
+            isMp4 && large -> {
+                Mp4GiftTexturePlayer(
+                    mp4Source = remoteUrl,
+                    fallbackEmoji = "👑",
+                    modifier = Modifier.fillMaxSize(),
+                    onFinished = {}
+                )
+            }
+            isSvga -> {
+                if (large) {
+                    SvgaFrameView(
+                        svgaSource = remoteUrl,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    SvgaStaticIcon(
+                        svgaSource = remoteUrl,
+                        fallbackEmoji = "👑",
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
             }
+            else -> {
+                AsyncImage(
+                    model = remoteUrl,
+                    imageLoader = AuraFrameImageLoader.get(context),
+                    contentDescription = slot.title,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(if (large) 10.dp else 2.dp)
+                )
+            }
+        }
+        return
+    }
 
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+    // Crisp fallback visuals matching the 6 VIP slots when R2 subfolder doesn't have a file uploaded yet
+    when (slot) {
+        VipAssetSlot.VIP_TITLE -> {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = Color(theme.badgeBgHex),
+                border = BorderStroke(if (large) 1.8.dp else 1.2.dp, gold)
             ) {
                 Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
+                        .background(Brush.horizontalGradient(listOf(secondary, primary, secondary)))
+                        .padding(
+                            horizontal = if (large) 26.dp else 14.dp,
+                            vertical = if (large) 9.dp else 4.dp
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
-                    StylePreviewVisual(
-                        priv = privilege,
-                        selectedTier = selectedTier,
-                        profile = profile,
-                        frameAssetName = frameAssetName,
-                        frameColors = frameColors,
-                        tierGradient = tierGradient
+                    Text(
+                        text = "VIP$level",
+                        color = Color.White,
+                        fontSize = if (large) 20.sp else 12.sp,
+                        fontWeight = FontWeight.Black,
+                        fontStyle = FontStyle.Italic
                     )
                 }
+            }
+        }
+        VipAssetSlot.AVATAR_FRAME -> {
+            AvatarWithFrame(
+                name = profile.name.ifBlank { "VIP" },
+                avatarIndex = profile.avatarIndex,
+                svgaSource = VipCatalog.frameUrlForLevel(level),
+                size = if (large) 122.dp else 66.dp,
+                frameColors = listOf(primary, secondary),
+                avatarUrl = profile.avatarUrl
+            )
+        }
+        VipAssetSlot.CHAT_BUBBLE -> {
+            Box(
+                modifier = Modifier
+                    .size(width = if (large) 170.dp else 78.dp, height = if (large) 78.dp else 44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Brush.verticalGradient(listOf(primary.copy(alpha = 0.72f), secondary.copy(alpha = 0.90f))))
+                    .border(1.4.dp, gold, RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
-                    text = privilege.title,
-                    color = if (unlocked) Color(0xFFE7D7C1) else Color.White.copy(alpha = 0.5f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 2,
-                    lineHeight = 13.sp,
-                    textAlign = TextAlign.Center,
-                    overflow = TextOverflow.Ellipsis
+                    text = "VIP$level",
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = if (large) 15.sp else 10.sp,
+                    fontWeight = FontWeight.Bold
                 )
+            }
+        }
+        VipAssetSlot.ENTRY_SHOW -> {
+            Row(
+                modifier = Modifier
+                    .size(width = if (large) 210.dp else 88.dp, height = if (large) 50.dp else 28.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Brush.horizontalGradient(listOf(secondary, primary, Color.Transparent)))
+                    .border(1.dp, gold, RoundedCornerShape(50))
+                    .padding(horizontal = if (large) 14.dp else 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = "♛", color = gold, fontSize = if (large) 15.sp else 10.sp)
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = if (large) "VIP$level Entry Show" else "Entry",
+                    color = Color.White,
+                    fontSize = if (large) 12.sp else 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
+        }
+        VipAssetSlot.GIFT_ANIMATION -> {
+            Row(
+                modifier = Modifier
+                    .size(width = if (large) 210.dp else 88.dp, height = if (large) 56.dp else 32.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Brush.horizontalGradient(listOf(primary, secondary.copy(alpha = 0.85f))))
+                    .border(1.2.dp, gold, RoundedCornerShape(50))
+                    .padding(horizontal = if (large) 10.dp else 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(if (large) 36.dp else 22.dp)
+                        .clip(CircleShape)
+                        .background(Color(theme.badgeBgHex))
+                        .border(1.dp, gold, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(text = "🎁", fontSize = if (large) 16.sp else 11.sp)
+                }
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = if (large) "VIP$level Gift Anim" else "Gift",
+                    color = Color.White,
+                    fontSize = if (large) 12.sp else 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
+        }
+        VipAssetSlot.PROFILE_CARD -> {
+            Box(
+                modifier = Modifier
+                    .size(width = if (large) 140.dp else 56.dp, height = if (large) 145.dp else 62.dp)
+                    .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = 6.dp, bottomEnd = 6.dp))
+                    .background(Brush.verticalGradient(listOf(Color(theme.bannerTopHex), Color(theme.bgBottomHex))))
+                    .border(1.4.dp, gold, RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = 6.dp, bottomEnd = 6.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(text = "♛", color = gold, fontSize = if (large) 20.sp else 12.sp)
+                    Text(
+                        text = "VIP$level",
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontSize = if (large) 13.sp else 9.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun StylePreviewVisual(
-    priv: VipStylePrivilege,
-    selectedTier: VipTier,
-    profile: UserProfile,
-    frameAssetName: String?,
-    frameColors: List<Color>?,
-    tierGradient: Brush
+private fun VipPrivilegeGridCell(
+    spec: VipPrivilegeSpec,
+    unlocked: Boolean,
+    theme: VipVisualTheme,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
 ) {
-    when (priv.id) {
-        "style_car" -> {
-            Box(
-                modifier = Modifier
-                    .size(58.dp)
-                    .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(NobleGold.copy(alpha = 0.35f), Color.Transparent))),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.DirectionsCar, contentDescription = null, tint = NobleGoldLight, modifier = Modifier.size(40.dp))
-            }
-        }
-        "style_identity" -> {
-            Box(
-                modifier = Modifier
-                    .size(58.dp)
-                    .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(Color(selectedTier.primaryColorHex).copy(alpha = 0.35f), Color.Transparent)))
-                    .border(1.5.dp, NobleGold, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Rounded.Shield, contentDescription = null, tint = NobleGold, modifier = Modifier.size(26.dp))
-                    Text("VIP${selectedTier.level}", color = NobleGoldLight, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
-                }
-            }
-        }
-        "style_nameplate" -> {
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = Color(0xFF1F2937),
-                border = BorderStroke(1.2.dp, NobleGold)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    Text("VIP ${selectedTier.level}", color = NobleGoldLight, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, tint = NobleGold, modifier = Modifier.size(13.dp))
-                }
-            }
-        }
-        "style_royal_entry" -> {
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-                shape = RoundedCornerShape(50),
-                color = Color.Transparent,
-                border = BorderStroke(1.3.dp, NobleGold)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .background(Brush.horizontalGradient(listOf(Color(0xFF581C87), Color(0xFF9333EA), Color(0xFF6B21A8))))
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Text("👑 VIP${selectedTier.level} Royal Entry", color = NobleGoldLight, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-                }
-            }
-        }
-        "style_tiara" -> {
-            AvatarWithFrame(
-                name = profile.name.ifBlank { "VIP" },
-                avatarIndex = profile.avatarIndex,
-                svgaSource = frameAssetName,
-                size = 66.dp,
-                frameColors = frameColors,
-                avatarUrl = profile.avatarUrl
-            )
-        }
-        "style_taillight" -> {
-            Text(
-                text = "Tail Light 🪽",
-                color = NobleGoldLight,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        "style_entry_effect" -> {
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-                shape = RoundedCornerShape(50),
-                color = Color.Transparent,
-                border = BorderStroke(1.2.dp, Color(0xFF93C5FD))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .background(Brush.horizontalGradient(listOf(Color(0xFF334155), Color(0xFF60A5FA).copy(alpha = 0.7f), Color(0xFF334155))))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("🛡️ VIP${selectedTier.level}", color = NobleGoldLight, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                    Text("Enters Room ✨", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-        "style_profile_bg" -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.8f)
-                    .height(64.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        Brush.verticalGradient(listOf(Color(0xFF1E3A8A), Color(0xFF0F172A)))
-                    )
-                    .border(1.dp, Color(0xFF38BDF8), RoundedCornerShape(10.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("🌌 Royal Theme", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-        "style_colorful_nick" -> {
-            Text(
-                text = profile.name.ifBlank { "Ora King" }.take(10),
-                color = NobleGold,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-        }
-        "style_chat_skin" -> {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF1E293B),
-                border = BorderStroke(1.2.dp, NobleGold)
-            ) {
-                Text(
-                    text = "VIP${selectedTier.level} 👑",
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+    val gold = Color(theme.goldAccentHex)
+    val iconVec = privilegeIconFor(spec.iconKey)
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 2.dp, vertical = 4.dp)
+            .alpha(if (unlocked) 1f else 0.72f),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(
+                    if (unlocked) {
+                        Color(theme.badgeBgHex).copy(alpha = 0.92f)
+                    } else {
+                        Color.White.copy(alpha = 0.06f)
+                    }
                 )
-            }
+                .border(
+                    width = if (unlocked) 2.2.dp else 1.8.dp,
+                    color = if (unlocked) Color(0xFFFACC15) else Color(0xFFA1A1AA).copy(alpha = 0.65f),
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = iconVec,
+                contentDescription = spec.title,
+                tint = if (unlocked) gold else Color(0xFFD4D4D8).copy(alpha = 0.72f),
+                modifier = Modifier.size(30.dp)
+            )
         }
-        "style_card_skin" -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.82f)
-                    .height(64.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        Brush.verticalGradient(listOf(Color(0xFFE0F2FE), Color(0xFFBAE6FD)))
-                    )
-                    .border(1.5.dp, Color(0xFF38BDF8), RoundedCornerShape(10.dp)),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                Text("👑 VIP${selectedTier.level} Card", color = Color(0xFF0F172A), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 6.dp))
+        Spacer(modifier = Modifier.height(7.dp))
+        Text(
+            text = spec.title,
+            color = if (unlocked) Color.White else Color.White.copy(alpha = 0.72f),
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            fontWeight = if (unlocked) FontWeight.Medium else FontWeight.Normal,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+private fun privilegeIconFor(key: String): ImageVector = when (key) {
+    "priority" -> Icons.Rounded.FeaturedPlayList
+    "gift" -> Icons.Rounded.CardGiftcard
+    "emoji" -> Icons.Rounded.Mood
+    "cake" -> Icons.Rounded.Cake
+    "family" -> Icons.Rounded.Groups
+    "discount" -> Icons.Rounded.LocalOffer
+    "contact_block" -> Icons.Rounded.NoAccounts
+    "incognito" -> Icons.Rounded.VisibilityOff
+    "vehicle" -> Icons.Rounded.DirectionsCar
+    "shield_ban" -> Icons.Rounded.Shield
+    "shield_kick" -> Icons.Rounded.Security
+    "nickname" -> Icons.Rounded.Badge
+    "floating" -> Icons.Rounded.Slideshow
+    "stranger_halo" -> Icons.Rounded.PersonOff
+    "announce" -> Icons.Rounded.Campaign
+    else -> Icons.Rounded.AutoAwesome
+}
+
+@Composable
+private fun VipLatticePatternCanvas(
+    lineColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val step = 28.dp.toPx()
+        val half = step / 2f
+        var y = 0f
+        while (y < size.height + step) {
+            var x = 0f
+            while (x < size.width + step) {
+                drawCircle(
+                    color = lineColor,
+                    radius = half * 0.48f,
+                    center = Offset(x, y),
+                    style = Stroke(width = 0.8.dp.toPx())
+                )
+                x += step
             }
-        }
-        else -> {
-            Icon(Icons.Rounded.Star, contentDescription = null, tint = NobleGold, modifier = Modifier.size(32.dp))
+            y += step
         }
     }
+}
+
+private fun formatCompactPts(pts: Long): String = when {
+    pts >= 1_000_000L -> String.format(java.util.Locale.US, "%.1fM", pts / 1_000_000f)
+    pts >= 1_000L -> String.format(java.util.Locale.US, "%.0fK", pts / 1_000f)
+    else -> pts.toString()
 }

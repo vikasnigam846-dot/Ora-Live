@@ -538,7 +538,19 @@ fun UserProfileScreen(
                 }
             }
 
-            // 2. Curved Overlapping Dark-Gold Profile Sheet
+            // 2. Curved Overlapping Dark-Gold Profile Sheet (with VIP Profile Card skin if equipped)
+            val profileCardUrl = wallData?.equippedProfileCardUrl?.trim().orEmpty()
+                .ifBlank {
+                    val cardId = wallData?.equippedProfileCardId
+                    val vipLv = com.oralive.ora_live.data.VipCatalog.vipLevelForId(cardId)
+                    if (vipLv != null) com.oralive.ora_live.data.VipCatalog.profileCardUrlForLevel(vipLv).orEmpty() else ""
+                }
+            val vipTitleUrl = wallData?.equippedVipTitleUrl?.trim().orEmpty()
+                .ifBlank {
+                    val titleId = wallData?.equippedVipTitleId
+                    val vipLv = com.oralive.ora_live.data.VipCatalog.vipLevelForId(titleId)
+                    if (vipLv != null) com.oralive.ora_live.data.VipCatalog.vipTitleUrlForLevel(vipLv).orEmpty() else ""
+                }
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -547,17 +559,31 @@ fun UserProfileScreen(
                 color = WallOliveMid,
                 border = BorderStroke(1.dp, WallGold.copy(alpha = 0.45f))
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(WallOliveTop, WallOliveMid, WallOliveBottom)
-                            )
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    if (profileCardUrl.startsWith("http", ignoreCase = true)) {
+                        AsyncImage(
+                            model = profileCardUrl,
+                            contentDescription = "VIP Profile Card",
+                            contentScale = ContentScale.Crop,
+                            alpha = 0.28f,
+                            modifier = Modifier.matchParentSize()
                         )
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    if (profileCardUrl.isNotBlank()) {
+                                        listOf(WallOliveTop.copy(alpha = 0.72f), WallOliveMid.copy(alpha = 0.85f), WallOliveBottom.copy(alpha = 0.94f))
+                                    } else {
+                                        listOf(WallOliveTop, WallOliveMid, WallOliveBottom)
+                                    }
+                                )
+                            )
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                     // Centered Avatar with Frame
                     AvatarWithFrame(
                         name = displayName,
@@ -598,18 +624,27 @@ fun UserProfileScreen(
                         )
                         if (displayVipLevel > 0) {
                             Spacer(modifier = Modifier.width(6.dp))
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = Color(0xFFF59E0B).copy(alpha = 0.22f),
-                                border = BorderStroke(0.8.dp, WallBrightGold)
-                            ) {
-                                Text(
-                                    text = "VIP$displayVipLevel",
-                                    color = WallBrightGold,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            if (vipTitleUrl.startsWith("http", ignoreCase = true)) {
+                                AsyncImage(
+                                    model = vipTitleUrl,
+                                    contentDescription = "VIP$displayVipLevel",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.height(22.dp)
                                 )
+                            } else {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = Color(0xFFF59E0B).copy(alpha = 0.22f),
+                                    border = BorderStroke(0.8.dp, WallBrightGold)
+                                ) {
+                                    Text(
+                                        text = "VIP$displayVipLevel",
+                                        color = WallBrightGold,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
                         }
                         if (displayCountry.isNotBlank()) {
@@ -1124,6 +1159,7 @@ fun UserProfileScreen(
                     }
 
                     Spacer(modifier = Modifier.height(24.dp))
+                }
                 }
             }
         }

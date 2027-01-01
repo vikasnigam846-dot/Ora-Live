@@ -63,7 +63,14 @@ enum class ShopCategory(val label: String) {
     CHAT_BUBBLE("Chat Bubble"),
     SPECIAL_UID("Special UID"),
     GIFT_PATTI("Gift Patti"),
-    PROP("Prop")
+    PROFILE_CARD("Profile Card"),
+    VIP_TITLE("VIP Title"),
+    PROP("Prop");
+
+    companion object {
+        val shopTabs: List<ShopCategory>
+            get() = entries.filter { it != PROFILE_CARD && it != VIP_TITLE }
+    }
 }
 
 data class ShopItem(
@@ -135,135 +142,135 @@ object ProfileStoreData {
     val vipTiers: List<VipTier> = listOf(
         VipTier(
             level = 1,
-            name = "VIP 1 • Bronze Noble",
+            name = "VIP 1 • Blazing Stag",
             rankTitle = "Baron",
-            requiredNoblePoints = 165_000L,
-            priceDiamonds = 1_650,
+            requiredNoblePoints = 100_000L,
+            priceDiamonds = 100_000,
             frameItemId = "frame_vip_1",
-            bubbleItemId = "bubble_royal",
+            bubbleItemId = "vip_1_bubble",
             dailyBonusDiamonds = 15,
             birthdayDiamonds = 500,
-            primaryColorHex = 0xFFD97706,
-            secondaryColorHex = 0xFF92400E,
+            primaryColorHex = 0xFFFF8A3D,
+            secondaryColorHex = 0xFFB45309,
             perks = listOf(
-                "VIP 1 Sapphire Wings Animated Frame",
-                "Royal Entry Announcement & Exclusive Car",
-                "Exclusive Nameplate & Identity Crest",
-                "Daily +15 Bonus Diamonds"
+                "VIP 1 Title & Exclusive Avatar Frame",
+                "VIP 1 Chat Bubble & Entry Show",
+                "VIP 1 Gift Animation & Profile Card",
+                "Exclusive Privilege: Room priority display (1/15)"
             )
         ),
         VipTier(
             level = 2,
-            name = "VIP 2 • Silver Noble",
+            name = "VIP 2 • Frost Wolf",
             rankTitle = "Viscount",
-            requiredNoblePoints = 350_000L,
-            priceDiamonds = 3_500,
+            requiredNoblePoints = 400_000L,
+            priceDiamonds = 400_000,
             frameItemId = "frame_vip_2",
-            bubbleItemId = "bubble_ocean",
+            bubbleItemId = "vip_2_bubble",
             dailyBonusDiamonds = 30,
             birthdayDiamonds = 1_000,
-            primaryColorHex = 0xFF94A3B8,
-            secondaryColorHex = 0xFF475569,
+            primaryColorHex = 0xFF38BDF8,
+            secondaryColorHex = 0xFF2563EB,
             perks = listOf(
-                "VIP 2 Emerald Feather Animated Frame",
-                "Profile Background Skin Unlocked",
-                "Birthday Privilege Gift Pack (1,000 💎)",
-                "Daily +30 Bonus Diamonds"
+                "VIP 2 Title & Exclusive Avatar Frame",
+                "VIP 2 Chat Bubble & Entry Show",
+                "VIP 2 Gift Animation & Profile Card",
+                "Privileged gifts & Microphone emoji (3/15)"
             )
         ),
         VipTier(
             level = 3,
-            name = "VIP 3 • Gold Noble",
+            name = "VIP 3 • Emerald Leopard",
             rankTitle = "Earl",
-            requiredNoblePoints = 700_000L,
-            priceDiamonds = 7_000,
+            requiredNoblePoints = 800_000L,
+            priceDiamonds = 800_000,
             frameItemId = "frame_vip_3",
-            bubbleItemId = "bubble_gold",
+            bubbleItemId = "vip_3_bubble",
             dailyBonusDiamonds = 50,
             birthdayDiamonds = 2_000,
-            primaryColorHex = 0xFFFACC15,
-            secondaryColorHex = 0xFFB45309,
+            primaryColorHex = 0xFF34D399,
+            secondaryColorHex = 0xFFCA8A04,
             perks = listOf(
-                "VIP 3 Azure Gold Wings Animated Frame",
-                "Exclusive Colorful Nickname Unlocked",
-                "Priority VIP Support & Spotlight Tag",
-                "Daily +50 Bonus Diamonds"
+                "VIP 3 Title & Exclusive Avatar Frame",
+                "VIP 3 Chat Bubble & Entry Show",
+                "VIP 3 Gift Animation & Profile Card",
+                "VIP birthday gift & Create Family for Free (5/15)"
             )
         ),
         VipTier(
             level = 4,
-            name = "VIP 4 • Platinum Noble",
+            name = "VIP 4 • Jade Lynx",
             rankTitle = "Marquis",
-            requiredNoblePoints = 1_500_000L,
-            priceDiamonds = 15_000,
+            requiredNoblePoints = 2_800_000L,
+            priceDiamonds = 2_800_000,
             frameItemId = "frame_vip_4",
-            bubbleItemId = "bubble_royal",
+            bubbleItemId = "vip_4_bubble",
             dailyBonusDiamonds = 80,
             birthdayDiamonds = 3_500,
-            primaryColorHex = 0xFF38BDF8,
-            secondaryColorHex = 0xFF7C3AED,
+            primaryColorHex = 0xFF2DD4BF,
+            secondaryColorHex = 0xFF0D9488,
             perks = listOf(
-                "VIP 4 Amethyst Rose Animated Frame",
-                "Exclusive Noble Chat Skin Unlocked",
-                "Anti-Mute Noble Aura & Lounge Tag",
-                "Daily +80 Bonus Diamonds"
+                "VIP 4 Title & Exclusive Avatar Frame",
+                "VIP 4 Chat Bubble & Entry Show",
+                "VIP 4 Gift Animation & Profile Card",
+                "Discount & Refuse contact from strangers (7/15)"
             )
         ),
         VipTier(
             level = 5,
-            name = "VIP 5 • Diamond Noble",
+            name = "VIP 5 • Imperial Phoenix",
             rankTitle = "Duke",
-            requiredNoblePoints = 3_000_000L,
-            priceDiamonds = 30_000,
+            requiredNoblePoints = 6_000_000L,
+            priceDiamonds = 6_000_000,
             frameItemId = "frame_vip_5",
-            bubbleItemId = "bubble_sunset",
+            bubbleItemId = "vip_5_bubble",
             dailyBonusDiamonds = 120,
             birthdayDiamonds = 5_000,
-            primaryColorHex = 0xFF60A5FA,
-            secondaryColorHex = 0xFFEC4899,
+            primaryColorHex = 0xFFC084FC,
+            secondaryColorHex = 0xFF9333EA,
             perks = listOf(
-                "VIP 5 Phoenix Flame Animated Frame",
-                "Exclusive Card Skin (All 11/11 Styles!)",
-                "Stealth Mystery Room Visit Mode",
-                "Daily +120 Bonus Diamonds"
+                "VIP 5 Title & Exclusive Avatar Frame",
+                "VIP 5 Chat Bubble & Entry Show",
+                "VIP 5 Gift Animation & Profile Card",
+                "Mysterious invisibility & Rare vehicle (9/15)"
             )
         ),
         VipTier(
             level = 6,
-            name = "VIP 6 • Royal Noble",
+            name = "VIP 6 • Cosmic Dragon",
             rankTitle = "Prince",
-            requiredNoblePoints = 6_000_000L,
-            priceDiamonds = 60_000,
+            requiredNoblePoints = 10_000_000L,
+            priceDiamonds = 10_000_000,
             frameItemId = "frame_vip_6",
-            bubbleItemId = "bubble_cherry",
+            bubbleItemId = "vip_6_bubble",
             dailyBonusDiamonds = 180,
             birthdayDiamonds = 7_500,
-            primaryColorHex = 0xFFA855F7,
-            secondaryColorHex = 0xFFDB2777,
+            primaryColorHex = 0xFF60A5FA,
+            secondaryColorHex = 0xFFD4AF37,
             perks = listOf(
-                "VIP 6 Dragon Cyber Animated Frame",
-                "Kick Protection Shield in Public Rooms",
-                "Sovereign Combo Banner Glow",
-                "Daily +180 Bonus Diamonds"
+                "VIP 6 Title & Exclusive Avatar Frame",
+                "VIP 6 Chat Bubble & Entry Show",
+                "VIP 6 Gift Animation & Profile Card",
+                "Anti-blocking, Kicking defense & Nickname (12/15)"
             )
         ),
         VipTier(
             level = 7,
-            name = "VIP 7 • Emperor Noble",
+            name = "VIP 7 • Emperor Lion",
             rankTitle = "Emperor",
-            requiredNoblePoints = 12_000_000L,
-            priceDiamonds = 120_000,
+            requiredNoblePoints = 20_000_000L,
+            priceDiamonds = 20_000_000,
             frameItemId = "frame_vip_7",
-            bubbleItemId = "bubble_gold",
+            bubbleItemId = "vip_7_bubble",
             dailyBonusDiamonds = 300,
             birthdayDiamonds = 10_000,
-            primaryColorHex = 0xFFF43F5E,
+            primaryColorHex = 0xFFFB7185,
             secondaryColorHex = 0xFFFACC15,
             perks = listOf(
-                "VIP 7 Emperor Roses Animated Frame",
-                "All 11 Style + 18 Feature Privileges Unlocked",
-                "10,000 💎 Birthday Sovereign Gift Pack",
-                "Daily +300 Bonus Diamonds"
+                "VIP 7 Title & Emperor Lion Avatar Frame",
+                "VIP 7 Chat Bubble, Entry Show & Gift Animation",
+                "VIP 7 Profile Card & All 15/15 Exclusive Privileges",
+                "Gift Floating Screen, Refuse strangers' & Announcement"
             )
         )
     )
@@ -285,73 +292,73 @@ object ProfileStoreData {
         ),
         FrameItem(
             id = "frame_vip_1",
-            name = "VIP 1 • Sapphire Wings",
+            name = "VIP 1 • Blazing Stag",
             svgaUrl = "vip1_frame.svga",
             previewImageUrl = "vip1_frame.svga",
             vipLevel = 1,
             priceDiamonds = 80,
-            isHidden = false,
-            colorHexList = listOf(0xFF38BDF8, 0xFF9333EA)
+            isHidden = true,
+            colorHexList = listOf(0xFFFF8A3D, 0xFFB45309)
         ),
         FrameItem(
             id = "frame_vip_2",
-            name = "VIP 2 • Emerald Feather",
+            name = "VIP 2 • Frost Wolf",
             svgaUrl = "vip2_frame.svga",
             previewImageUrl = "vip2_frame.svga",
             vipLevel = 2,
             priceDiamonds = 140,
-            isHidden = false,
-            colorHexList = listOf(0xFF10B981, 0xFFF59E0B)
+            isHidden = true,
+            colorHexList = listOf(0xFF38BDF8, 0xFF2563EB)
         ),
         FrameItem(
             id = "frame_vip_3",
-            name = "VIP 3 • Azure Gold Wings",
+            name = "VIP 3 • Emerald Leopard",
             svgaUrl = "vip3_frame.svga",
             previewImageUrl = "vip3_frame.svga",
             vipLevel = 3,
             priceDiamonds = 220,
-            isHidden = false,
-            colorHexList = listOf(0xFFFACC15, 0xFF2563EB)
+            isHidden = true,
+            colorHexList = listOf(0xFF34D399, 0xFFCA8A04)
         ),
         FrameItem(
             id = "frame_vip_4",
-            name = "VIP 4 • Amethyst Rose",
+            name = "VIP 4 • Jade Lynx",
             svgaUrl = "vip4_frame.svga",
             previewImageUrl = "vip4_frame.svga",
             vipLevel = 4,
             priceDiamonds = 320,
-            isHidden = false,
-            colorHexList = listOf(0xFFA855F7, 0xFFF59E0B)
+            isHidden = true,
+            colorHexList = listOf(0xFF2DD4BF, 0xFF0D9488)
         ),
         FrameItem(
             id = "frame_vip_5",
-            name = "VIP 5 • Phoenix Flame",
+            name = "VIP 5 • Imperial Phoenix",
             svgaUrl = "vip5_frame.svga",
             previewImageUrl = "vip5_frame.svga",
             vipLevel = 5,
             priceDiamonds = 480,
-            isHidden = false,
-            colorHexList = listOf(0xFFEF4444, 0xFFFACC15)
+            isHidden = true,
+            colorHexList = listOf(0xFFC084FC, 0xFF9333EA)
         ),
         FrameItem(
             id = "frame_vip_6",
-            name = "VIP 6 • Dragon Cyber",
+            name = "VIP 6 • Cosmic Dragon",
             svgaUrl = "vip6_frame.svga",
             previewImageUrl = "vip6_frame.svga",
             vipLevel = 6,
             priceDiamonds = 700,
-            isHidden = false,
-            colorHexList = listOf(0xFF0EA5E9, 0xFF9333EA)
+            isHidden = true,
+            colorHexList = listOf(0xFF60A5FA, 0xFFD4AF37)
         ),
         FrameItem(
             id = "frame_vip_7",
-            name = "VIP 7 • Emperor Roses",
+            name = "VIP 7 • Emperor Lion",
             svgaUrl = "vip7_frame.svga",
             previewImageUrl = "vip7_frame.svga",
             vipLevel = 7,
             priceDiamonds = 1000,
-            isHidden = false,
-            colorHexList = listOf(0xFFF43F5E, 0xFFFACC15)
+            isHidden = true,
+            colorHexList = listOf(0xFFFB7185, 0xFFFACC15)
         ),
         FrameItem(
             id = "frame_admin_secret",
@@ -408,7 +415,10 @@ object ProfileStoreData {
         private set
 
     val frames: List<FrameItem>
-        get() = (builtInFrames + dynamicFrames).distinctBy { it.id }
+        get() {
+            val dynamicVipFrames = (1..VipCatalog.MAX_VIP_LEVEL).mapNotNull { VipCatalog.activeTierFrameItem(it) }
+            return (dynamicVipFrames + builtInFrames + dynamicFrames).distinctBy { it.id }
+        }
 
     val shopItems: List<ShopItem>
         get() = frames.map { frame ->
@@ -421,9 +431,9 @@ object ProfileStoreData {
                 emoji = "✨",
                 colorHexList = frame.colorHexList,
                 frameAssetName = frame.svgaUrl,
-                isHidden = frame.isHidden
+                isHidden = frame.isHidden || frame.vipLevel > 0
             )
-        } + (builtInNonFrameItems + dynamicNonFrameItems).distinctBy { it.id }
+        } + (VipCatalog.allSyntheticVipShopItems() + builtInNonFrameItems + dynamicNonFrameItems).distinctBy { it.id }
 
     suspend fun ensureRemoteCatalogLoaded(forceRefresh: Boolean = false): Boolean {
         if (isRemoteCatalogLoaded && !forceRefresh) return true
@@ -459,7 +469,7 @@ object ProfileStoreData {
                 "entry_effect", "entryeffect", "entry-effects", "entry_effects" -> ShopCategory.ENTRY_EFFECT
                 "chat_bubble", "bubble", "bubbles" -> ShopCategory.CHAT_BUBBLE
                 "special_uid", "special_uids", "special_sid" -> ShopCategory.SPECIAL_UID
-                "gift_patti", "vip_badge", "vip_badges", "vip_patti" -> ShopCategory.GIFT_PATTI
+                "gift_patti" -> ShopCategory.GIFT_PATTI
                 else -> return@mapNotNull null
             }
             val (emoji, colors, label) = when (cat) {
@@ -482,22 +492,33 @@ object ProfileStoreData {
                 isHidden = item.isHidden
             )
         }
+        val prevVipRev = VipCatalog.catalogRevision
+        VipCatalog.mergeRemoteItems(allRemote)
+        WealthLevelCatalog.mergeRemoteItems(allRemote)
         val changed = !isRemoteCatalogLoaded ||
             nextFrames != dynamicFrames ||
-            nextNonFrameItems != dynamicNonFrameItems
+            nextNonFrameItems != dynamicNonFrameItems ||
+            VipCatalog.catalogRevision != prevVipRev
         dynamicFrames = nextFrames
         dynamicNonFrameItems = nextNonFrameItems
-        WealthLevelCatalog.mergeRemoteItems(allRemote)
         isRemoteCatalogLoaded = true
         if (changed) {
             catalogRevision++
         }
     }
 
-    fun shopVisibleFrames(): List<FrameItem> = frames.filter { !it.isHidden }
+    /** Shop strictly hides all VIP frames, VIP bubbles, VIP titles, VIP profile cards & VIP assets. */
+    fun shopVisibleFrames(): List<FrameItem> =
+        frames.filter { !it.isHidden && it.vipLevel <= 0 && !VipCatalog.isVipAssetId(it.id) }
 
-    fun shopVisibleItems(category: ShopCategory): List<ShopItem> =
-        shopItems.filter { it.category == category && !it.isHidden }
+    fun shopVisibleItems(category: ShopCategory): List<ShopItem> {
+        if (category == ShopCategory.PROFILE_CARD || category == ShopCategory.VIP_TITLE) {
+            return emptyList()
+        }
+        return shopItems.filter {
+            it.category == category && !it.isHidden && !VipCatalog.isVipAssetId(it.id)
+        }
+    }
 
     fun shopItemById(id: String?): ShopItem? {
         val clean = id?.trim()

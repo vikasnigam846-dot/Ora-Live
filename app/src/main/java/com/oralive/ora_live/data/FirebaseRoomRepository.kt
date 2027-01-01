@@ -67,6 +67,10 @@ data class FirebaseUserProfile(
     val equippedEntryEffectUrl: String = "",
     val equippedBubbleId: String? = null,
     val equippedGiftPattiId: String? = null,
+    val equippedProfileCardId: String? = null,
+    val equippedProfileCardUrl: String = "",
+    val equippedVipTitleId: String? = null,
+    val equippedVipTitleUrl: String = "",
     val grantedItemIds: Set<String> = emptySet(),
     val grantedSpecialUid: String? = null,
     val grantedVipLevel: Int? = null,
@@ -151,6 +155,10 @@ data class UserProfileWallData(
     val coverUrl: String = "",
     val country: String = "",
     val equippedFrameId: String? = null,
+    val equippedProfileCardId: String? = null,
+    val equippedProfileCardUrl: String = "",
+    val equippedVipTitleId: String? = null,
+    val equippedVipTitleUrl: String = "",
     val vipLevel: Int = 0,
     val level: Int = 1,
     val wealthXp: Long = 0L,
@@ -599,6 +607,10 @@ object FirebaseRoomRepository {
                         equippedEntryEffectUrl = existingSnap.getString("equippedEntryEffectUrl").orEmpty(),
                         equippedBubbleId = existingSnap.getString("equippedBubbleId")?.ifBlank { null },
                         equippedGiftPattiId = existingSnap.getString("equippedGiftPattiId")?.ifBlank { null },
+                        equippedProfileCardId = existingSnap.getString("equippedProfileCardId")?.ifBlank { null },
+                        equippedProfileCardUrl = existingSnap.getString("equippedProfileCardUrl").orEmpty(),
+                        equippedVipTitleId = existingSnap.getString("equippedVipTitleId")?.ifBlank { null },
+                        equippedVipTitleUrl = existingSnap.getString("equippedVipTitleUrl").orEmpty(),
                         grantedSpecialUid = existingSnap.getString("grantedSpecialUid")?.ifBlank { null },
                         grantedVipLevel = existingSnap.getLong("vipLevel")?.toInt(),
                         backpackItemIds = readStringSet(existingSnap, "backpackItemIds")
@@ -642,6 +654,10 @@ object FirebaseRoomRepository {
                             equippedEntryEffectUrl = userInsideTx.getString("equippedEntryEffectUrl").orEmpty(),
                             equippedBubbleId = userInsideTx.getString("equippedBubbleId")?.ifBlank { null },
                             equippedGiftPattiId = userInsideTx.getString("equippedGiftPattiId")?.ifBlank { null },
+                            equippedProfileCardId = userInsideTx.getString("equippedProfileCardId")?.ifBlank { null },
+                            equippedProfileCardUrl = userInsideTx.getString("equippedProfileCardUrl").orEmpty(),
+                            equippedVipTitleId = userInsideTx.getString("equippedVipTitleId")?.ifBlank { null },
+                            equippedVipTitleUrl = userInsideTx.getString("equippedVipTitleUrl").orEmpty(),
                             backpackItemIds = readStringSet(userInsideTx, "backpackItemIds")
                         )
                     }
@@ -754,6 +770,10 @@ object FirebaseRoomRepository {
                 equippedEntryEffectUrl = snap.getString("equippedEntryEffectUrl").orEmpty(),
                 equippedBubbleId = snap.getString("equippedBubbleId")?.ifBlank { null },
                 equippedGiftPattiId = snap.getString("equippedGiftPattiId")?.ifBlank { null },
+                equippedProfileCardId = snap.getString("equippedProfileCardId")?.ifBlank { null },
+                equippedProfileCardUrl = snap.getString("equippedProfileCardUrl").orEmpty(),
+                equippedVipTitleId = snap.getString("equippedVipTitleId")?.ifBlank { null },
+                equippedVipTitleUrl = snap.getString("equippedVipTitleUrl").orEmpty(),
                 grantedSpecialUid = snap.getString("grantedSpecialUid")?.ifBlank { null },
                 grantedVipLevel = snap.getLong("vipLevel")?.toInt(),
                 backpackItemIds = readStringSet(snap, "backpackItemIds")
@@ -796,7 +816,11 @@ object FirebaseRoomRepository {
         equippedEntryUrl: String? = null,
         equippedEntryType: String? = null,
         equippedEntryEffectId: String? = null,
-        equippedEntryEffectUrl: String? = null
+        equippedEntryEffectUrl: String? = null,
+        equippedProfileCardId: String? = null,
+        equippedProfileCardUrl: String? = null,
+        equippedVipTitleId: String? = null,
+        equippedVipTitleUrl: String? = null
     ) {
         val fs = getFirestore(context) ?: return
         val authUid = currentAuthUid()
@@ -832,6 +856,18 @@ object FirebaseRoomRepository {
             if (equippedGiftPattiId != null && (cached == null || cached.equippedGiftPattiId.orEmpty() != equippedGiftPattiId)) {
                 updates["equippedGiftPattiId"] = equippedGiftPattiId
             }
+            if (equippedProfileCardId != null && (cached == null || cached.equippedProfileCardId.orEmpty() != equippedProfileCardId)) {
+                updates["equippedProfileCardId"] = equippedProfileCardId
+            }
+            if (equippedProfileCardUrl != null && (cached == null || cached.equippedProfileCardUrl != equippedProfileCardUrl)) {
+                updates["equippedProfileCardUrl"] = equippedProfileCardUrl
+            }
+            if (equippedVipTitleId != null && (cached == null || cached.equippedVipTitleId.orEmpty() != equippedVipTitleId)) {
+                updates["equippedVipTitleId"] = equippedVipTitleId
+            }
+            if (equippedVipTitleUrl != null && (cached == null || cached.equippedVipTitleUrl != equippedVipTitleUrl)) {
+                updates["equippedVipTitleUrl"] = equippedVipTitleUrl
+            }
 
             if (updates.isNotEmpty() && lastUserProfilePayloadByUid[authUid] != updates) {
                 logWrite("saveUserProfile", "$COL_USERS/$authUid")
@@ -851,7 +887,11 @@ object FirebaseRoomRepository {
                         equippedEntryEffectId = if (equippedEntryEffectId != null) equippedEntryEffectId.ifBlank { null } else existing.equippedEntryEffectId,
                         equippedEntryEffectUrl = equippedEntryEffectUrl ?: existing.equippedEntryEffectUrl,
                         equippedBubbleId = equippedBubbleId?.ifBlank { null } ?: existing.equippedBubbleId,
-                        equippedGiftPattiId = equippedGiftPattiId?.ifBlank { null } ?: existing.equippedGiftPattiId
+                        equippedGiftPattiId = equippedGiftPattiId?.ifBlank { null } ?: existing.equippedGiftPattiId,
+                        equippedProfileCardId = if (equippedProfileCardId != null) equippedProfileCardId.ifBlank { null } else existing.equippedProfileCardId,
+                        equippedProfileCardUrl = equippedProfileCardUrl ?: existing.equippedProfileCardUrl,
+                        equippedVipTitleId = if (equippedVipTitleId != null) equippedVipTitleId.ifBlank { null } else existing.equippedVipTitleId,
+                        equippedVipTitleUrl = equippedVipTitleUrl ?: existing.equippedVipTitleUrl
                     )
                 }
             }
@@ -1421,6 +1461,10 @@ object FirebaseRoomRepository {
                 coverUrl = coverUrl,
                 country = country,
                 equippedFrameId = equippedFrameId,
+                equippedProfileCardId = userSnap?.getString("equippedProfileCardId")?.ifBlank { null },
+                equippedProfileCardUrl = userSnap?.getString("equippedProfileCardUrl").orEmpty(),
+                equippedVipTitleId = userSnap?.getString("equippedVipTitleId")?.ifBlank { null },
+                equippedVipTitleUrl = userSnap?.getString("equippedVipTitleUrl").orEmpty(),
                 vipLevel = vipLevel,
                 level = level,
                 wealthXp = wealthXp,

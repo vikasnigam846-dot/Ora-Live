@@ -1357,7 +1357,11 @@ fun AuraNavGraph(
                 coverUrl = fbUser.coverUrl,
                 bio = fbUser.bio,
                 noblePoints = fbUser.noblePoints,
-                remoteVipLevel = fbUser.grantedVipLevel ?: 0
+                remoteVipLevel = fbUser.grantedVipLevel ?: 0,
+                equippedProfileCardId = fbUser.equippedProfileCardId,
+                equippedProfileCardUrl = fbUser.equippedProfileCardUrl,
+                equippedVipTitleId = fbUser.equippedVipTitleId,
+                equippedVipTitleUrl = fbUser.equippedVipTitleUrl
             )
             // Bought frames/entries/bubbles/pattis/wallpapers dusre phone par bhi wapas milein.
             val equippedIds = setOfNotNull(
@@ -1365,7 +1369,9 @@ fun AuraNavGraph(
                 fbUser.equippedEntryId,
                 fbUser.equippedEntryEffectId,
                 fbUser.equippedBubbleId,
-                fbUser.equippedGiftPattiId
+                fbUser.equippedGiftPattiId,
+                fbUser.equippedProfileCardId,
+                fbUser.equippedVipTitleId
             ).filter { it.isNotBlank() }.toSet()
             userPreferences.mergeBackpackItems(fbUser.backpackItemIds + equippedIds)
             val missingEquipped = equippedIds.filterNot { it in fbUser.backpackItemIds }.toSet()
@@ -3043,6 +3049,11 @@ fun AuraNavGraph(
                                 ).show()
                             }
                         }
+                    },
+                    onOpenBackpack = {
+                        navController.navigate(Screen.Backpack.route) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
@@ -3183,6 +3194,28 @@ fun AuraNavGraph(
                                         equippedGiftPattiId = if (currentProfile.equippedGiftPattiId == item.id) null else item.id
                                     )
                                 }
+                                ShopCategory.PROFILE_CARD -> {
+                                    val isUnequip = currentProfile.equippedProfileCardId == item.id
+                                    val resolvedUrl = if (isUnequip) "" else {
+                                        item.frameAssetName.orEmpty().trim()
+                                    }
+                                    userPreferences.equipBackpackItem(item)
+                                    currentProfile.copy(
+                                        equippedProfileCardId = if (isUnequip) null else item.id,
+                                        equippedProfileCardUrl = resolvedUrl
+                                    )
+                                }
+                                ShopCategory.VIP_TITLE -> {
+                                    val isUnequip = currentProfile.equippedVipTitleId == item.id
+                                    val resolvedUrl = if (isUnequip) "" else {
+                                        item.frameAssetName.orEmpty().trim()
+                                    }
+                                    userPreferences.equipBackpackItem(item)
+                                    currentProfile.copy(
+                                        equippedVipTitleId = if (isUnequip) null else item.id,
+                                        equippedVipTitleUrl = resolvedUrl
+                                    )
+                                }
                                 ShopCategory.PROP -> {
                                     userPreferences.equipBackpackItem(item)
                                     currentProfile
@@ -3201,7 +3234,11 @@ fun AuraNavGraph(
                                 equippedEntryUrl = updatedProfile.equippedEntryUrl,
                                 equippedEntryType = updatedProfile.equippedEntryType,
                                 equippedEntryEffectId = updatedProfile.equippedEntryEffectId.orEmpty(),
-                                equippedEntryEffectUrl = updatedProfile.equippedEntryEffectUrl
+                                equippedEntryEffectUrl = updatedProfile.equippedEntryEffectUrl,
+                                equippedProfileCardId = updatedProfile.equippedProfileCardId.orEmpty(),
+                                equippedProfileCardUrl = updatedProfile.equippedProfileCardUrl,
+                                equippedVipTitleId = updatedProfile.equippedVipTitleId.orEmpty(),
+                                equippedVipTitleUrl = updatedProfile.equippedVipTitleUrl
                             )
                         }
                         if (item.category == ShopCategory.FRAME) {
@@ -4241,6 +4278,10 @@ fun AuraNavGraph(
                             coverUrl = currentProfile.coverUrl.ifBlank { base?.coverUrl.orEmpty() },
                             country = currentProfile.country.ifBlank { base?.country.orEmpty() },
                             equippedFrameId = currentProfile.equippedFrameId ?: base?.equippedFrameId,
+                            equippedProfileCardId = currentProfile.equippedProfileCardId ?: base?.equippedProfileCardId,
+                            equippedProfileCardUrl = currentProfile.equippedProfileCardUrl.ifBlank { base?.equippedProfileCardUrl.orEmpty() },
+                            equippedVipTitleId = currentProfile.equippedVipTitleId ?: base?.equippedVipTitleId,
+                            equippedVipTitleUrl = currentProfile.equippedVipTitleUrl.ifBlank { base?.equippedVipTitleUrl.orEmpty() },
                             vipLevel = maxOf(currentProfile.vipLevel, base?.vipLevel ?: 0),
                             level = maxOf(currentProfile.level, base?.level ?: 0),
                             wealthXp = maxOf(currentProfile.wealthXp, base?.wealthXp ?: 0L),

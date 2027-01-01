@@ -66,6 +66,10 @@ data class UserProfile(
     val equippedEntryEffectUrl: String = "",
     val equippedBubbleId: String? = null,
     val equippedGiftPattiId: String? = null,
+    val equippedProfileCardId: String? = null,
+    val equippedProfileCardUrl: String = "",
+    val equippedVipTitleId: String? = null,
+    val equippedVipTitleUrl: String = "",
     val followers: Int = 0,
     val following: Int = 0,
     val friends: Int = 0,
@@ -192,6 +196,10 @@ class UserPreferences(private val context: Context) {
         val EQUIPPED_ENTRY_EFFECT_URL = stringPreferencesKey("equipped_entry_effect_url")
         val EQUIPPED_BUBBLE_ID = stringPreferencesKey("equipped_bubble_id")
         val EQUIPPED_PATTI_ID = stringPreferencesKey("equipped_patti_id")
+        val EQUIPPED_PROFILE_CARD_ID = stringPreferencesKey("equipped_profile_card_id")
+        val EQUIPPED_PROFILE_CARD_URL = stringPreferencesKey("equipped_profile_card_url")
+        val EQUIPPED_VIP_TITLE_ID = stringPreferencesKey("equipped_vip_title_id")
+        val EQUIPPED_VIP_TITLE_URL = stringPreferencesKey("equipped_vip_title_url")
         val BACKPACK_ITEM_IDS = stringSetPreferencesKey("backpack_item_ids")
         val WALLET_HISTORY_JSON = stringPreferencesKey("wallet_history_json")
         val FOLLOWERS = intPreferencesKey("followers")
@@ -313,8 +321,16 @@ class UserPreferences(private val context: Context) {
         val ownedVips = (prefs[Keys.OWNED_VIP_LEVELS] ?: emptySet())
             .mapNotNull { it.toIntOrNull() }
             .toSet()
+        val activeVip = (prefs[Keys.VIP_LEVEL] ?: 0).coerceIn(0, VipCatalog.MAX_VIP_LEVEL)
+        fun activeVipOrNonVip(rawId: String?): String? {
+            val clean = rawId?.takeIf { it.isNotBlank() } ?: return null
+            val itemVip = VipCatalog.vipLevelForId(clean)
+            return if (itemVip == null || (activeVip > 0 && itemVip == activeVip)) clean else null
+        }
         val rawFrameId = prefs[Keys.EQUIPPED_FRAME_ID]
-        val resolvedEquippedFrame = rawFrameId?.let { ProfileStoreData.svgaFrameById(it)?.id ?: it }
+        val resolvedEquippedFrame = activeVipOrNonVip(rawFrameId?.let { ProfileStoreData.svgaFrameById(it)?.id ?: it })
+        val resolvedProfileCardId = activeVipOrNonVip(prefs[Keys.EQUIPPED_PROFILE_CARD_ID])
+        val resolvedVipTitleId = activeVipOrNonVip(prefs[Keys.EQUIPPED_VIP_TITLE_ID])
         UserProfile(
             isLoggedIn = prefs[Keys.IS_LOGGED_IN] ?: false,
             phone = prefs[Keys.PHONE] ?: "",
@@ -334,20 +350,36 @@ class UserPreferences(private val context: Context) {
             coins = prefs[Keys.COINS]?.toLongOrNull() ?: 0L,
             diamonds = prefs[Keys.DIAMONDS] ?: 100,
             isBanned = prefs[Keys.IS_BANNED] ?: false,
-            vipLevel = prefs[Keys.VIP_LEVEL] ?: 0,
+            vipLevel = activeVip,
             ownedVipLevels = ownedVips,
             noblePoints = prefs[Keys.NOBLE_POINTS] ?: 0L,
             vipHideBadge = prefs[Keys.VIP_HIDE_BADGE] ?: false,
             vipShowEntryAnnouncement = prefs[Keys.VIP_SHOW_ENTRY_ANNOUNCEMENT] ?: true,
             vipLastDailyBonusDay = prefs[Keys.VIP_LAST_DAILY_BONUS_DAY] ?: "",
             equippedFrameId = resolvedEquippedFrame,
-            equippedEntryId = prefs[Keys.EQUIPPED_ENTRY_ID],
+            equippedEntryId = activeVipOrNonVip(prefs[Keys.EQUIPPED_ENTRY_ID]),
             equippedEntryUrl = prefs[Keys.EQUIPPED_ENTRY_URL] ?: "",
             equippedEntryType = prefs[Keys.EQUIPPED_ENTRY_TYPE] ?: "",
-            equippedEntryEffectId = prefs[Keys.EQUIPPED_ENTRY_EFFECT_ID],
+            equippedEntryEffectId = activeVipOrNonVip(prefs[Keys.EQUIPPED_ENTRY_EFFECT_ID]),
             equippedEntryEffectUrl = prefs[Keys.EQUIPPED_ENTRY_EFFECT_URL] ?: "",
-            equippedBubbleId = prefs[Keys.EQUIPPED_BUBBLE_ID],
-            equippedGiftPattiId = prefs[Keys.EQUIPPED_PATTI_ID],
+            equippedBubbleId = activeVipOrNonVip(prefs[Keys.EQUIPPED_BUBBLE_ID]),
+            equippedGiftPattiId = activeVipOrNonVip(prefs[Keys.EQUIPPED_PATTI_ID]),
+            equippedProfileCardId = resolvedProfileCardId,
+            equippedProfileCardUrl = if (resolvedProfileCardId != null) {
+                (prefs[Keys.EQUIPPED_PROFILE_CARD_URL].orEmpty()).ifBlank {
+                    VipCatalog.profileCardUrlForLevel(activeVip).orEmpty()
+                }
+            } else {
+                ""
+            },
+            equippedVipTitleId = resolvedVipTitleId,
+            equippedVipTitleUrl = if (resolvedVipTitleId != null) {
+                (prefs[Keys.EQUIPPED_VIP_TITLE_URL].orEmpty()).ifBlank {
+                    VipCatalog.vipTitleUrlForLevel(activeVip).orEmpty()
+                }
+            } else {
+                ""
+            },
             followers = prefs[Keys.FOLLOWERS] ?: 0,
             following = prefs[Keys.FOLLOWING] ?: 0,
             friends = prefs[Keys.FRIENDS] ?: 0,
@@ -402,20 +434,33 @@ class UserPreferences(private val context: Context) {
             val owned = (prefs[Keys.OWNED_VIP_LEVELS] ?: emptySet()).toMutableSet()
             val backpack = (prefs[Keys.BACKPACK_ITEM_IDS] ?: emptySet()).toMutableSet()
             val newlyAddedItems = mutableSetOf<String>()
-            unlockedTiers.forEach { tier ->
-                owned.add(tier.level.toString())
-                if (backpack.add(tier.frameItemId)) newlyAddedItems.add(tier.frameItemId)
-                if (backpack.add(tier.bubbleItemId)) newlyAddedItems.add(tier.bubbleItemId)
+            unlockedTiers.forEach { tier -> owned.add(tier.level.toString()) }
+            if (nextVip > 0) {
+                // Only keep active tier VIP assets in Backpack; strip lower VIP tier IDs
+                backpack.removeAll { id ->
+                    val lv = VipCatalog.vipLevelForId(id)
+                    lv != null && lv != nextVip
+                }
+                val activeVipIds = listOf(
+                    VipCatalog.frameId(nextVip),
+                    VipCatalog.titleId(nextVip),
+                    VipCatalog.bubbleId(nextVip),
+                    VipCatalog.entryShowId(nextVip),
+                    VipCatalog.giftAnimationId(nextVip),
+                    VipCatalog.profileCardId(nextVip)
+                )
+                activeVipIds.forEach { id ->
+                    if (backpack.add(id)) newlyAddedItems.add(id)
+                }
             }
-            if (unlockedTiers.isNotEmpty()) {
+            if (unlockedTiers.isNotEmpty() || nextVip > 0) {
                 prefs[Keys.OWNED_VIP_LEVELS] = owned
                 prefs[Keys.BACKPACK_ITEM_IDS] = backpack
             }
             if (nextVip != prevVip) {
                 prefs[Keys.VIP_LEVEL] = nextVip
-                val topTier = ProfileStoreData.vipTiers.firstOrNull { it.level == nextVip }
-                if (topTier != null) {
-                    prefs[Keys.EQUIPPED_FRAME_ID] = topTier.frameItemId
+                if (nextVip > 0) {
+                    prefs[Keys.EQUIPPED_FRAME_ID] = VipCatalog.frameId(nextVip)
                 }
             }
 
@@ -474,10 +519,24 @@ class UserPreferences(private val context: Context) {
                 owned.add(vipTier.level.toString())
                 prefs[Keys.OWNED_VIP_LEVELS] = owned
                 prefs[Keys.VIP_LEVEL] = maxOf(prefs[Keys.VIP_LEVEL] ?: 0, vipTier.level)
+                val nextVip = prefs[Keys.VIP_LEVEL] ?: vipTier.level
                 val backpack = (prefs[Keys.BACKPACK_ITEM_IDS] ?: emptySet()).toMutableSet()
-                backpack.add(vipTier.frameItemId)
+                backpack.removeAll { id ->
+                    val lv = VipCatalog.vipLevelForId(id)
+                    lv != null && lv != nextVip
+                }
+                backpack.addAll(
+                    listOf(
+                        VipCatalog.frameId(nextVip),
+                        VipCatalog.titleId(nextVip),
+                        VipCatalog.bubbleId(nextVip),
+                        VipCatalog.entryShowId(nextVip),
+                        VipCatalog.giftAnimationId(nextVip),
+                        VipCatalog.profileCardId(nextVip)
+                    )
+                )
                 prefs[Keys.BACKPACK_ITEM_IDS] = backpack
-                prefs[Keys.EQUIPPED_FRAME_ID] = vipTier.frameItemId
+                prefs[Keys.EQUIPPED_FRAME_ID] = VipCatalog.frameId(nextVip)
                 val newXp = readWealthXp(prefs) + vipTier.priceDiamonds.toLong()
                 applyWealthXpAndLevel(prefs, newXp)
                 appendWalletTransaction(
@@ -727,6 +786,11 @@ class UserPreferences(private val context: Context) {
 
     suspend fun equipBackpackItem(item: ShopItem) {
         context.auraDataStore.edit { prefs ->
+            val activeVip = (prefs[Keys.VIP_LEVEL] ?: 0).coerceIn(0, VipCatalog.MAX_VIP_LEVEL)
+            val itemVip = VipCatalog.vipLevelForId(item.id)
+            if (itemVip != null && itemVip != activeVip) {
+                return@edit
+            }
             when (item.category) {
                 ShopCategory.FRAME -> {
                     val current = prefs[Keys.EQUIPPED_FRAME_ID]
@@ -787,6 +851,36 @@ class UserPreferences(private val context: Context) {
                         prefs.remove(Keys.EQUIPPED_PATTI_ID)
                     } else {
                         prefs[Keys.EQUIPPED_PATTI_ID] = item.id
+                    }
+                }
+                ShopCategory.PROFILE_CARD -> {
+                    val current = prefs[Keys.EQUIPPED_PROFILE_CARD_ID]
+                    if (current == item.id) {
+                        prefs.remove(Keys.EQUIPPED_PROFILE_CARD_ID)
+                        prefs.remove(Keys.EQUIPPED_PROFILE_CARD_URL)
+                    } else {
+                        prefs[Keys.EQUIPPED_PROFILE_CARD_ID] = item.id
+                        val url = item.frameAssetName.orEmpty().trim()
+                        if (url.isNotBlank()) {
+                            prefs[Keys.EQUIPPED_PROFILE_CARD_URL] = url
+                        } else {
+                            prefs.remove(Keys.EQUIPPED_PROFILE_CARD_URL)
+                        }
+                    }
+                }
+                ShopCategory.VIP_TITLE -> {
+                    val current = prefs[Keys.EQUIPPED_VIP_TITLE_ID]
+                    if (current == item.id) {
+                        prefs.remove(Keys.EQUIPPED_VIP_TITLE_ID)
+                        prefs.remove(Keys.EQUIPPED_VIP_TITLE_URL)
+                    } else {
+                        prefs[Keys.EQUIPPED_VIP_TITLE_ID] = item.id
+                        val url = item.frameAssetName.orEmpty().trim()
+                        if (url.isNotBlank()) {
+                            prefs[Keys.EQUIPPED_VIP_TITLE_URL] = url
+                        } else {
+                            prefs.remove(Keys.EQUIPPED_VIP_TITLE_URL)
+                        }
                     }
                 }
                 ShopCategory.PROP -> Unit
@@ -850,6 +944,11 @@ class UserPreferences(private val context: Context) {
 
     suspend fun equipFrameById(frameId: String) {
         context.auraDataStore.edit { prefs ->
+            val activeVip = (prefs[Keys.VIP_LEVEL] ?: 0).coerceIn(0, VipCatalog.MAX_VIP_LEVEL)
+            val itemVip = VipCatalog.vipLevelForId(frameId)
+            if (itemVip != null && itemVip != activeVip) {
+                return@edit
+            }
             val current = prefs[Keys.EQUIPPED_FRAME_ID]
             val nextFrameId = if (current == frameId) null else frameId
             if (nextFrameId == null) {
@@ -1171,7 +1270,11 @@ class UserPreferences(private val context: Context) {
         coverUrl: String = "",
         bio: String = "",
         noblePoints: Long = 0L,
-        remoteVipLevel: Int = 0
+        remoteVipLevel: Int = 0,
+        equippedProfileCardId: String? = null,
+        equippedProfileCardUrl: String = "",
+        equippedVipTitleId: String? = null,
+        equippedVipTitleUrl: String = ""
     ) {
         context.auraDataStore.edit { prefs ->
             if (uid.isNotBlank()) prefs[Keys.UID] = uid
@@ -1204,11 +1307,21 @@ class UserPreferences(private val context: Context) {
                 prefs[Keys.VIP_LEVEL] = effectiveVip
                 val owned = (prefs[Keys.OWNED_VIP_LEVELS] ?: emptySet()).toMutableSet()
                 val backpack = (prefs[Keys.BACKPACK_ITEM_IDS] ?: emptySet()).toMutableSet()
-                unlockedByNoble.forEach { t ->
-                    owned.add(t.level.toString())
-                    backpack.add(t.frameItemId)
-                    backpack.add(t.bubbleItemId)
+                unlockedByNoble.forEach { t -> owned.add(t.level.toString()) }
+                backpack.removeAll { id ->
+                    val lv = VipCatalog.vipLevelForId(id)
+                    lv != null && lv != effectiveVip
                 }
+                backpack.addAll(
+                    listOf(
+                        VipCatalog.frameId(effectiveVip),
+                        VipCatalog.titleId(effectiveVip),
+                        VipCatalog.bubbleId(effectiveVip),
+                        VipCatalog.entryShowId(effectiveVip),
+                        VipCatalog.giftAnimationId(effectiveVip),
+                        VipCatalog.profileCardId(effectiveVip)
+                    )
+                )
                 prefs[Keys.OWNED_VIP_LEVELS] = owned
                 prefs[Keys.BACKPACK_ITEM_IDS] = backpack
             }
@@ -1250,6 +1363,18 @@ class UserPreferences(private val context: Context) {
             } else {
                 prefs.remove(Keys.EQUIPPED_ENTRY_EFFECT_ID)
                 prefs.remove(Keys.EQUIPPED_ENTRY_EFFECT_URL)
+            }
+            if (!equippedProfileCardId.isNullOrBlank()) {
+                prefs[Keys.EQUIPPED_PROFILE_CARD_ID] = equippedProfileCardId
+                if (equippedProfileCardUrl.isNotBlank()) {
+                    prefs[Keys.EQUIPPED_PROFILE_CARD_URL] = equippedProfileCardUrl.trim()
+                }
+            }
+            if (!equippedVipTitleId.isNullOrBlank()) {
+                prefs[Keys.EQUIPPED_VIP_TITLE_ID] = equippedVipTitleId
+                if (equippedVipTitleUrl.isNotBlank()) {
+                    prefs[Keys.EQUIPPED_VIP_TITLE_URL] = equippedVipTitleUrl.trim()
+                }
             }
         }
     }
@@ -1562,8 +1687,14 @@ class UserPreferences(private val context: Context) {
             prefs.remove(Keys.EQUIPPED_ENTRY_ID)
             prefs.remove(Keys.EQUIPPED_ENTRY_URL)
             prefs.remove(Keys.EQUIPPED_ENTRY_TYPE)
+            prefs.remove(Keys.EQUIPPED_ENTRY_EFFECT_ID)
+            prefs.remove(Keys.EQUIPPED_ENTRY_EFFECT_URL)
             prefs.remove(Keys.EQUIPPED_BUBBLE_ID)
             prefs.remove(Keys.EQUIPPED_PATTI_ID)
+            prefs.remove(Keys.EQUIPPED_PROFILE_CARD_ID)
+            prefs.remove(Keys.EQUIPPED_PROFILE_CARD_URL)
+            prefs.remove(Keys.EQUIPPED_VIP_TITLE_ID)
+            prefs.remove(Keys.EQUIPPED_VIP_TITLE_URL)
             prefs.remove(Keys.BACKPACK_ITEM_IDS)
             prefs.remove(Keys.WALLET_HISTORY_JSON)
             prefs.remove(Keys.FOLLOWERS)

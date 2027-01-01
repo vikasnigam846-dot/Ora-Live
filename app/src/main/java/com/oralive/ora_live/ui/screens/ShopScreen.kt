@@ -84,7 +84,7 @@ fun ShopScreen(
     var selectedCategory by remember { mutableStateOf(ShopCategory.FRAME) }
     var pendingItem by remember { mutableStateOf<ShopItem?>(null) }
     var pendingFrame by remember { mutableStateOf<FrameItem?>(null) }
-    val catalogRev = ProfileStoreData.catalogRevision
+    val catalogRev = ProfileStoreData.catalogRevision + com.oralive.ora_live.data.VipCatalog.catalogRevision
 
     LaunchedEffect(Unit) {
         CloudflareR2Uploader.fetchR2Catalog()?.let { catalog ->
@@ -191,9 +191,9 @@ fun ShopScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 5 Tabs: Frame, Entry, Chat Bubble, Special UID, Prop
+            // Purchasable Shop Tabs (VIP Profile Card & VIP Title are Backpack-only, never sold in Shop)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(ShopCategory.entries) { category ->
+                items(ShopCategory.shopTabs) { category ->
                     val isSelected = category == selectedCategory
                     Surface(
                         modifier = Modifier

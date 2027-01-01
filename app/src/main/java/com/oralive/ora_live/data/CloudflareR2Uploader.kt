@@ -182,9 +182,12 @@ object CloudflareR2Uploader {
         val clean = urlOrKey.trim().lowercase()
         if (clean.isEmpty()) return true
         val forbiddenFolders = listOf(
-            "chat_bubble", "chat_buble", "chat-bubble", "bubble/", "bubbles/",
+            "chat_bubble", "chat_buble", "chat-bubble", "chat bubble", "bubble/", "bubbles/",
             "frames/", "frame/", "entry/", "entries/", "entry show", "entry_show", "entry-show",
-            "gift_patti", "vip-badge", "vip_badge", "vip_patti", "level/", "level_icon", "level icon",
+            "gift_patti", "gift animation", "gift_animation", "gift-animation",
+            "profile card", "profile_card", "profile-card",
+            "vip/", "vip_", "vip-", "vip-badge", "vip_badge", "vip_patti", "vip title", "vip_title",
+            "level/", "level_icon", "level icon",
             "app icon", "app_icon", "app-icon",
             "special_uid", "hidden/", "patti/", "gifts/", "gift/", "emojis/", "emoji/"
         )

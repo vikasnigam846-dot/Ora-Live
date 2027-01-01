@@ -863,6 +863,74 @@ fun ShopItemVisualPreview(
                     }
                 }
             }
+            com.oralive.ora_live.data.ShopCategory.PROFILE_CARD -> {
+                val asset = frameAssetName?.trim().orEmpty()
+                if (asset.isNotEmpty() && asset.endsWith(".svga", ignoreCase = true)) {
+                    SvgaFrameView(svgaSource = asset, modifier = Modifier.fillMaxSize())
+                } else if (asset.startsWith("http://", true) || asset.startsWith("https://", true)) {
+                    val context = LocalContext.current
+                    AsyncImage(
+                        model = asset,
+                        imageLoader = remember(context) { AuraFrameImageLoader.get(context) },
+                        contentDescription = previewLabel,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 86.dp, height = 88.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Brush.verticalGradient(itemColors.map { it.copy(alpha = 0.28f) }))
+                            .border(1.5.dp, brush, RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(text = "👑", fontSize = 18.sp)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = previewLabel,
+                                color = colors.textPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+            com.oralive.ora_live.data.ShopCategory.VIP_TITLE -> {
+                val asset = frameAssetName?.trim().orEmpty()
+                if (asset.isNotEmpty() && asset.endsWith(".svga", ignoreCase = true)) {
+                    SvgaFrameView(svgaSource = asset, modifier = Modifier.fillMaxSize())
+                } else if (asset.startsWith("http://", true) || asset.startsWith("https://", true)) {
+                    val context = LocalContext.current
+                    AsyncImage(
+                        model = asset,
+                        imageLoader = remember(context) { AuraFrameImageLoader.get(context) },
+                        contentDescription = previewLabel,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().padding(10.dp)
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(brush)
+                            .border(1.dp, Color(0xFFF6E27A), RoundedCornerShape(50))
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "👑 $previewLabel",
+                            color = colors.onGradient,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
             com.oralive.ora_live.data.ShopCategory.PROP -> {
                 Box(
                     modifier = Modifier
