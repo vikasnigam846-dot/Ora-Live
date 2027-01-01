@@ -366,8 +366,9 @@ fun ProfileScreen(
                                 .background(colors.statContainerBackground, CircleShape)
                                 .border(1.dp, colors.cardBorder, CircleShape)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Edit,
+                            com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                slot = com.oralive.ora_live.data.AppIconSlot.PROFILE_EDIT,
+                                fallbackIcon = Icons.Rounded.Edit,
                                 contentDescription = "Edit Profile",
                                 tint = colors.accentPink,
                                 modifier = Modifier.size(17.dp)
@@ -420,24 +421,28 @@ fun ProfileScreen(
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         ProfileShortcutItem(
+                            slot = com.oralive.ora_live.data.AppIconSlot.PROFILE_SHOP,
                             icon = Icons.Rounded.ShoppingBag,
                             label = appStr("Shop", "शॉप"),
                             accentColor = colors.accentGold,
                             onClick = onOpenShop
                         )
                         ProfileShortcutItem(
+                            slot = com.oralive.ora_live.data.AppIconSlot.PROFILE_BACKPACK,
                             icon = Icons.Rounded.Backpack,
                             label = appStr("Backpack", "बैकपैक"),
                             accentColor = colors.accentPink,
                             onClick = onOpenBackpack
                         )
                         ProfileShortcutItem(
+                            slot = com.oralive.ora_live.data.AppIconSlot.PROFILE_DATA_CENTER,
                             icon = Icons.Rounded.Insights,
                             label = appStr("Data Center", "डेटा सेंटर"),
                             accentColor = colors.accentGold,
                             onClick = onOpenDataCenter
                         )
                         ProfileShortcutItem(
+                            slot = com.oralive.ora_live.data.AppIconSlot.PROFILE_FAMILY,
                             icon = Icons.Rounded.Groups,
                             label = appStr("Family", "फैमिली"),
                             accentColor = colors.accentPink,
@@ -452,12 +457,14 @@ fun ProfileScreen(
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         ProfileShortcutItem(
+                            slot = com.oralive.ora_live.data.AppIconSlot.PROFILE_SETTINGS,
                             icon = Icons.Rounded.Settings,
                             label = appStr("Settings", "सेटिंग्स"),
                             accentColor = colors.accentGold,
                             onClick = onOpenSettings
                         )
                         ProfileShortcutItem(
+                            slot = com.oralive.ora_live.data.AppIconSlot.PROFILE_CP,
                             icon = Icons.Rounded.Favorite,
                             label = appStr("CP", "CP"),
                             accentColor = colors.accentPink,
@@ -755,8 +762,9 @@ private fun CompactWalletCard(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Rounded.Diamond,
+                com.oralive.ora_live.ui.components.DynamicAppIcon(
+                    slot = com.oralive.ora_live.data.AppIconSlot.PROFILE_WALLET,
+                    fallbackIcon = Icons.Rounded.Diamond,
                     contentDescription = "Diamonds",
                     tint = colors.onGold,
                     modifier = Modifier.size(18.dp)
@@ -828,8 +836,9 @@ private fun CompactVipCard(
                     .background(colors.onGold.copy(alpha = 0.14f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.WorkspacePremium,
+                com.oralive.ora_live.ui.components.DynamicAppIcon(
+                    slot = com.oralive.ora_live.data.AppIconSlot.PROFILE_VIP,
+                    fallbackIcon = Icons.Rounded.WorkspacePremium,
                     contentDescription = "VIP",
                     tint = colors.onGold,
                     modifier = Modifier.size(19.dp)
@@ -841,6 +850,7 @@ private fun CompactVipCard(
 
 @Composable
 private fun ProfileShortcutItem(
+    slot: String,
     icon: ImageVector,
     label: String,
     accentColor: Color,
@@ -869,8 +879,9 @@ private fun ProfileShortcutItem(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
+            com.oralive.ora_live.ui.components.DynamicAppIcon(
+                slot = slot,
+                fallbackIcon = icon,
                 contentDescription = label,
                 tint = accentColor,
                 modifier = Modifier.size(24.dp)
@@ -916,8 +927,13 @@ private fun ThemeModeButton(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = iconFor(currentMode),
+                com.oralive.ora_live.ui.components.DynamicAppIcon(
+                    slot = com.oralive.ora_live.data.AppIconSlot.PROFILE_THEME,
+                    fallbackIcon = iconFor(currentMode),
+                    contentDescription = null,
+                    tint = colors.accentPink,
+                    modifier = Modifier.size(16.dp)
+                )
                     contentDescription = "Theme Mode",
                     tint = colors.accentPink,
                     modifier = Modifier.size(16.dp)

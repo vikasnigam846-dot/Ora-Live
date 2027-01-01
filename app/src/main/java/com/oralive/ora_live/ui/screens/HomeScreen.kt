@@ -299,8 +299,13 @@ private fun HomeTopBar(
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = if (hasMyRoom) Icons.Rounded.MeetingRoom else Icons.Rounded.Add,
+                    com.oralive.ora_live.ui.components.DynamicAppIcon(
+                        slot = if (hasMyRoom) {
+                            com.oralive.ora_live.data.AppIconSlot.HOME_MY_ROOM
+                        } else {
+                            com.oralive.ora_live.data.AppIconSlot.HOME_CREATE_ROOM
+                        },
+                        fallbackIcon = if (hasMyRoom) Icons.Rounded.MeetingRoom else Icons.Rounded.Add,
                         contentDescription = if (hasMyRoom) {
                             appStr("My Room", "मेरा रूम")
                         } else {
@@ -335,8 +340,9 @@ private fun HomeTopBar(
                 border = BorderStroke(1.dp, colors.cardBorder)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
+                    com.oralive.ora_live.ui.components.DynamicAppIcon(
+                        slot = com.oralive.ora_live.data.AppIconSlot.HOME_SEARCH,
+                        fallbackIcon = Icons.Rounded.Search,
                         contentDescription = "Search",
                         tint = colors.textPrimary,
                         modifier = Modifier.size(18.dp)
@@ -356,8 +362,9 @@ private fun HomeTopBar(
                 border = BorderStroke(1.dp, colors.cardBorder)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.NotificationsNone,
+                    com.oralive.ora_live.ui.components.DynamicAppIcon(
+                        slot = com.oralive.ora_live.data.AppIconSlot.HOME_NOTIFICATIONS,
+                        fallbackIcon = Icons.Rounded.NotificationsNone,
                         contentDescription = "Notifications",
                         tint = colors.textPrimary,
                         modifier = Modifier.size(18.dp)
@@ -522,8 +529,9 @@ private fun BannerMicWaveGraphic(tintColor: Color) {
                 .background(tintColor.copy(alpha = 0.24f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Mic,
+            com.oralive.ora_live.ui.components.DynamicAppIcon(
+                slot = com.oralive.ora_live.data.AppIconSlot.HOME_MIC,
+                fallbackIcon = Icons.Rounded.Mic,
                 contentDescription = null,
                 tint = tintColor,
                 modifier = Modifier.size(24.dp)

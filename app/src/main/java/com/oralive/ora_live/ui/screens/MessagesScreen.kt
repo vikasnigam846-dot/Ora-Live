@@ -180,10 +180,12 @@ fun MessagesScreen(
                             )
                         },
                         leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
+                            com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                slot = com.oralive.ora_live.data.AppIconSlot.MESSAGES_SEARCH,
+                                fallbackIcon = Icons.Rounded.Search,
                                 contentDescription = null,
-                                tint = colors.accentPink
+                                tint = colors.accentPink,
+                                modifier = Modifier.size(20.dp)
                             )
                         },
                         trailingIcon = {
@@ -284,10 +286,12 @@ fun MessagesScreen(
             titleContentColor = colors.textPrimary,
             textContentColor = colors.textSecondary,
             icon = {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
+                com.oralive.ora_live.ui.components.DynamicAppIcon(
+                    slot = com.oralive.ora_live.data.AppIconSlot.MESSAGES_DELETE,
+                    fallbackIcon = Icons.Rounded.DeleteOutline,
                     contentDescription = null,
-                    tint = colors.error
+                    tint = colors.error,
+                    modifier = Modifier.size(24.dp)
                 )
             },
             title = {

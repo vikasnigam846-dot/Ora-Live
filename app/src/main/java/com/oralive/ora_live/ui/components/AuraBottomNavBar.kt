@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.oralive.ora_live.data.AppIconSlot
 import com.oralive.ora_live.data.appStr
 import com.oralive.ora_live.ui.theme.AuraOrange
 import com.oralive.ora_live.ui.theme.AuraPink
@@ -100,18 +101,21 @@ fun AuraBottomNavBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BottomNavItem(
+                    slot = AppIconSlot.NAV_HOME,
                     icon = Icons.Rounded.Home,
                     label = appStr("Home", "होम"),
                     selected = selectedTab == BottomNavTab.HOME,
                     onClick = onHomeClick
                 )
                 BottomNavItem(
+                    slot = AppIconSlot.NAV_DISCOVER,
                     icon = Icons.Rounded.Explore,
                     label = appStr("Discover", "डिस्कवर"),
                     selected = selectedTab == BottomNavTab.DISCOVER,
                     onClick = onDiscoverClick
                 )
                 BottomNavItem(
+                    slot = AppIconSlot.NAV_MESSAGES,
                     icon = Icons.Rounded.ChatBubbleOutline,
                     label = appStr("Messages", "मैसेज"),
                     selected = selectedTab == BottomNavTab.MESSAGES,
@@ -119,6 +123,7 @@ fun AuraBottomNavBar(
                     onClick = onMessagesClick
                 )
                 BottomNavItem(
+                    slot = AppIconSlot.NAV_PROFILE,
                     icon = Icons.Rounded.Person,
                     label = appStr("Profile", "प्रोफ़ाइल"),
                     selected = selectedTab == BottomNavTab.PROFILE,
@@ -131,6 +136,7 @@ fun AuraBottomNavBar(
 
 @Composable
 private fun BottomNavItem(
+    slot: String,
     icon: ImageVector,
     label: String,
     selected: Boolean,
@@ -146,8 +152,9 @@ private fun BottomNavItem(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(contentAlignment = Alignment.TopEnd) {
-            Icon(
-                imageVector = icon,
+            DynamicAppIcon(
+                slot = slot,
+                fallbackIcon = icon,
                 contentDescription = label,
                 tint = if (selected) colors.accentGold else colors.textSecondary,
                 modifier = Modifier

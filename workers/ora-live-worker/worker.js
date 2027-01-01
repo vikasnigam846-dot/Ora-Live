@@ -320,6 +320,9 @@ const CATALOG_PREFIXES = [
   { prefix: "level/entry show/", category: "level_entry_show", hidden: false },
   { prefix: "level/entry-show/", category: "level_entry_show", hidden: false },
   { prefix: "level/entry_show/", category: "level_entry_show", hidden: false },
+  { prefix: "app icon/", category: "app_icon", hidden: false },
+  { prefix: "app_icon/", category: "app_icon", hidden: false },
+  { prefix: "app-icon/", category: "app_icon", hidden: false },
   { prefix: "hidden/frames/", category: "frame", hidden: true },
   { prefix: "hidden_frames/", category: "frame", hidden: true },
   { prefix: "hidden/entries/", category: "entry", hidden: true },
@@ -1295,6 +1298,13 @@ export default {
       const levelIcons = items.filter((it) => it.category === "level_icon");
       const entryShows = items.filter((it) => it.category === "level_entry_show");
       return jsonRes({ ok: true, levelIcons, entryShows });
+    }
+
+    // Dynamic App Icons endpoint (R2 app icon/ folder)
+    if (path === "/app-icons" && (request.method === "GET" || request.method === "HEAD")) {
+      const items = await scanCatalog(env, origin, { includeHidden: false });
+      const icons = items.filter((it) => it.category === "app_icon");
+      return jsonRes({ ok: true, count: icons.length, icons });
     }
 
     // Dynamic R2 asset catalog (frames, entries, chat-bubbles, gifts, wallpapers, vip-badges, emojis + hidden items)

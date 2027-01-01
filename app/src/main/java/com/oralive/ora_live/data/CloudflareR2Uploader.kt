@@ -185,6 +185,7 @@ object CloudflareR2Uploader {
             "chat_bubble", "chat_buble", "chat-bubble", "bubble/", "bubbles/",
             "frames/", "frame/", "entry/", "entries/", "entry show", "entry_show", "entry-show",
             "gift_patti", "vip-badge", "vip_badge", "vip_patti", "level/", "level_icon", "level icon",
+            "app icon", "app_icon", "app-icon",
             "special_uid", "hidden/", "patti/", "gifts/", "gift/", "emojis/", "emoji/"
         )
         if (forbiddenFolders.any { clean.contains(it) }) return false
@@ -517,4 +518,70 @@ object CloudflareR2Uploader {
             parser = ::parseR2CatalogJson
         )
     }
+
+    /** Fetches remote App Icons manifest from Cloudflare Worker `/app-icons`. Returns null on network failure. */
+    suspend fun fetchRemoteAppIcons(
+        workerUrl: String = DEFAULT_WORKER_URL,
+        forceRefresh: Boolean = true
+    ): List<AppIconRemoteEntry>? = withContext(Dispatchers.IO) {
+        val cleanEndpoint = workerUrl.trim().trimEnd('/') + "/app-icons"
+        try {
+            val req = Request.Builder()
+                .url(cleanEndpoint)
+                .apply { if (forceRefresh) header("Cache-Control", "no-cache") }
+                .get()
+                .build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext null
+                val raw = resp.body?.string().orEmpty()
+                if (raw.isBlank()) return@withContext null
+                val json = JSONObject(raw)
+                val arr = json.optJSONArray("icons") ?: return@withContext emptyList()
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        val url = o.optString("url").trim()
+                        val key = o.optString("key").trim()
+                        if (url.isNotBlank() && key.isNotBlank()) {
+                            add(
+                                AppIconRemoteEntry(
+                                    id = o.optString("id"),
+                                    key = key,
+                                    name = o.optString("name"),
+                                    url = url,
+                                    mediaType = o.optString("mediaType", "image"),
+                                    size = o.optLong("size", 0L),
+                                    uploaded = o.optString("uploaded")
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Downloads raw bytes for one remote asset (used for hidden local app-icon installation). */
+    fun downloadBytesBlocking(url: String): ByteArray? {
+        return try {
+            val req = Request.Builder().url(url).get().build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) null else resp.body?.bytes()
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
 }
+
+data class AppIconRemoteEntry(
+    val id: String,
+    val key: String,
+    val name: String,
+    val url: String,
+    val mediaType: String,
+    val size: Long,
+    val uploaded: String
+)

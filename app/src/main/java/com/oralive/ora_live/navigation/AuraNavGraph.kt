@@ -1246,6 +1246,9 @@ fun AuraNavGraph(
 
     LaunchedEffect(Unit) {
         CloudflareR2Uploader.initDiskCache(context)
+        launch {
+            com.oralive.ora_live.data.AppIconPackManager.syncAndInstallGradually(context)
+        }
         CloudflareR2Uploader.readCachedR2Catalog(context)?.let { cachedCatalog ->
             ProfileStoreData.mergeRemoteCatalog(cachedCatalog)
             RoomGiftCatalog.mergeRemoteGifts(cachedCatalog.publicItems + cachedCatalog.hiddenItems)

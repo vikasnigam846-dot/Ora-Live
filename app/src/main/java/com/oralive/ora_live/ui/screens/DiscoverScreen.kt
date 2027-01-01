@@ -300,8 +300,9 @@ fun DiscoverScreen(
                                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Diamond,
+                                com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                    slot = com.oralive.ora_live.data.AppIconSlot.DISCOVER_WALLET,
+                                    fallbackIcon = Icons.Rounded.Diamond,
                                     contentDescription = "Diamonds",
                                     tint = AuraCyan,
                                     modifier = Modifier.size(16.dp)
@@ -347,8 +348,9 @@ fun DiscoverScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier.padding(bottom = 8.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.EmojiEvents,
+                                        com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                            slot = com.oralive.ora_live.data.AppIconSlot.DISCOVER_RANKING,
+                                            fallbackIcon = Icons.Rounded.EmojiEvents,
                                             contentDescription = null,
                                             tint = colors.accentGold,
                                             modifier = Modifier.size(17.dp)
@@ -386,8 +388,9 @@ fun DiscoverScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.PhotoLibrary,
+                                        com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                            slot = com.oralive.ora_live.data.AppIconSlot.DISCOVER_MOMENTS,
+                                            fallbackIcon = Icons.Rounded.PhotoLibrary,
                                             contentDescription = null,
                                             tint = colors.accentPink,
                                             modifier = Modifier.size(17.dp)
@@ -486,8 +489,9 @@ fun DiscoverScreen(
                         .clickable { showCreateSheet = true },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
+                    com.oralive.ora_live.ui.components.DynamicAppIcon(
+                        slot = com.oralive.ora_live.data.AppIconSlot.DISCOVER_ADD_MOMENT,
+                        fallbackIcon = Icons.Rounded.Add,
                         contentDescription = appStr("Post Moment", "मोमेंट पोस्ट करें"),
                         tint = colors.onGradient,
                         modifier = Modifier.size(30.dp)
@@ -1027,24 +1031,28 @@ private fun MomentCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 MomentActionButton(
+                    slot = com.oralive.ora_live.data.AppIconSlot.DISCOVER_LIKE,
                     icon = if (post.isLikedByMe) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     countText = post.likesCount.toString(),
                     tint = if (post.isLikedByMe) colors.error else colors.textSecondary,
                     onClick = onLikeClick
                 )
                 MomentActionButton(
+                    slot = com.oralive.ora_live.data.AppIconSlot.DISCOVER_COMMENT,
                     icon = Icons.Rounded.ChatBubbleOutline,
                     countText = post.comments.size.toString(),
                     tint = colors.textSecondary,
                     onClick = onCommentClick
                 )
                 MomentActionButton(
+                    slot = com.oralive.ora_live.data.AppIconSlot.DISCOVER_GIFT,
                     icon = Icons.Rounded.CardGiftcard,
                     countText = post.giftCount.toString(),
                     tint = colors.accentPink,
                     onClick = onGiftClick
                 )
                 MomentActionButton(
+                    slot = com.oralive.ora_live.data.AppIconSlot.DISCOVER_SHARE,
                     icon = Icons.Rounded.Share,
                     countText = post.shareCount.toString(),
                     tint = colors.textSecondary,
@@ -1149,6 +1157,7 @@ private fun MomentPhotoView(
 
 @Composable
 private fun MomentActionButton(
+    slot: String,
     icon: ImageVector,
     countText: String,
     tint: Color,
@@ -1161,8 +1170,9 @@ private fun MomentActionButton(
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
+        com.oralive.ora_live.ui.components.DynamicAppIcon(
+            slot = slot,
+            fallbackIcon = icon,
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size(20.dp)

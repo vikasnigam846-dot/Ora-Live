@@ -344,8 +344,9 @@ fun UserProfileScreen(
                                 onClick = onToggleFollow,
                                 modifier = Modifier.weight(1f),
                                 leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.PersonAddAlt1,
+                                    com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                        slot = com.oralive.ora_live.data.AppIconSlot.WALL_FOLLOW,
+                                        fallbackIcon = Icons.Rounded.PersonAddAlt1,
                                         contentDescription = null,
                                         tint = colors.onGradient,
                                         modifier = Modifier.size(18.dp)
@@ -359,8 +360,9 @@ fun UserProfileScreen(
                             onClick = onMessageClick,
                             modifier = Modifier.weight(1f),
                             leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.ChatBubbleOutline,
+                                com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                    slot = com.oralive.ora_live.data.AppIconSlot.WALL_CHAT,
+                                    fallbackIcon = Icons.Rounded.ChatBubbleOutline,
                                     contentDescription = null,
                                     tint = colors.onGradient,
                                     modifier = Modifier.size(18.dp)
@@ -414,8 +416,9 @@ fun UserProfileScreen(
                             modifier = Modifier.align(Alignment.Center),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PhotoCamera,
+                            com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                slot = com.oralive.ora_live.data.AppIconSlot.WALL_CAMERA,
+                                fallbackIcon = Icons.Rounded.PhotoCamera,
                                 contentDescription = null,
                                 tint = WallBrightGold.copy(alpha = 0.45f),
                                 modifier = Modifier.size(34.dp)
@@ -462,10 +465,12 @@ fun UserProfileScreen(
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.45f))
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        com.oralive.ora_live.ui.components.DynamicAppIcon(
+                            slot = com.oralive.ora_live.data.AppIconSlot.WALL_BACK,
+                            fallbackIcon = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Back",
-                            tint = Color.White
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
 
@@ -493,8 +498,9 @@ fun UserProfileScreen(
                                             modifier = Modifier.size(14.dp)
                                         )
                                     } else {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Edit,
+                                        com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                            slot = com.oralive.ora_live.data.AppIconSlot.WALL_EDIT,
+                                            fallbackIcon = Icons.Rounded.Edit,
                                             contentDescription = "Set Wall",
                                             tint = WallBrightGold,
                                             modifier = Modifier.size(14.dp)
@@ -913,8 +919,9 @@ fun UserProfileScreen(
                                             modifier = Modifier.fillMaxSize()
                                         )
                                     } else {
-                                        Icon(
-                                            imageVector = Icons.Rounded.EmojiEvents,
+                                        com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                            slot = com.oralive.ora_live.data.AppIconSlot.WALL_HONORS,
+                                            fallbackIcon = Icons.Rounded.EmojiEvents,
                                             contentDescription = null,
                                             tint = WallBrightGold,
                                             modifier = Modifier.size(24.dp)
@@ -931,8 +938,9 @@ fun UserProfileScreen(
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Groups,
+                                        com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                            slot = com.oralive.ora_live.data.AppIconSlot.WALL_FAMILY,
+                                            fallbackIcon = Icons.Rounded.Groups,
                                             contentDescription = null,
                                             tint = WallBrightGold.copy(alpha = 0.85f),
                                             modifier = Modifier.size(13.dp)
@@ -1703,8 +1711,9 @@ private fun TopGifterRankRow(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Rounded.Diamond,
+                com.oralive.ora_live.ui.components.DynamicAppIcon(
+                    slot = com.oralive.ora_live.data.AppIconSlot.WALL_DIAMOND,
+                    fallbackIcon = Icons.Rounded.Diamond,
                     contentDescription = null,
                     tint = Color(0xFF38BDF8),
                     modifier = Modifier.size(13.dp)

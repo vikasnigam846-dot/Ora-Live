@@ -259,6 +259,7 @@ private val MicOffRed = Color(0xFFEF4444)
 private data class RoomMenuAction(
     val id: String,
     val label: String,
+    val iconSlot: String? = null,
     val icon: ImageVector? = null,
     @DrawableRes val iconRes: Int? = null,
     val onClick: () -> Unit
@@ -469,6 +470,7 @@ fun RoomScreen(
                 RoomMenuAction(
                     id = "music",
                     label = if (currentLang == AppLanguage.HINDI) "संगीत" else "Music",
+                    iconSlot = com.oralive.ora_live.data.AppIconSlot.ROOM_MUSIC,
                     icon = Icons.Rounded.MusicNote,
                     onClick = {
                         showBottomMenuSheet = false
@@ -480,6 +482,7 @@ fun RoomScreen(
                 RoomMenuAction(
                     id = "youtube",
                     label = "YouTube",
+                    iconSlot = com.oralive.ora_live.data.AppIconSlot.ROOM_YOUTUBE,
                     icon = Icons.Rounded.PlayArrow,
                     onClick = {
                         showBottomMenuSheet = false
@@ -491,6 +494,7 @@ fun RoomScreen(
                 RoomMenuAction(
                     id = "share",
                     label = if (currentLang == AppLanguage.HINDI) "शेयर" else "Share",
+                    iconSlot = com.oralive.ora_live.data.AppIconSlot.ROOM_SHARE,
                     icon = Icons.Rounded.Share,
                     onClick = {
                         showBottomMenuSheet = false
@@ -502,6 +506,7 @@ fun RoomScreen(
                 RoomMenuAction(
                     id = "clear_chat",
                     label = if (currentLang == AppLanguage.HINDI) "चैट साफ" else "Clear Chat",
+                    iconSlot = com.oralive.ora_live.data.AppIconSlot.ROOM_CLEAR_CHAT,
                     iconRes = R.drawable.ic_clear_chat,
                     onClick = {
                         showBottomMenuSheet = false
@@ -514,6 +519,7 @@ fun RoomScreen(
                     RoomMenuAction(
                         id = "wallpaper",
                         label = if (currentLang == AppLanguage.HINDI) "वॉलपेपर" else "Wallpaper",
+                        iconSlot = com.oralive.ora_live.data.AppIconSlot.ROOM_WALLPAPER,
                         iconRes = R.drawable.ic_wallpaper,
                         onClick = {
                             showBottomMenuSheet = false
@@ -741,9 +747,13 @@ fun RoomScreen(
                                 .clickable { showExitConfirm = true },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
+                            com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                slot = com.oralive.ora_live.data.AppIconSlot.ROOM_EXIT,
+                                fallbackIcon = Icons.Rounded.Close,
                                 contentDescription = "Exit Room",
+                                tint = MicOffRed,
+                                modifier = Modifier.size(18.dp)
+                            )
                                 tint = MicOffRed,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1032,8 +1042,9 @@ fun RoomScreen(
                                 .clickable { submitChatAndClose() },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.Send,
+                            com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                slot = com.oralive.ora_live.data.AppIconSlot.ROOM_SEND,
+                                fallbackIcon = Icons.AutoMirrored.Rounded.Send,
                                 contentDescription = "Send",
                                 tint = colors.onGold,
                                 modifier = Modifier.size(18.dp)
@@ -1213,8 +1224,9 @@ fun RoomScreen(
                                 .padding(horizontal = 9.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ChatBubbleOutline,
+                            com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                slot = com.oralive.ora_live.data.AppIconSlot.ROOM_CHAT,
+                                fallbackIcon = Icons.Rounded.ChatBubbleOutline,
                                 contentDescription = "Chat",
                                 tint = Color.White.copy(alpha = 0.72f),
                                 modifier = Modifier.size(11.dp)
@@ -1238,6 +1250,11 @@ fun RoomScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RoomControlIconButton(
+                            slot = if (isMyMicOn) {
+                                com.oralive.ora_live.data.AppIconSlot.ROOM_MIC_ON
+                            } else {
+                                com.oralive.ora_live.data.AppIconSlot.ROOM_MIC_OFF
+                            },
                             icon = if (isMyMicOn) Icons.Rounded.Mic else Icons.Rounded.MicOff,
                             label = "Mic",
                             isActive = isMyMicOn,
@@ -1245,6 +1262,11 @@ fun RoomScreen(
                             onClick = onToggleMic
                         )
                         RoomControlIconButton(
+                            slot = if (isSpeakerOn) {
+                                com.oralive.ora_live.data.AppIconSlot.ROOM_SPEAKER_ON
+                            } else {
+                                com.oralive.ora_live.data.AppIconSlot.ROOM_SPEAKER_OFF
+                            },
                             icon = if (isSpeakerOn) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
                             label = "Speaker",
                             isActive = isSpeakerOn,
@@ -1255,6 +1277,7 @@ fun RoomScreen(
                             "सिर्फ सीट पर बैठे यूज़र ही इमोजी चला सकते हैं"
                         )
                         RoomControlIconButton(
+                            slot = com.oralive.ora_live.data.AppIconSlot.ROOM_EMOJI,
                             icon = Icons.Rounded.EmojiEmotions,
                             label = "Emoji",
                             isActive = showEmojiSheet,
@@ -1280,6 +1303,7 @@ fun RoomScreen(
                             }
                         ) {
                             RoomControlIconButton(
+                                slot = com.oralive.ora_live.data.AppIconSlot.ROOM_GIFT,
                                 icon = Icons.Rounded.CardGiftcard,
                                 label = "Gift",
                                 isActive = false,
@@ -1731,7 +1755,16 @@ fun RoomScreen(
                                     .border(1.dp, colors.cardBorder, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (action.iconRes != null) {
+                                if (action.iconSlot != null) {
+                                    com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                        slot = action.iconSlot,
+                                        fallbackIcon = action.icon,
+                                        fallbackRes = action.iconRes,
+                                        contentDescription = action.label,
+                                        tint = colors.accentPink,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                } else if (action.iconRes != null) {
                                     Icon(
                                         painter = painterResource(id = action.iconRes),
                                         contentDescription = action.label,
@@ -3009,8 +3042,13 @@ private fun RoomMicSeatItem(
                                 )
                             )
                     )
-                    Icon(
-                        imageVector = if (seat.isLocked) Icons.Rounded.Lock else Icons.Rounded.Weekend,
+                    com.oralive.ora_live.ui.components.DynamicAppIcon(
+                        slot = if (seat.isLocked) {
+                            com.oralive.ora_live.data.AppIconSlot.ROOM_SEAT_LOCKED
+                        } else {
+                            com.oralive.ora_live.data.AppIconSlot.ROOM_SEAT
+                        },
+                        fallbackIcon = if (seat.isLocked) Icons.Rounded.Lock else Icons.Rounded.Weekend,
                         contentDescription = if (seat.isLocked) "Locked Seat" else "Empty Seat",
                         tint = if (seat.isLocked) Color(0xFFA8A8B3).copy(alpha = 0.55f) else SeatGoldSofa,
                         modifier = Modifier.size(if (compactMode) 19.dp else 24.dp)
@@ -3181,6 +3219,21 @@ private fun MinimizeArrowsIcon(
     tint: Color,
     modifier: Modifier = Modifier
 ) {
+    val rev = com.oralive.ora_live.data.AppIconPackManager.revision
+    val hasCustom = remember(rev) {
+        com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(
+            com.oralive.ora_live.data.AppIconSlot.ROOM_MINIMIZE
+        ) != null
+    }
+    if (hasCustom) {
+        com.oralive.ora_live.ui.components.DynamicAppIcon(
+            slot = com.oralive.ora_live.data.AppIconSlot.ROOM_MINIMIZE,
+            contentDescription = "Minimize",
+            tint = tint,
+            modifier = modifier
+        )
+        return
+    }
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -3314,6 +3367,12 @@ private fun RoomGridMenuButton(
     onClick: () -> Unit
 ) {
     val tint = if (isActive) SeatGreenRing else Color.White
+    val rev = com.oralive.ora_live.data.AppIconPackManager.revision
+    val hasCustom = remember(rev) {
+        com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(
+            com.oralive.ora_live.data.AppIconSlot.ROOM_MENU
+        ) != null
+    }
 
     Box(
         modifier = Modifier
@@ -3324,15 +3383,24 @@ private fun RoomGridMenuButton(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        // 4 small squares: 2 on top, 2 on bottom
-        Canvas(modifier = Modifier.size(16.dp)) {
-            val boxSize = size.width * 0.40f
-            val gap = size.width * 0.20f
-            val radius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
-            drawRoundRect(tint, Offset(0f, 0f), Size(boxSize, boxSize), radius)
-            drawRoundRect(tint, Offset(boxSize + gap, 0f), Size(boxSize, boxSize), radius)
-            drawRoundRect(tint, Offset(0f, boxSize + gap), Size(boxSize, boxSize), radius)
-            drawRoundRect(tint, Offset(boxSize + gap, boxSize + gap), Size(boxSize, boxSize), radius)
+        if (hasCustom) {
+            com.oralive.ora_live.ui.components.DynamicAppIcon(
+                slot = com.oralive.ora_live.data.AppIconSlot.ROOM_MENU,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(18.dp)
+            )
+        } else {
+            // 4 small squares: 2 on top, 2 on bottom
+            Canvas(modifier = Modifier.size(16.dp)) {
+                val boxSize = size.width * 0.40f
+                val gap = size.width * 0.20f
+                val radius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                drawRoundRect(tint, Offset(0f, 0f), Size(boxSize, boxSize), radius)
+                drawRoundRect(tint, Offset(boxSize + gap, 0f), Size(boxSize, boxSize), radius)
+                drawRoundRect(tint, Offset(0f, boxSize + gap), Size(boxSize, boxSize), radius)
+                drawRoundRect(tint, Offset(boxSize + gap, boxSize + gap), Size(boxSize, boxSize), radius)
+            }
         }
     }
 }
@@ -3512,6 +3580,7 @@ private fun RoomChatRow(
 private fun RoomControlIconButton(
     icon: ImageVector,
     label: String,
+    slot: String? = null,
     isActive: Boolean = false,
     isDestructive: Boolean = false,
     isHighlightedCenter: Boolean = false,
@@ -3554,12 +3623,22 @@ private fun RoomControlIconButton(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = tint,
-            modifier = Modifier.size(18.dp)
-        )
+        if (slot != null) {
+            com.oralive.ora_live.ui.components.DynamicAppIcon(
+                slot = slot,
+                fallbackIcon = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(18.dp)
+            )
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }
 
