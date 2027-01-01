@@ -34,6 +34,9 @@ object FamilyCatalog {
 
     fun backgroundUrl(): String? = backgrounds.firstOrNull()?.url?.takeIf { it.isNotBlank() }
     fun frameUrl(): String? = frames.firstOrNull()?.url?.takeIf { it.isNotBlank() }
+    fun logoUrl(): String? = logos.firstOrNull()?.url?.takeIf { it.isNotBlank() }
+    fun badgeUrl(): String? = badges.firstOrNull()?.url?.takeIf { it.isNotBlank() }
+    fun profileCardUrl(): String? = profileCards.firstOrNull()?.url?.takeIf { it.isNotBlank() }
 
     fun mergeRemoteItems(items: List<R2CatalogItem>) {
         val nextBg = mutableListOf<R2CatalogItem>()

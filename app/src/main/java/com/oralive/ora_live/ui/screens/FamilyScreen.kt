@@ -873,14 +873,18 @@ private fun FamilyHeroHeader(
 ) {
     val familyBgUrl = remember(FamilyCatalog.catalogRevision) { FamilyCatalog.backgroundUrl() }
     val familyFrameUrl = remember(FamilyCatalog.catalogRevision) { FamilyCatalog.frameUrl() }
+    val familyLogoFallbackUrl = remember(FamilyCatalog.catalogRevision) { FamilyCatalog.logoUrl() }
+    val familyBadgeUrl = remember(FamilyCatalog.catalogRevision) { FamilyCatalog.badgeUrl() }
+    val familyProfileCardUrl = remember(FamilyCatalog.catalogRevision) { FamilyCatalog.profileCardUrl() }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .background(Brush.verticalGradient(listOf(FamHeaderTop, FamHeaderMid, FamHeaderBot)))
     ) {
-        if (!familyBgUrl.isNullOrBlank()) {
+        val headerBg = familyBgUrl ?: familyProfileCardUrl
+        if (!headerBg.isNullOrBlank()) {
             AsyncImage(
-                model = familyBgUrl,
+                model = headerBg,
                 contentDescription = "Family background",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize()
@@ -987,9 +991,10 @@ private fun FamilyHeroHeader(
                             .padding(3.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (family.logoUrl.isNotBlank()) {
+                        val logoModel = family.logoUrl.ifBlank { familyLogoFallbackUrl.orEmpty() }
+                        if (logoModel.isNotBlank()) {
                             AsyncImage(
-                                model = family.logoUrl,
+                                model = logoModel,
                                 contentDescription = family.name,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
@@ -1046,12 +1051,23 @@ private fun FamilyHeroHeader(
         }
 
         Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = family.name,
-            color = FamGold,
-            fontWeight = FontWeight.Bold,
-            fontSize = 16.sp
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = family.name,
+                color = FamGold,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp
+            )
+            if (!familyBadgeUrl.isNullOrBlank()) {
+                Spacer(modifier = Modifier.width(6.dp))
+                AsyncImage(
+                    model = familyBadgeUrl,
+                    contentDescription = "Family badge",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
         Text(
             text = "ID: ${family.numericId}",
             color = FamTextMint.copy(alpha = 0.8f),
