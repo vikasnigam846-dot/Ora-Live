@@ -1339,7 +1339,7 @@ fun AuraNavGraph(
                 coins = fbUser.coin,
                 diamonds = fbUser.diamond,
                 level = fbUser.level,
-                wealthXp = fbUser.wealthXp.toInt(),
+                wealthXp = fbUser.wealthXp,
                 isBanned = fbUser.isBanned,
                 myRoomId = fbUser.myRoomId,
                 equippedFrameId = fbUser.equippedFrameId,
@@ -2307,7 +2307,7 @@ fun AuraNavGraph(
                                             coins = fbUser.coin,
                                             diamonds = fbUser.diamond,
                                             level = fbUser.level,
-                                            wealthXp = fbUser.wealthXp.toInt(),
+                                            wealthXp = fbUser.wealthXp,
                                             isBanned = fbUser.isBanned,
                                             myRoomId = resolvedMyRoomId
                                         )
@@ -2476,8 +2476,8 @@ fun AuraNavGraph(
                                 country = resolvedCountry,
                                 coins = if (isEdit) null else (fbUser?.coin ?: 0L),
                                 diamonds = if (isEdit) null else (fbUser?.diamond ?: 100),
-                                level = if (isEdit) null else (fbUser?.level ?: 1),
-                                wealthXp = if (isEdit) null else (fbUser?.wealthXp?.toInt() ?: 0),
+                                level = if (isEdit) null else (fbUser?.level ?: 0),
+                                wealthXp = if (isEdit) null else (fbUser?.wealthXp ?: 0L),
                                 isBanned = if (isEdit) null else (fbUser?.isBanned ?: false),
                                 myRoomId = restoredRoomId
                             )
@@ -2704,17 +2704,18 @@ fun AuraNavGraph(
                                 senderAvatarUrl = currentProfile.avatarUrl,
                                 senderFrameId = currentProfile.equippedFrameId,
                                 senderLevel = currentProfile.level,
-                                senderWealthXp = (currentProfile.wealthXp + gift.diamondsCost).toLong(),
+                                senderWealthXp = currentProfile.wealthXp + gift.diamondsCost.toLong(),
                                 senderCountry = currentProfile.country.ifBlank { "India" },
                                 recipientNetworkIds = recipientIds,
                                 totalDiamonds = gift.diamondsCost.toLong(),
                                 perRecipientDiamonds = gift.diamondsCost.toLong()
                             )
+                            val updatedMomentXp = currentProfile.wealthXp + gift.diamondsCost.toLong()
                             FirebaseRoomRepository.spendDiamondsInFirestore(
                                 context = context,
                                 amount = gift.diamondsCost,
-                                newLevel = currentProfile.level,
-                                newWealthXp = currentProfile.wealthXp + gift.diamondsCost
+                                newLevel = com.oralive.ora_live.data.WealthLevelCatalog.levelForXp(updatedMomentXp),
+                                newWealthXp = updatedMomentXp
                             )
                         }
                         paid
@@ -2928,7 +2929,8 @@ fun AuraNavGraph(
             composable(Screen.WealthLevel.route) {
                 WealthLevelScreen(
                     profile = currentProfile,
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    onOpenSupport = { navController.navigate(Screen.HelpFeedback.route) }
                 )
             }
 
@@ -3050,11 +3052,12 @@ fun AuraNavGraph(
                     onBuyItem = { item ->
                         coroutineScope.launch {
                             if (userPreferences.purchaseShopItem(item)) {
+                                val nextXp = currentProfile.wealthXp + item.priceDiamonds.toLong()
                                 FirebaseRoomRepository.spendDiamondsInFirestore(
                                     context = context,
                                     amount = item.priceDiamonds,
-                                    newLevel = currentProfile.level,
-                                    newWealthXp = currentProfile.wealthXp + item.priceDiamonds
+                                    newLevel = com.oralive.ora_live.data.WealthLevelCatalog.levelForXp(nextXp),
+                                    newWealthXp = nextXp
                                 )
                                 // Save purchased item to Firestore so it restores on any device/login.
                                 FirebaseRoomRepository.addBackpackItemsToFirestore(
@@ -3067,11 +3070,12 @@ fun AuraNavGraph(
                     onBuyFrame = { frame ->
                         coroutineScope.launch {
                             if (userPreferences.purchaseFrameItem(frame)) {
+                                val nextXp = currentProfile.wealthXp + frame.priceDiamonds.toLong()
                                 FirebaseRoomRepository.spendDiamondsInFirestore(
                                     context = context,
                                     amount = frame.priceDiamonds,
-                                    newLevel = currentProfile.level,
-                                    newWealthXp = currentProfile.wealthXp + frame.priceDiamonds
+                                    newLevel = com.oralive.ora_live.data.WealthLevelCatalog.levelForXp(nextXp),
+                                    newWealthXp = nextXp
                                 )
                                 FirebaseRoomRepository.addBackpackItemsToFirestore(
                                     context = context,
@@ -3645,11 +3649,12 @@ fun AuraNavGraph(
                                     ).show()
                                 } else {
                                     userPreferences.addBackpackItem(wp.itemId)
+                                    val nextXp = currentProfile.wealthXp + price.toLong()
                                     FirebaseRoomRepository.spendDiamondsInFirestore(
                                         context = context,
                                         amount = price,
-                                        newLevel = currentProfile.level,
-                                        newWealthXp = currentProfile.wealthXp + price
+                                        newLevel = com.oralive.ora_live.data.WealthLevelCatalog.levelForXp(nextXp),
+                                        newWealthXp = nextXp
                                     )
                                     Toast.makeText(
                                         context,
@@ -4234,8 +4239,8 @@ fun AuraNavGraph(
                             country = currentProfile.country.ifBlank { base?.country.orEmpty() },
                             equippedFrameId = currentProfile.equippedFrameId ?: base?.equippedFrameId,
                             vipLevel = maxOf(currentProfile.vipLevel, base?.vipLevel ?: 0),
-                            level = maxOf(currentProfile.level, base?.level ?: 1),
-                            wealthXp = maxOf(currentProfile.wealthXp.toLong(), base?.wealthXp ?: 0L),
+                            level = maxOf(currentProfile.level, base?.level ?: 0),
+                            wealthXp = maxOf(currentProfile.wealthXp, base?.wealthXp ?: 0L),
                             charmTotal = base?.charmTotal ?: 0L,
                             followCount = base?.followCount ?: currentProfile.following,
                             fansCount = base?.fansCount ?: currentProfile.followers,

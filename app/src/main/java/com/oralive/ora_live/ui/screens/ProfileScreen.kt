@@ -74,7 +74,9 @@ import androidx.compose.ui.unit.sp
 import com.oralive.ora_live.data.AppThemeMode
 import com.oralive.ora_live.data.ProfileStoreData
 import com.oralive.ora_live.data.UserProfile
+import com.oralive.ora_live.data.WealthLevelCatalog
 import com.oralive.ora_live.data.appStr
+import com.oralive.ora_live.ui.components.WealthLevelAssetGraphic
 import com.oralive.ora_live.ui.components.AuraBackground
 import com.oralive.ora_live.ui.components.AuraBottomNavBar
 import com.oralive.ora_live.ui.components.AuraLogo
@@ -228,20 +230,16 @@ fun ProfileScreen(
 
                                 Spacer(modifier = Modifier.height(6.dp))
 
-                                val currentTier = ProfileStoreData.wealthLevels.lastOrNull { it.level <= profile.level }
-                                    ?: ProfileStoreData.wealthLevels.first()
-                                val nextTier = ProfileStoreData.wealthLevels.firstOrNull { it.level > profile.level }
-                                val progressFraction = if (nextTier != null) {
-                                    val span = (nextTier.requiredXp - currentTier.requiredXp).coerceAtLeast(1)
-                                    ((profile.wealthXp - currentTier.requiredXp).toFloat() / span).coerceIn(0.08f, 1f)
-                                } else {
-                                    1f
-                                }
+                                val currentTier = WealthLevelCatalog.tierForLevel(profile.level)
+                                val nextTier = WealthLevelCatalog.nextTierForLevel(profile.level)
+                                val progressFraction = WealthLevelCatalog.progressFractionForXp(profile.wealthXp)
+                                    .coerceIn(0.08f, 1f)
                                 val progressText = if (nextTier != null) {
                                     "${profile.wealthXp}/${nextTier.requiredXp}"
                                 } else {
                                     "MAX"
                                 }
+                                val levelIconUrl = WealthLevelCatalog.iconUrlForLevel(profile.level)
 
                                 Surface(
                                     modifier = Modifier
@@ -297,12 +295,20 @@ fun ProfileScreen(
                                         .padding(horizontal = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Star,
-                                        contentDescription = "Wealth Level",
-                                        tint = colors.onGold,
-                                        modifier = Modifier.size(14.dp)
-                                    )
+                                    if (!levelIconUrl.isNullOrBlank()) {
+                                        WealthLevelAssetGraphic(
+                                            url = levelIconUrl,
+                                            contentDescription = "Wealth Level Icon",
+                                            size = 16.dp
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Star,
+                                            contentDescription = "Wealth Level",
+                                            tint = colors.onGold,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = "Lv.${profile.level}",

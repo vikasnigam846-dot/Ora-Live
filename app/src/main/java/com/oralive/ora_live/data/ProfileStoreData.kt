@@ -7,8 +7,9 @@ import androidx.compose.runtime.setValue
 data class WealthLevelTier(
     val level: Int,
     val title: String,
-    val requiredXp: Int,
-    val reward: String
+    val requiredXp: Long,
+    val upgradeNeed: Long? = null,
+    val reward: String = ""
 )
 
 data class RechargePack(
@@ -79,18 +80,8 @@ data class ShopItem(
 
 object ProfileStoreData {
 
-    val wealthLevels: List<WealthLevelTier> = listOf(
-        WealthLevelTier(1, "Newcomer", 0, "Starter Profile Badge & UID"),
-        WealthLevelTier(2, "Rising Voice", 200, "Silver Avatar Glow + 20 Bonus Diamonds"),
-        WealthLevelTier(3, "Room Regular", 500, "Custom Bio Highlight Badge"),
-        WealthLevelTier(4, "Chatter Star", 1000, "Neon Chat Tag in Rooms"),
-        WealthLevelTier(5, "Stage Singer", 1800, "Golden Mic Seat Ring"),
-        WealthLevelTier(6, "Ora Host", 2800, "Priority Room Listing Boost"),
-        WealthLevelTier(7, "Royal Speaker", 4200, "Purple Aura Entry Sparkle"),
-        WealthLevelTier(8, "Super Star", 6000, "Exclusive Wing Avatar Frame"),
-        WealthLevelTier(9, "Diamond Icon", 8500, "Royal Voice Room Crown"),
-        WealthLevelTier(10, "Aura Legend", 12000, "Supreme Legend Aura & All Perks")
-    )
+    val wealthLevels: List<WealthLevelTier>
+        get() = WealthLevelCatalog.tiers
 
     val rechargePacks: List<RechargePack> = listOf(
         RechargePack("pack_37500", 37_500, "Starter Tier", "INR 520.48"),
@@ -496,6 +487,7 @@ object ProfileStoreData {
             nextNonFrameItems != dynamicNonFrameItems
         dynamicFrames = nextFrames
         dynamicNonFrameItems = nextNonFrameItems
+        WealthLevelCatalog.mergeRemoteItems(allRemote)
         isRemoteCatalogLoaded = true
         if (changed) {
             catalogRevision++

@@ -184,10 +184,16 @@ fun ParticipantActionSheet(
                 color = colors.accentPink
             )
             Spacer(modifier = Modifier.height(6.dp))
-            AuraTagPill(
-                text = participant.role.label,
-                accentColor = if (participant.role == RoomRole.OWNER) colors.accentOrange else colors.accentPurple
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                WealthLevelBadge(level = participant.level)
+                AuraTagPill(
+                    text = participant.role.label,
+                    accentColor = if (participant.role == RoomRole.OWNER) colors.accentOrange else colors.accentPurple
+                )
+            }
             if (isRoomMember) {
                 Spacer(modifier = Modifier.height(6.dp))
                 AuraTagPill(

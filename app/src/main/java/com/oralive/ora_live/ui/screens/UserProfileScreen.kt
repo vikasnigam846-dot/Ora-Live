@@ -230,7 +230,7 @@ fun UserProfileScreen(
         }
     }
     val displayCountry = wallData?.country.orEmpty()
-    val displayLevel = (wallData?.level ?: 1).coerceAtLeast(1)
+    val displayLevel = (wallData?.level ?: 0).coerceIn(0, com.oralive.ora_live.data.WealthLevelCatalog.MAX_LEVEL)
     val displayVipLevel = wallData?.vipLevel ?: 0
     val followCount = wallData?.followCount ?: user.followingCount
     val fansCount = (wallData?.fansCount ?: user.followersCount) + if (!isMe && isFollowing) 1 else 0
@@ -262,7 +262,7 @@ fun UserProfileScreen(
                 subtitle = "Level Progress",
                 icon = Icons.Rounded.Star,
                 accent = WallBrightGold,
-                unlocked = displayLevel >= 1
+                unlocked = displayLevel >= 0
             ),
             WallBadgeItem(
                 id = "badge_vip",
@@ -663,30 +663,7 @@ fun UserProfileScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = Color(0xFF334155).copy(alpha = 0.85f),
-                            border = BorderStroke(0.7.dp, Color(0xFF94A3B8).copy(alpha = 0.5f))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Star,
-                                    contentDescription = null,
-                                    tint = WallBrightGold,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                                Spacer(modifier = Modifier.width(3.dp))
-                                Text(
-                                    text = "Lv.$displayLevel",
-                                    color = Color.White,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
+                        com.oralive.ora_live.ui.components.WealthLevelBadge(level = displayLevel)
 
                         Spacer(modifier = Modifier.width(8.dp))
 

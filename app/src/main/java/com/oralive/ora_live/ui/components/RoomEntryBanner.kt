@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oralive.ora_live.data.ProfileStoreData
 import com.oralive.ora_live.data.ShopCategory
+import com.oralive.ora_live.data.WealthLevelCatalog
 import com.oralive.ora_live.data.appStr
 import com.oralive.ora_live.room.RoomEntryBannerEvent
 import kotlinx.coroutines.Dispatchers
@@ -90,16 +91,18 @@ fun RoomEntryBanner(
             ProfileStoreData.shopItemById(id)?.takeIf { it.category == ShopCategory.ENTRY_EFFECT }
         }
     }
-    val customPattiUrl = remember(event.entryPattiUrl, event.entryEffectId, ProfileStoreData.catalogRevision) {
+    val levelEntryUrl = remember(event.level, WealthLevelCatalog.catalogRevision) {
+        WealthLevelCatalog.entryShowUrlForLevel(event.level)
+    }
+    val customPattiUrl = remember(event.entryPattiUrl, event.entryEffectId, levelEntryUrl, ProfileStoreData.catalogRevision) {
         val direct = event.entryPattiUrl?.trim().orEmpty()
         val fromItem = entryEffectItem?.frameAssetName?.trim().orEmpty()
         val fromCatalog = event.entryEffectId?.let { ProfileStoreData.entryUrlForId(it) }.orEmpty().trim()
-        direct.ifBlank { fromItem }.ifBlank { fromCatalog }
+        direct.ifBlank { fromItem }.ifBlank { fromCatalog }.ifBlank { levelEntryUrl.orEmpty() }
     }
-    // Entry effect equipped -> render its patti with the user's name layered on top.
-    // No entry effect -> render the default Royal Black + Gold gradient banner.
-    val hasCustomPatti = (event.entryEffectId != null || event.entryPattiUrl != null) &&
-        customPattiUrl.isNotBlank()
+    // Entry effect equipped (or Wealth Level Entry Show unlocked) -> render its patti with the user's name layered on top.
+    // Otherwise -> render the default Royal Black + Gold gradient banner.
+    val hasCustomPatti = customPattiUrl.startsWith("http://", true) || customPattiUrl.startsWith("https://", true)
     val bannerContext = LocalContext.current
     var pattiHasPhotoSlot by remember(event.id, customPattiUrl) { mutableStateOf(false) }
     LaunchedEffect(event.id, customPattiUrl, hasCustomPatti) {
@@ -253,6 +256,7 @@ fun RoomEntryBanner(
                                     modifier = Modifier.padding(end = 2.dp)
                                 )
                             }
+                            WealthLevelBadge(level = event.level, compact = true)
                             Text(
                                 text = event.userName,
                                 style = TextStyle(

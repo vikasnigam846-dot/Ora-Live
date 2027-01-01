@@ -314,6 +314,12 @@ const CATALOG_PREFIXES = [
   { prefix: "special_uid/", category: "special_uid", hidden: false },
   { prefix: "emojis/", category: "emoji", hidden: false },
   { prefix: "emoji/", category: "emoji", hidden: false },
+  { prefix: "level/level icon/", category: "level_icon", hidden: false },
+  { prefix: "level/level-icon/", category: "level_icon", hidden: false },
+  { prefix: "level/level_icon/", category: "level_icon", hidden: false },
+  { prefix: "level/entry show/", category: "level_entry_show", hidden: false },
+  { prefix: "level/entry-show/", category: "level_entry_show", hidden: false },
+  { prefix: "level/entry_show/", category: "level_entry_show", hidden: false },
   { prefix: "hidden/frames/", category: "frame", hidden: true },
   { prefix: "hidden_frames/", category: "frame", hidden: true },
   { prefix: "hidden/entries/", category: "entry", hidden: true },
@@ -1281,6 +1287,14 @@ export default {
       const items = await scanCatalog(env, origin, { includeHidden: false });
       const emojis = items.filter((it) => it.category === "emoji");
       return jsonRes({ ok: true, count: emojis.length, emojis });
+    }
+
+    // Wealth Level assets endpoint (R2 level/level icon/ and level/entry show/)
+    if (path === "/levels" && (request.method === "GET" || request.method === "HEAD")) {
+      const items = await scanCatalog(env, origin, { includeHidden: false });
+      const levelIcons = items.filter((it) => it.category === "level_icon");
+      const entryShows = items.filter((it) => it.category === "level_entry_show");
+      return jsonRes({ ok: true, levelIcons, entryShows });
     }
 
     // Dynamic R2 asset catalog (frames, entries, chat-bubbles, gifts, wallpapers, vip-badges, emojis + hidden items)

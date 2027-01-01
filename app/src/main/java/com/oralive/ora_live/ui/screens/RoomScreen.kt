@@ -219,6 +219,7 @@ import com.oralive.ora_live.ui.components.configureYouTubeWebView
 import com.oralive.ora_live.ui.components.SeatGiftArrivalBurst
 import com.oralive.ora_live.ui.components.SvgaFrameView
 import com.oralive.ora_live.ui.components.SvgaStaticIcon
+import com.oralive.ora_live.ui.components.WealthLevelBadge
 import com.oralive.ora_live.ui.components.YouTubeWindowMode
 import com.oralive.ora_live.ui.theme.AuraCyan
 import com.oralive.ora_live.ui.theme.AuraHorizontalBrush
@@ -3436,12 +3437,15 @@ private fun RoomChatRow(
             }
         }
         val chatTextBlock: @Composable (Modifier) -> Unit = { boxMod ->
-            Box(
+            Row(
                 modifier = boxMod,
-                contentAlignment = Alignment.CenterStart
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                WealthLevelBadge(level = message.senderLevel, compact = true)
                 ClickableText(
                     text = annotatedMessage,
+                    modifier = Modifier.weight(1f, fill = false),
                     style = TextStyle(
                         color = Color.White,
                         fontSize = MaterialTheme.typography.bodyMedium.fontSize,

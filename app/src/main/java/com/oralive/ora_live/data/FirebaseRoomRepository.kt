@@ -586,8 +586,8 @@ object FirebaseRoomRepository {
                         country = storedCountry,
                         coin = existingSnap.getLong("coin") ?: 0L,
                         diamond = (existingSnap.getLong("diamond") ?: 100L).toInt(),
-                        level = (existingSnap.getLong("level") ?: 1L).toInt().coerceAtLeast(1),
                         wealthXp = existingSnap.getLong("wealthXp") ?: 0L,
+                        level = WealthLevelCatalog.levelForXp(existingSnap.getLong("wealthXp") ?: 0L),
                         noblePoints = existingSnap.getLong("noblePoints") ?: 0L,
                         isBanned = existingSnap.getBoolean("isBanned") ?: false,
                         myRoomId = storedRoomId,
@@ -628,8 +628,8 @@ object FirebaseRoomRepository {
                             country = userInsideTx.getString("country").orEmpty().ifBlank { deviceCountry },
                             coin = userInsideTx.getLong("coin") ?: 0L,
                             diamond = (userInsideTx.getLong("diamond") ?: 100L).toInt(),
-                            level = (userInsideTx.getLong("level") ?: 1L).toInt().coerceAtLeast(1),
                             wealthXp = userInsideTx.getLong("wealthXp") ?: 0L,
+                            level = WealthLevelCatalog.levelForXp(userInsideTx.getLong("wealthXp") ?: 0L),
                             noblePoints = userInsideTx.getLong("noblePoints") ?: 0L,
                             isBanned = userInsideTx.getBoolean("isBanned") ?: false,
                             myRoomId = userInsideTx.getString("myRoomId").orEmpty()
@@ -665,7 +665,7 @@ object FirebaseRoomRepository {
                             "country" to deviceCountry,
                             "coin" to 0L,
                             "diamond" to 100L,
-                            "level" to 1,
+                            "level" to 0,
                             "wealthXp" to 0L,
                             "noblePoints" to 0L,
                             "isBanned" to false,
@@ -691,7 +691,7 @@ object FirebaseRoomRepository {
                         country = deviceCountry,
                         coin = 0L,
                         diamond = 100,
-                        level = 1,
+                        level = 0,
                         wealthXp = 0L,
                         isBanned = false,
                         myRoomId = derivedRoomId
@@ -742,8 +742,8 @@ object FirebaseRoomRepository {
                 country = snap.getString("country").orEmpty(),
                 coin = snap.getLong("coin") ?: 0L,
                 diamond = (snap.getLong("diamond") ?: 100L).toInt(),
-                level = (snap.getLong("level") ?: 1L).toInt().coerceAtLeast(1),
                 wealthXp = snap.getLong("wealthXp") ?: 0L,
+                level = WealthLevelCatalog.levelForXp(snap.getLong("wealthXp") ?: 0L),
                 isBanned = snap.getBoolean("isBanned") ?: false,
                 myRoomId = snap.getString("myRoomId").orEmpty().ifBlank { computeRoomIdForUid(numUid) },
                 equippedFrameId = snap.getString("equippedFrameId")?.ifBlank { null },
@@ -1044,11 +1044,8 @@ object FirebaseRoomRepository {
                 val newDiamonds = (currentDiamonds - actualDeduct).coerceAtLeast(0L)
                 val oldWealthXp = userSnap.getLong("wealthXp") ?: 0L
                 val updatedWealthXp = oldWealthXp + actualDeduct
-                val computedLevel = ProfileStoreData.wealthLevels
-                    .lastOrNull { updatedWealthXp.toInt() >= it.requiredXp }
-                    ?.level
-                    ?.coerceAtLeast(senderLevel.coerceAtLeast(1))
-                    ?: senderLevel.coerceAtLeast(1)
+                val computedLevel = WealthLevelCatalog.levelForXp(updatedWealthXp)
+                    .coerceAtLeast(senderLevel.coerceIn(0, WealthLevelCatalog.MAX_LEVEL))
 
                 // Prepare sender rank doc
                 val senderData = (senderRankSnap.data ?: emptyMap()).toMutableMap()
@@ -1150,7 +1147,7 @@ object FirebaseRoomRepository {
         context: Context,
         amount: Int,
         newLevel: Int,
-        newWealthXp: Int
+        newWealthXp: Long
     ): Boolean {
         if (amount <= 0) return true
         val fs = getFirestore(context) ?: return true
@@ -1169,8 +1166,8 @@ object FirebaseRoomRepository {
                     userRef,
                     mapOf(
                         "diamond" to (currentDiamonds - amount.toLong()),
-                        "level" to newLevel.coerceAtLeast(1),
-                        "wealthXp" to newWealthXp.toLong()
+                        "level" to newLevel.coerceIn(0, WealthLevelCatalog.MAX_LEVEL),
+                        "wealthXp" to newWealthXp
                     )
                 )
                 true
@@ -1376,10 +1373,7 @@ object FirebaseRoomRepository {
                 userSnap?.getLong("wealthXp") ?: 0L,
                 rankSnap?.getLong("wealthXp") ?: 0L
             )
-            val level = maxOf(
-                (userSnap?.getLong("level") ?: 1L).toInt().coerceAtLeast(1),
-                (rankSnap?.getLong("level") ?: 1L).toInt().coerceAtLeast(1)
-            )
+            val level = WealthLevelCatalog.levelForXp(wealthXp)
             val charmTotal = rankSnap?.getLong("hostTotal") ?: 0L
 
             @Suppress("UNCHECKED_CAST")
@@ -2207,7 +2201,7 @@ object FirebaseRoomRepository {
         context: Context,
         amount: Int,
         newLevel: Int,
-        newWealthXp: Int,
+        newWealthXp: Long,
         newNoblePoints: Long = 0L,
         newVipLevel: Int = 0
     ): Boolean {
@@ -2225,8 +2219,8 @@ object FirebaseRoomRepository {
                 val prevVip = (snap.getLong("vipLevel") ?: 0L).toInt()
                 val updates = mutableMapOf<String, Any>(
                     "diamond" to (currentDiamonds + amount.toLong()),
-                    "level" to newLevel.coerceAtLeast(1),
-                    "wealthXp" to newWealthXp.toLong(),
+                    "level" to newLevel.coerceIn(0, WealthLevelCatalog.MAX_LEVEL),
+                    "wealthXp" to newWealthXp,
                     "noblePoints" to maxOf(prevNoble + amount.toLong() * ProfileStoreData.NOBLE_POINTS_PER_DIAMOND, newNoblePoints),
                     "vipLevel" to maxOf(prevVip, newVipLevel)
                 )
@@ -2282,7 +2276,7 @@ object FirebaseRoomRepository {
         }
         if (now - persistedTs < 300_000L) return
         if (prefs != null &&
-            prefs.getInt("economy_synced_lvl_$authUid", -1) == level.coerceAtLeast(1) &&
+            prefs.getInt("economy_synced_lvl_$authUid", -1) == level.coerceIn(0, WealthLevelCatalog.MAX_LEVEL) &&
             prefs.getLong("economy_synced_xp_$authUid", -1L) == wealthXp.coerceAtLeast(0L)
         ) {
             return
@@ -2294,7 +2288,7 @@ object FirebaseRoomRepository {
                 "name" to name.trim().ifBlank { "Ora User" },
                 "photo" to avatarUrl.trim(),
                 "equippedFrameId" to equippedFrameId.orEmpty(),
-                "level" to level.coerceAtLeast(1),
+                "level" to level.coerceIn(0, WealthLevelCatalog.MAX_LEVEL),
                 "wealthXp" to wealthXp.coerceAtLeast(0L),
                 "followersCount" to followersCount.toLong()
             )
@@ -3102,6 +3096,7 @@ object FirebaseRoomRepository {
                     "entryEffectId" to entryEffectId.orEmpty(),
                     "entryPattiUrl" to entryPattiUrl.trim(),
                     "vipLevel" to vipLevel,
+                    "level" to participant.level,
                     "role" to participant.role.name,
                     "joinedAt" to System.currentTimeMillis(),
                     "lastSeenAt" to System.currentTimeMillis()
@@ -3319,7 +3314,7 @@ object FirebaseRoomRepository {
             networkUserId, occupant.uid, occupant.name, occupant.username,
             occupant.avatarUrl, occupant.avatarIndex, occupant.frameId.orEmpty(),
             occupant.bubbleId.orEmpty(), occupant.role.name, occupant.isMicOn,
-            occupant.isMutedByMod
+            occupant.isMutedByMod, occupant.level
         ).hashCode()
         if (lastSeatWriteByKey[seatKey] == payloadHash) return
         val seatRef = fs.collection(COL_ROOMS).document(roomId)
@@ -3338,6 +3333,7 @@ object FirebaseRoomRepository {
                     "occupantFrameId" to occupant.frameId.orEmpty(),
                     "occupantBubbleId" to occupant.bubbleId.orEmpty(),
                     "occupantRole" to occupant.role.name,
+                    "occupantLevel" to occupant.level,
                     "isMicOn" to occupant.isMicOn,
                     "isMutedByMod" to occupant.isMutedByMod,
                     "activeEmojiUrl" to occupant.activeEmojiUrl,
@@ -3573,6 +3569,7 @@ object FirebaseRoomRepository {
                         "giftPrefixText" to message.giftPrefixText.orEmpty(),
                         "giftSuffixText" to message.giftSuffixText.orEmpty(),
                         "bubbleId" to message.bubbleId.orEmpty(),
+                        "senderLevel" to message.senderLevel,
                         "timestamp" to System.currentTimeMillis()
                     )
                 ).await()
@@ -3761,7 +3758,8 @@ object FirebaseRoomRepository {
                             frameId = d.getString("frameId")?.ifBlank { null },
                             bubbleId = d.getString("bubbleId")?.ifBlank { null },
                             role = role,
-                            isMicOn = false
+                            isMicOn = false,
+                            level = (d.getLong("level") ?: 0L).toInt().coerceIn(0, WealthLevelCatalog.MAX_LEVEL)
                         )
                         RoomPresenceParticipant(
                             participant = p,
@@ -3836,7 +3834,8 @@ object FirebaseRoomRepository {
                                 activeEmojiUrl = d.getString("activeEmojiUrl")?.ifBlank { null },
                                 activeEmojiType = d.getString("activeEmojiType")?.ifBlank { null },
                                 activeEmojiAt = d.getLong("activeEmojiAt") ?: 0L,
-                                lastSeenAt = d.getLong("lastSeenAt") ?: 0L
+                                lastSeenAt = d.getLong("lastSeenAt") ?: 0L,
+                                level = (d.getLong("occupantLevel") ?: 0L).toInt().coerceIn(0, WealthLevelCatalog.MAX_LEVEL)
                             )
                         }
                     }
@@ -3995,7 +3994,7 @@ object FirebaseRoomRepository {
             "name" to senderName.trim().ifBlank { "Ora User" },
             "photo" to senderAvatarUrl.trim(),
             "equippedFrameId" to senderFrameId.orEmpty(),
-            "level" to senderLevel.coerceAtLeast(1),
+            "level" to senderLevel.coerceIn(0, WealthLevelCatalog.MAX_LEVEL),
             "wealthXp" to senderWealthXp,
             "country" to senderCountry
         )
@@ -4146,7 +4145,10 @@ object FirebaseRoomRepository {
                         avatarUrl = d.getString("photo").orEmpty(),
                         country = d.getString("country").orEmpty(),
                         equippedFrameId = d.getString("equippedFrameId")?.ifBlank { null },
-                        level = (d.getLong("level") ?: 1L).toInt().coerceAtLeast(1),
+                        level = maxOf(
+                            (d.getLong("level") ?: 0L).toInt().coerceIn(0, WealthLevelCatalog.MAX_LEVEL),
+                            WealthLevelCatalog.levelForXp(d.getLong("wealthXp") ?: 0L)
+                        ),
                         wealthXp = d.getLong("wealthXp") ?: 0L,
                         wealthToday = if (d.getString("wealthDayKey") == dayKey) (d.getLong("wealthToday") ?: 0L) else 0L,
                         wealthWeek = if (d.getString("wealthWeekKey") == weekKey) (d.getLong("wealthWeek") ?: 0L) else 0L,

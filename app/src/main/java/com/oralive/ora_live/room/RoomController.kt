@@ -126,7 +126,8 @@ class RoomController(
                 savedAdmins.contains(LOCAL_USER_ID) -> RoomRole.ADMIN
                 else -> RoomRole.MEMBER
             },
-            isMicOn = false
+            isMicOn = false,
+            level = currentUser.level
         )
 
         val seats = (1..room.seatCount).map { num ->
@@ -185,6 +186,8 @@ class RoomController(
                     ?.frameAssetName
                     ?.trim()
             }.orEmpty()
+        }.ifBlank {
+            com.oralive.ora_live.data.WealthLevelCatalog.entryShowUrlForLevel(currentUser.level).orEmpty()
         }
         // Show RoomEntryBanner when:
         //  (a) user equipped a Shop ENTRY_EFFECT patti (Vip3 Effect, Send Gift 3, etc.) -> show photo+name WITHOUT frame, OR
@@ -205,7 +208,8 @@ class RoomController(
             entryEffectId = entryPattiId,
             entryPattiUrl = entryPattiUrl.ifBlank { null },
             vipLevel = visibleVipLevel,
-            isAdmin = savedAdmins.contains(LOCAL_USER_ID)
+            isAdmin = savedAdmins.contains(LOCAL_USER_ID),
+            level = currentUser.level
         )
 
         val initialJoinedMembers = buildSet {
@@ -1990,7 +1994,8 @@ class RoomController(
                     avatarIndex = profile.avatarIndex,
                     avatarUrl = profile.avatarUrl,
                     frameId = profile.equippedFrameId,
-                    bubbleId = profile.equippedBubbleId
+                    bubbleId = profile.equippedBubbleId,
+                    level = profile.level
                 )
             } else {
                 p
@@ -2026,6 +2031,8 @@ class RoomController(
                     ?.frameAssetName
                     ?.trim()
             }.orEmpty()
+        }.ifBlank {
+            com.oralive.ora_live.data.WealthLevelCatalog.entryShowUrlForLevel(profile.level).orEmpty()
         }
         myEntryEffectId = entryPattiIdNow
         myVipLevel = effectiveVipNow
@@ -2309,7 +2316,8 @@ class RoomController(
             senderName = enforcedSenderName,
             text = clean,
             isFromMe = true,
-            bubbleId = resolvedBubble
+            bubbleId = resolvedBubble,
+            senderLevel = meParticipant?.level ?: 0
         )
         _session.value = current.copy(messages = (current.messages + myMsg).takeLast(90))
         publishSignalChatMessage(current.room.id, myMsg)
@@ -2342,7 +2350,8 @@ class RoomController(
             giftFallbackEmoji = payload.optString("giftFallbackEmoji").ifBlank { null },
             giftPrefixText = payload.optString("giftPrefixText").ifBlank { null },
             giftSuffixText = payload.optString("giftSuffixText").ifBlank { null },
-            bubbleId = payload.optString("bubbleId").ifBlank { null }
+            bubbleId = payload.optString("bubbleId").ifBlank { null },
+            senderLevel = payload.optInt("senderLevel", 0).coerceIn(0, com.oralive.ora_live.data.WealthLevelCatalog.MAX_LEVEL)
         )
         _session.value = current.copy(messages = (current.messages + msg).takeLast(90))
     }
@@ -2361,6 +2370,7 @@ class RoomController(
             put("giftFallbackEmoji", message.giftFallbackEmoji.orEmpty())
             put("giftPrefixText", message.giftPrefixText.orEmpty())
             put("giftSuffixText", message.giftSuffixText.orEmpty())
+            put("senderLevel", message.senderLevel)
         }
         val sentNow = com.oralive.ora_live.audio.AuraSignalingManager.publish(
             type = "chat",
@@ -2428,8 +2438,10 @@ class RoomController(
             avatarUrl = participant.avatarUrl,
             frameId = participant.frameId,
             entryEffectId = entryEffectId,
+            entryPattiUrl = com.oralive.ora_live.data.WealthLevelCatalog.entryShowUrlForLevel(participant.level),
             vipLevel = vipLevel,
-            isAdmin = participant.role == RoomRole.ADMIN
+            isAdmin = participant.role == RoomRole.ADMIN,
+            level = participant.level
         )
         _session.value = current.copy(
             messages = current.messages + RoomChatMessage(
@@ -2622,9 +2634,12 @@ class RoomController(
                         avatarUrl = entry.participant.avatarUrl,
                         frameId = entry.participant.frameId,
                         entryEffectId = entry.entryEffectId,
-                        entryPattiUrl = entry.entryPattiUrl.ifBlank { null },
+                        entryPattiUrl = entry.entryPattiUrl.trim().ifBlank {
+                            com.oralive.ora_live.data.WealthLevelCatalog.entryShowUrlForLevel(entry.participant.level)
+                        },
                         vipLevel = entry.vipLevel,
-                        isAdmin = entry.participant.role == RoomRole.ADMIN
+                        isAdmin = entry.participant.role == RoomRole.ADMIN,
+                        level = entry.participant.level
                     )
                 }
         }

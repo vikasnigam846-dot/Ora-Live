@@ -183,8 +183,8 @@ object CloudflareR2Uploader {
         if (clean.isEmpty()) return true
         val forbiddenFolders = listOf(
             "chat_bubble", "chat_buble", "chat-bubble", "bubble/", "bubbles/",
-            "frames/", "frame/", "entry/", "entries/",
-            "gift_patti", "vip-badge", "vip_badge", "vip_patti",
+            "frames/", "frame/", "entry/", "entries/", "entry show", "entry_show", "entry-show",
+            "gift_patti", "vip-badge", "vip_badge", "vip_patti", "level/", "level_icon", "level icon",
             "special_uid", "hidden/", "patti/", "gifts/", "gift/", "emojis/", "emoji/"
         )
         if (forbiddenFolders.any { clean.contains(it) }) return false

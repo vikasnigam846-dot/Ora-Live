@@ -853,27 +853,10 @@ private fun RoomRankThumb(
 
 @Composable
 private fun LevelTinyBadge(level: Int) {
-    val colors = AuraTheme.colors
-    Row(
-        modifier = Modifier
-            .background(AuraPrimaryBrush, RoundedCornerShape(50))
-            .padding(horizontal = 7.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.WorkspacePremium,
-            contentDescription = null,
-            tint = colors.onGradient,
-            modifier = Modifier.size(11.dp)
-        )
-        Spacer(modifier = Modifier.width(2.dp))
-        Text(
-            text = "Lv.$level",
-            color = colors.onGradient,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
-    }
+    com.oralive.ora_live.ui.components.WealthLevelBadge(
+        level = level,
+        compact = true
+    )
 }
 
 private fun formatRankScore(score: Long): String {

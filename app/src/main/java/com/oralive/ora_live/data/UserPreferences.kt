@@ -47,8 +47,8 @@ data class UserProfile(
     val avatarIndex: Int = 0,
     val avatarUrl: String = "",
     val coverUrl: String = "",
-    val level: Int = 1,
-    val wealthXp: Int = 0,
+    val level: Int = 0,
+    val wealthXp: Long = 0L,
     val coins: Long = 0L,
     val diamonds: Int = 100,
     val isBanned: Boolean = false,
@@ -74,7 +74,7 @@ data class UserProfile(
 
 data class RechargeOutcome(
     val newDiamonds: Int,
-    val newWealthXp: Int,
+    val newWealthXp: Long,
     val newLevel: Int,
     val newNoblePoints: Long,
     val newVipLevel: Int,
@@ -175,7 +175,8 @@ class UserPreferences(private val context: Context) {
         val AVATAR_URL = stringPreferencesKey("avatar_url")
         val COVER_URL = stringPreferencesKey("cover_url")
         val LEVEL = intPreferencesKey("level")
-        val WEALTH_XP = intPreferencesKey("wealth_xp")
+        val WEALTH_XP_LEGACY = intPreferencesKey("wealth_xp")
+        val WEALTH_XP = longPreferencesKey("wealth_xp_v2")
         val DIAMONDS = intPreferencesKey("diamonds")
         val VIP_LEVEL = intPreferencesKey("vip_level")
         val OWNED_VIP_LEVELS = stringSetPreferencesKey("owned_vip_levels")
@@ -328,8 +329,8 @@ class UserPreferences(private val context: Context) {
             avatarIndex = prefs[Keys.AVATAR_INDEX] ?: 0,
             avatarUrl = prefs[Keys.AVATAR_URL] ?: "",
             coverUrl = prefs[Keys.COVER_URL] ?: "",
-            level = prefs[Keys.LEVEL] ?: 1,
-            wealthXp = prefs[Keys.WEALTH_XP] ?: 0,
+            level = computeLevelForXp(readWealthXp(prefs)),
+            wealthXp = readWealthXp(prefs),
             coins = prefs[Keys.COINS]?.toLongOrNull() ?: 0L,
             diamonds = prefs[Keys.DIAMONDS] ?: 100,
             isBanned = prefs[Keys.IS_BANNED] ?: false,
@@ -380,16 +381,14 @@ class UserPreferences(private val context: Context) {
 
     /** Returns [RechargeOutcome] including automatic Noble VIP tier unlocks. */
     suspend fun rechargeDiamonds(amount: Int, packLabel: String): RechargeOutcome {
-        var outcome = RechargeOutcome(0, 0, 1, 0L, 0, 0, emptySet())
+        var outcome = RechargeOutcome(0, 0L, 0, 0L, 0, 0, emptySet())
         context.auraDataStore.edit { prefs ->
             val currentDiamonds = prefs[Keys.DIAMONDS] ?: 100
             val nextDiamonds = currentDiamonds + amount
             prefs[Keys.DIAMONDS] = nextDiamonds
-            val currentXp = prefs[Keys.WEALTH_XP] ?: 0
-            val newXp = currentXp + amount
-            val newLevel = computeLevelForXp(newXp)
-            prefs[Keys.WEALTH_XP] = newXp
-            prefs[Keys.LEVEL] = newLevel
+            val currentXp = readWealthXp(prefs)
+            val newXp = currentXp + amount.toLong()
+            val newLevel = applyWealthXpAndLevel(prefs, newXp)
 
             val prevNoble = prefs[Keys.NOBLE_POINTS] ?: 0L
             val nextNoble = prevNoble + amount.toLong() * ProfileStoreData.NOBLE_POINTS_PER_DIAMOND
@@ -479,9 +478,8 @@ class UserPreferences(private val context: Context) {
                 backpack.add(vipTier.frameItemId)
                 prefs[Keys.BACKPACK_ITEM_IDS] = backpack
                 prefs[Keys.EQUIPPED_FRAME_ID] = vipTier.frameItemId
-                val newXp = (prefs[Keys.WEALTH_XP] ?: 0) + vipTier.priceDiamonds
-                prefs[Keys.WEALTH_XP] = newXp
-                prefs[Keys.LEVEL] = computeLevelForXp(newXp)
+                val newXp = readWealthXp(prefs) + vipTier.priceDiamonds.toLong()
+                applyWealthXpAndLevel(prefs, newXp)
                 appendWalletTransaction(
                     prefs = prefs,
                     title = runtimeStr("VIP ${vipTier.level} Purchase", "VIP ${vipTier.level} खरीदारी"),
@@ -500,9 +498,8 @@ class UserPreferences(private val context: Context) {
             val currentDiamonds = prefs[Keys.DIAMONDS] ?: 100
             if (currentDiamonds >= totalCost) {
                 prefs[Keys.DIAMONDS] = currentDiamonds - totalCost
-                val newXp = (prefs[Keys.WEALTH_XP] ?: 0) + totalCost
-                prefs[Keys.WEALTH_XP] = newXp
-                prefs[Keys.LEVEL] = computeLevelForXp(newXp)
+                val newXp = readWealthXp(prefs) + totalCost.toLong()
+                applyWealthXpAndLevel(prefs, newXp)
                 val currentScore = prefs[Keys.MY_GIFT_ACTIVITY_SCORE]?.toLongOrNull() ?: 0L
                 prefs[Keys.MY_GIFT_ACTIVITY_SCORE] = (currentScore + totalCost).toString()
                 appendWalletTransaction(
@@ -544,10 +541,8 @@ class UserPreferences(private val context: Context) {
             val currentDiamonds = prefs[Keys.DIAMONDS] ?: 100
             if (currentDiamonds >= unitCost) {
                 prefs[Keys.DIAMONDS] = currentDiamonds - unitCost
-                val newXp = (prefs[Keys.WEALTH_XP] ?: 0) + unitCost
-                prefs[Keys.WEALTH_XP] = newXp
-                val newLevel = computeLevelForXp(newXp)
-                prefs[Keys.LEVEL] = newLevel
+                val newXp = readWealthXp(prefs) + unitCost.toLong()
+                applyWealthXpAndLevel(prefs, newXp)
                 val currentScore = prefs[Keys.MY_GIFT_ACTIVITY_SCORE]?.toLongOrNull() ?: 0L
                 prefs[Keys.MY_GIFT_ACTIVITY_SCORE] = (currentScore + unitCost).toString()
 
@@ -621,9 +616,8 @@ class UserPreferences(private val context: Context) {
             if (refund <= 0) return@edit
             val currentDiamonds = prefs[Keys.DIAMONDS] ?: 0
             prefs[Keys.DIAMONDS] = currentDiamonds + refund
-            val nextXp = ((prefs[Keys.WEALTH_XP] ?: 0) - refund).coerceAtLeast(0)
-            prefs[Keys.WEALTH_XP] = nextXp
-            prefs[Keys.LEVEL] = computeLevelForXp(nextXp)
+            val nextXp = (readWealthXp(prefs) - refund.toLong()).coerceAtLeast(0L)
+            applyWealthXpAndLevel(prefs, nextXp)
             val currentScore = prefs[Keys.MY_GIFT_ACTIVITY_SCORE]?.toLongOrNull() ?: 0L
             prefs[Keys.MY_GIFT_ACTIVITY_SCORE] = (currentScore - refund).coerceAtLeast(0L).toString()
 
@@ -677,9 +671,8 @@ class UserPreferences(private val context: Context) {
                 val owned = (prefs[Keys.BACKPACK_ITEM_IDS] ?: emptySet()).toMutableSet()
                 owned.add(frame.id)
                 prefs[Keys.BACKPACK_ITEM_IDS] = owned
-                val newXp = (prefs[Keys.WEALTH_XP] ?: 0) + frame.priceDiamonds
-                prefs[Keys.WEALTH_XP] = newXp
-                prefs[Keys.LEVEL] = computeLevelForXp(newXp)
+                val newXp = readWealthXp(prefs) + frame.priceDiamonds.toLong()
+                applyWealthXpAndLevel(prefs, newXp)
                 appendWalletTransaction(
                     prefs = prefs,
                     title = "Shop: ${frame.name}",
@@ -700,9 +693,8 @@ class UserPreferences(private val context: Context) {
                 val owned = (prefs[Keys.BACKPACK_ITEM_IDS] ?: emptySet()).toMutableSet()
                 owned.add(item.id)
                 prefs[Keys.BACKPACK_ITEM_IDS] = owned
-                val newXp = (prefs[Keys.WEALTH_XP] ?: 0) + item.priceDiamonds
-                prefs[Keys.WEALTH_XP] = newXp
-                prefs[Keys.LEVEL] = computeLevelForXp(newXp)
+                val newXp = readWealthXp(prefs) + item.priceDiamonds.toLong()
+                applyWealthXpAndLevel(prefs, newXp)
                 appendWalletTransaction(
                     prefs = prefs,
                     title = "Shop: ${item.name}",
@@ -1093,7 +1085,7 @@ class UserPreferences(private val context: Context) {
         coins: Long? = null,
         diamonds: Int? = null,
         level: Int? = null,
-        wealthXp: Int? = null,
+        wealthXp: Long? = null,
         isBanned: Boolean? = null,
         myRoomId: String? = null
     ) {
@@ -1122,13 +1114,16 @@ class UserPreferences(private val context: Context) {
             }
             if (coins != null) prefs[Keys.COINS] = coins.toString()
             if (diamonds != null) prefs[Keys.DIAMONDS] = diamonds
-            if (level != null) prefs[Keys.LEVEL] = level.coerceAtLeast(1)
-            if (wealthXp != null) prefs[Keys.WEALTH_XP] = wealthXp.coerceAtLeast(0)
+            if (wealthXp != null) {
+                applyWealthXpAndLevel(prefs, wealthXp.coerceAtLeast(0L))
+            } else if (level != null) {
+                prefs[Keys.LEVEL] = level.coerceIn(0, WealthLevelCatalog.MAX_LEVEL)
+            }
             if (isBanned != null) prefs[Keys.IS_BANNED] = isBanned
             if (!myRoomId.isNullOrBlank()) prefs[Keys.MY_ROOM_ID] = myRoomId
 
-            if (prefs[Keys.LEVEL] == null) prefs[Keys.LEVEL] = 1
-            if (prefs[Keys.WEALTH_XP] == null) prefs[Keys.WEALTH_XP] = 0
+            if (prefs[Keys.LEVEL] == null) prefs[Keys.LEVEL] = 0
+            if (prefs[Keys.WEALTH_XP] == null) applyWealthXpAndLevel(prefs, readWealthXp(prefs))
             if (prefs[Keys.DIAMONDS] == null) prefs[Keys.DIAMONDS] = 100
             if (prefs[Keys.COINS] == null) prefs[Keys.COINS] = "0"
             if (prefs[Keys.FOLLOWERS] == null) prefs[Keys.FOLLOWERS] = 0
@@ -1161,7 +1156,7 @@ class UserPreferences(private val context: Context) {
         coins: Long,
         diamonds: Int,
         level: Int,
-        wealthXp: Int,
+        wealthXp: Long,
         isBanned: Boolean,
         myRoomId: String,
         equippedFrameId: String?,
@@ -1192,9 +1187,8 @@ class UserPreferences(private val context: Context) {
                 .coerceAtLeast(0)
             prefs[Keys.COINS] = coins.toString()
             prefs[Keys.DIAMONDS] = (diamonds - pendingSpend).coerceAtLeast(0)
-            val effectiveXp = (wealthXp + pendingSpend).coerceAtLeast(0)
-            prefs[Keys.LEVEL] = computeLevelForXp(effectiveXp).coerceAtLeast(level.coerceAtLeast(1))
-            prefs[Keys.WEALTH_XP] = effectiveXp
+            val effectiveXp = (wealthXp + pendingSpend.toLong()).coerceAtLeast(0L)
+            applyWealthXpAndLevel(prefs, effectiveXp)
             prefs[Keys.IS_BANNED] = isBanned
             val effectiveNoble = maxOf(prefs[Keys.NOBLE_POINTS] ?: 0L, noblePoints)
             if (effectiveNoble > 0L) prefs[Keys.NOBLE_POINTS] = effectiveNoble
@@ -1441,9 +1435,8 @@ class UserPreferences(private val context: Context) {
             val targetPost = current.firstOrNull { it.id == momentId } ?: return@edit
 
             prefs[Keys.DIAMONDS] = currentBalance - gift.diamondsCost
-            val newXp = (prefs[Keys.WEALTH_XP] ?: 0) + gift.diamondsCost
-            prefs[Keys.WEALTH_XP] = newXp
-            prefs[Keys.LEVEL] = computeLevelForXp(newXp)
+            val newXp = readWealthXp(prefs) + gift.diamondsCost.toLong()
+            applyWealthXpAndLevel(prefs, newXp)
             appendWalletTransaction(
                 prefs = prefs,
                 title = "Moment Gift: ${gift.name} (${targetPost.authorName})",
@@ -1736,11 +1729,23 @@ class UserPreferences(private val context: Context) {
         }
     }
 
-    private fun computeLevelForXp(xp: Int): Int {
-        return ProfileStoreData.wealthLevels
-            .lastOrNull { xp >= it.requiredXp }
-            ?.level ?: 1
+    private fun readWealthXp(prefs: Preferences): Long =
+        prefs[Keys.WEALTH_XP] ?: (prefs[Keys.WEALTH_XP_LEGACY]?.toLong() ?: 0L)
+
+    private fun applyWealthXpAndLevel(
+        prefs: androidx.datastore.preferences.core.MutablePreferences,
+        xp: Long
+    ): Int {
+        val safeXp = xp.coerceAtLeast(0L)
+        val newLevel = computeLevelForXp(safeXp)
+        prefs[Keys.WEALTH_XP] = safeXp
+        prefs.remove(Keys.WEALTH_XP_LEGACY)
+        prefs[Keys.LEVEL] = newLevel
+        return newLevel
     }
+
+    private fun computeLevelForXp(xp: Long): Int =
+        WealthLevelCatalog.levelForXp(xp)
 
     private fun upsertComboWalletTransaction(
         prefs: androidx.datastore.preferences.core.MutablePreferences,

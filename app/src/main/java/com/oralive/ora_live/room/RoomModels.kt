@@ -23,7 +23,8 @@ data class RoomParticipant(
     val activeEmojiUrl: String? = null,
     val activeEmojiType: String? = null,
     val activeEmojiAt: Long = 0L,
-    val lastSeenAt: Long = 0L
+    val lastSeenAt: Long = 0L,
+    val level: Int = 0
 )
 
 data class RoomSeat(
@@ -42,7 +43,8 @@ data class RoomChatMessage(
     val giftFallbackEmoji: String? = null,
     val giftPrefixText: String? = null,
     val giftSuffixText: String? = null,
-    val bubbleId: String? = null
+    val bubbleId: String? = null,
+    val senderLevel: Int = 0
 )
 
 data class RoomEntryEvent(
@@ -58,7 +60,7 @@ data class RoomEntryEvent(
     val giftPattiUrl: String? = null,
     val entryUrl: String? = null,
     val entryMediaType: String? = null,
-    val level: Int = 1,
+    val level: Int = 0,
     val createdAt: Long = 0L
 )
 
@@ -92,7 +94,8 @@ data class RoomEntryBannerEvent(
     val entryEffectId: String? = null,
     val entryPattiUrl: String? = null,
     val vipLevel: Int = 0,
-    val isAdmin: Boolean = false
+    val isAdmin: Boolean = false,
+    val level: Int = 0
 )
 
 data class RoomSessionState(
