@@ -3495,6 +3495,12 @@ fun AuraNavGraph(
                             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                         }
                     },
+                    onToggleAdmin = { targetId ->
+                        val message = roomController.toggleAdmin(targetId)
+                        if (!message.isNullOrBlank()) {
+                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     onToggleMic = {
                         toggleMyMicWithPermission()
                     },
@@ -4669,10 +4675,6 @@ fun AuraNavGraph(
                     if (msg != null) Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
             },
-            onToggleAdmin = {
-                val msg = roomController.toggleAdmin(freshTarget.userId)
-                if (msg != null) Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-            },
             onKickOut = {
                 val msg = roomController.kickUser(freshTarget.userId)
                 if (msg != null) Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -4685,7 +4687,9 @@ fun AuraNavGraph(
                 pendingRoomMentionName = freshTarget.username.ifBlank {
                     FirebaseRoomRepository.deriveUsername("", "", freshTarget.uid)
                 }
-            }
+            },
+            isRoomMember = activeSession.joinedMemberIds.contains(freshTarget.userId) ||
+                activeSession.savedMembers.any { it.userId == freshTarget.userId }
         )
     }
 

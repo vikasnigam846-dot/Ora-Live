@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -46,7 +47,9 @@ import com.oralive.ora_live.data.ProfileStoreData
 import com.oralive.ora_live.data.ShopCategory
 import com.oralive.ora_live.data.appStr
 import com.oralive.ora_live.room.RoomEntryBannerEvent
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import androidx.compose.foundation.basicMarquee
 
@@ -97,6 +100,17 @@ fun RoomEntryBanner(
     // No entry effect -> render the default Royal Black + Gold gradient banner.
     val hasCustomPatti = (event.entryEffectId != null || event.entryPattiUrl != null) &&
         customPattiUrl.isNotBlank()
+    val bannerContext = LocalContext.current
+    var pattiHasPhotoSlot by remember(event.id, customPattiUrl) { mutableStateOf(false) }
+    LaunchedEffect(event.id, customPattiUrl, hasCustomPatti) {
+        pattiHasPhotoSlot = if (hasCustomPatti && customPattiUrl.endsWith(".svga", ignoreCase = true)) {
+            withContext(Dispatchers.IO) {
+                AuraSvgaParser.hasDynamicImageKey(bannerContext, customPattiUrl, "Avatar")
+            }
+        } else {
+            false
+        }
+    }
 
     val defaultBgBrush = remember {
         Brush.horizontalGradient(
@@ -183,6 +197,9 @@ fun RoomEntryBanner(
                                 svgaAspectRatio = w / h
                             }
                         },
+                        dynamicAvatarUrl = if (pattiHasPhotoSlot) {
+                            event.avatarUrl.ifBlank { null }
+                        } else null,
                         modifier = Modifier.matchParentSize()
                     )
                 }
@@ -198,25 +215,28 @@ fun RoomEntryBanner(
                         ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AvatarWithFrame(
-                        name = event.userName,
-                        avatarIndex = event.avatarIndex,
-                        svgaSource = if (hasCustomPatti) null else frameAsset,
-                        size = 42.dp,
-                        frameColors = if (hasCustomPatti) null else frameColors,
-                        photoBorderWidth = if (hasCustomPatti) 1.5.dp else 1.4.dp,
-                        photoBorderColor = if (hasCustomPatti) Color.White else Color(0xFFF6E27A),
-                        avatarUrl = event.avatarUrl
-                    )
-
-                    Spacer(modifier = Modifier.width(10.dp))
+                    if (!hasCustomPatti) {
+                        AvatarWithFrame(
+                            name = event.userName,
+                            avatarIndex = event.avatarIndex,
+                            svgaSource = frameAsset,
+                            size = 42.dp,
+                            frameColors = frameColors,
+                            photoBorderWidth = 1.4.dp,
+                            photoBorderColor = Color(0xFFF6E27A),
+                            avatarUrl = event.avatarUrl
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                    }
 
                     Column(
                         modifier = Modifier
                             .weight(1f)
                             .then(
                                 if (hasCustomPatti) {
-                                    Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                    Modifier
+                                        .background(Color(0x99000000), RoundedCornerShape(10.dp))
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
                                 } else {
                                     Modifier
                                 }

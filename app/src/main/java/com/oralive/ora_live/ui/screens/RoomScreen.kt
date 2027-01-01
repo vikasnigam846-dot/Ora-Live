@@ -280,6 +280,7 @@ fun RoomScreen(
     onOpenMemberProfile: (RoomParticipant) -> Unit,
     onJoinRoomMember: () -> Unit,
     onRespondJoinRequest: (String, Boolean) -> Unit = { _, _ -> },
+    onToggleAdmin: (String) -> Unit = {},
     onToggleMic: () -> Unit,
     onToggleSpeaker: () -> Unit,
     onSendChat: (String) -> Unit,
@@ -2474,6 +2475,26 @@ fun RoomScreen(
                                             color = colors.textSecondary
                                         )
                                     }
+                                    if (session.roleOf(RoomController.LOCAL_USER_ID) == RoomRole.OWNER &&
+                                        member.userId != RoomController.LOCAL_USER_ID &&
+                                        session.joinedMemberIds.contains(member.userId)
+                                    ) {
+                                        TextButton(
+                                            onClick = { onToggleAdmin(member.userId) },
+                                            modifier = Modifier.padding(start = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = if (role == RoomRole.ADMIN) {
+                                                    appStr("Remove Admin", "एडमिन हटाएं")
+                                                } else {
+                                                    appStr("Make Admin", "एडमिन बनाएं")
+                                                },
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = colors.accentPurple
+                                            )
+                                        }
+                                    }
                                     if (seatNum != null) {
                                         Surface(
                                             shape = RoundedCornerShape(50),
@@ -2915,25 +2936,6 @@ private fun RoomMicSeatItem(
                     photoScale = avatarBoxSize.value / frameBoxSize.value
                 )
 
-                if (occupant.role == RoomRole.ADMIN) {
-                    Text(
-                        text = "ADM",
-                        color = SeatGoldLight,
-                        fontSize = if (compactMode) 7.sp else 8.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .offset(y = (-2).dp)
-                            .zIndex(3f)
-                            .background(
-                                color = GlassPillDark,
-                                shape = RoundedCornerShape(50)
-                            )
-                            .border(0.8.dp, SeatGoldRing, RoundedCornerShape(50))
-                            .padding(horizontal = if (compactMode) 4.dp else 5.dp, vertical = 1.dp)
-                    )
-                }
-
                 // Layer 3 (top-most): Mic status badge below center of profile photo.
                 // Green wave only when mic is actually on; no red "muted/off" background.
                 if (micActuallyOn) {
@@ -3021,12 +3023,6 @@ private fun RoomMicSeatItem(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (occupant?.role == RoomRole.ADMIN) {
-                AdminBadge(
-                    size = if (compactMode) 12.dp else 14.dp,
-                    modifier = Modifier.padding(end = 2.dp)
-                )
-            }
             Text(
                 text = occupant?.name?.takeIf { it.isNotBlank() } ?: "No.${seat.seatNumber}",
                 fontSize = if (compactMode) 9.sp else 11.sp,

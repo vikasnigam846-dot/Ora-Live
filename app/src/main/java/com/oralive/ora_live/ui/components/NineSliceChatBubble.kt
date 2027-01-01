@@ -217,6 +217,7 @@ fun EntryPattiBackgroundLayer(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     onVideoSize: ((Float, Float) -> Unit)? = null,
+    dynamicAvatarUrl: String? = null,
     loadingFallback: @Composable () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -230,6 +231,7 @@ fun EntryPattiBackgroundLayer(
                 loops = 0,
                 scaleType = ImageView.ScaleType.FIT_CENTER,
                 onVideoSize = onVideoSize,
+                dynamicAvatarUrl = dynamicAvatarUrl,
                 modifier = modifier
             )
         }

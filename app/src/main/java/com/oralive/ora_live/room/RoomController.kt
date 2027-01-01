@@ -1050,6 +1050,16 @@ class RoomController(
         }
         val target = current.findParticipant(targetUserId)
         val isAlreadyAdmin = current.adminIds.contains(targetUserId)
+        // Admin can only be granted to users who accepted/ joined as room members.
+        if (!isAlreadyAdmin &&
+            !current.joinedMemberIds.contains(targetUserId) &&
+            current.savedMembers.none { it.userId == targetUserId }
+        ) {
+            return runtimeStr(
+                "Only accepted room members can be made Admin",
+                "सिर्फ स्वीकृत रूम सदस्यों को एडमिन बनाया जा सकता है"
+            )
+        }
         val newAdmins = if (isAlreadyAdmin) {
             current.adminIds - targetUserId
         } else {

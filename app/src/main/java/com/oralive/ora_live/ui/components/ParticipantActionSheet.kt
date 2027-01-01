@@ -70,9 +70,9 @@ fun ParticipantActionSheet(
     onRemoveFromSeat: () -> Unit,
     onAssignToSeat: (Int) -> Unit,
     onToggleMute: () -> Unit,
-    onToggleAdmin: () -> Unit,
     onKickOut: () -> Unit,
-    onBlockUser: () -> Unit
+    onBlockUser: () -> Unit,
+    isRoomMember: Boolean = false
 ) {
     val colors = AuraTheme.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -82,8 +82,6 @@ fun ParticipantActionSheet(
         RoomRole.ADMIN -> participant.role == RoomRole.MEMBER
         RoomRole.MEMBER -> false
     }
-    val isOwner = myRole == RoomRole.OWNER && !isSelf && participant.role != RoomRole.OWNER
-
     var confirmAction by remember { mutableStateOf<String?>(null) }
 
     ModalBottomSheet(
@@ -190,6 +188,13 @@ fun ParticipantActionSheet(
                 text = participant.role.label,
                 accentColor = if (participant.role == RoomRole.OWNER) colors.accentOrange else colors.accentPurple
             )
+            if (isRoomMember) {
+                Spacer(modifier = Modifier.height(6.dp))
+                AuraTagPill(
+                    text = appStr("Room Member", "रूम सदस्य"),
+                    accentColor = colors.accentCyan
+                )
+            }
 
             Spacer(modifier = Modifier.height(18.dp))
 
@@ -350,32 +355,6 @@ fun ParticipantActionSheet(
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Rounded.EventSeat,
-                                    contentDescription = null,
-                                    tint = colors.accentPurple,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        )
-                    }
-
-                    if (isOwner) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        val isAdmin = participant.role == RoomRole.ADMIN
-                        AuraGlassButton(
-                            text = if (isAdmin) {
-                                appStr("Remove Admin", "एडमिन हटाएं")
-                            } else {
-                                appStr("Make Admin", "एडमिन बनाएं")
-                            },
-                            onClick = {
-                                onToggleAdmin()
-                                onDismiss()
-                            },
-                            borderColor = colors.accentPurple.copy(alpha = 0.6f),
-                            contentColor = colors.textPrimary,
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.AdminPanelSettings,
                                     contentDescription = null,
                                     tint = colors.accentPurple,
                                     modifier = Modifier.size(18.dp)

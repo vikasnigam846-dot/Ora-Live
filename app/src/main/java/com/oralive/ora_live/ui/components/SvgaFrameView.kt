@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.opensource.svgaplayer.SVGACallback
+import com.opensource.svgaplayer.SVGADynamicEntity
 import com.opensource.svgaplayer.SVGAImageView
 import com.opensource.svgaplayer.SVGAParser
 import com.opensource.svgaplayer.SVGAVideoEntity
@@ -46,6 +47,48 @@ object AuraSvgaParser {
     @Volatile
     private var initialized = false
     val iconCache = ConcurrentHashMap<String, ImageBitmap>()
+    private val dynamicKeyCache = ConcurrentHashMap<String, Boolean>()
+
+    /** Detects whether an SVGA asset contains a dynamic image slot such as "Avatar". */
+    fun hasDynamicImageKey(context: Context, rawSource: String?, key: String): Boolean {
+        val source = rawSource?.trim().orEmpty()
+        if (source.isEmpty() || key.isEmpty()) return false
+        val cacheKey = "$source#$key"
+        dynamicKeyCache[cacheKey]?.let { return it }
+        val path = if (source.startsWith("http://", true) || source.startsWith("https://", true)) {
+            RoomEntryVideoPrefetcher.cachedPath(context, source)
+                ?: RoomEntryVideoPrefetcher.downloadNow(context, source)
+        } else {
+            source.removePrefix("file://")
+        }
+        val found = runCatching {
+            val file = File(path.orEmpty())
+            if (!file.exists()) false else {
+                val raw = file.readBytes()
+                val inflated = runCatching {
+                    java.util.zip.InflaterInputStream(java.io.ByteArrayInputStream(raw)).use { it.readBytes() }
+                }.getOrDefault(raw)
+                fun containsKey(bytes: ByteArray): Boolean {
+                    val needle = key.toByteArray(Charsets.US_ASCII)
+                    if (bytes.size < needle.size) return false
+                    for (i in 0..(bytes.size - needle.size)) {
+                        var match = true
+                        for (j in needle.indices) {
+                            if (bytes[i + j] != needle[j]) {
+                                match = false
+                                break
+                            }
+                        }
+                        if (match) return true
+                    }
+                    return false
+                }
+                containsKey(inflated) || containsKey(raw)
+            }
+        }.getOrDefault(false)
+        dynamicKeyCache[cacheKey] = found
+        return found
+    }
 
     fun get(context: Context): SVGAParser {
         val parser = SVGAParser.shareParser()
@@ -205,8 +248,12 @@ fun SvgaFrameView(
     scaleType: ImageView.ScaleType = ImageView.ScaleType.FIT_CENTER,
     onFinished: (() -> Unit)? = null,
     onError: ((failedSource: String) -> Unit)? = null,
-    onVideoSize: ((widthPx: Float, heightPx: Float) -> Unit)? = null
+    onVideoSize: ((widthPx: Float, heightPx: Float) -> Unit)? = null,
+    dynamicAvatarUrl: String? = null,
+    dynamicAvatarKey: String = "Avatar"
 ) {
+    val latestDynamicAvatarUrl by rememberUpdatedState(dynamicAvatarUrl)
+    val latestDynamicAvatarKey by rememberUpdatedState(dynamicAvatarKey)
     val cleanSource = svgaSource?.trim().orEmpty()
     val latestOnFinished by rememberUpdatedState(onFinished)
     val latestOnError by rememberUpdatedState(onError)
@@ -440,7 +487,27 @@ fun SvgaFrameView(
                     if (view.tag !== entity) {
                         view.tag = entity
                         view.loops = loops
-                        view.setVideoItem(entity)
+                        val avatar = latestDynamicAvatarUrl?.trim().orEmpty()
+                        if (avatar.isNotBlank()) {
+                            runCatching {
+                                val dynamic = SVGADynamicEntity()
+                                val localBitmap = if (avatar.startsWith("http://", true) ||
+                                    avatar.startsWith("https://", true)
+                                ) {
+                                    null
+                                } else {
+                                    runCatching { BitmapFactory.decodeFile(avatar) }.getOrNull()
+                                }
+                                if (localBitmap != null) {
+                                    dynamic.setDynamicImage(localBitmap, latestDynamicAvatarKey)
+                                } else {
+                                    dynamic.setDynamicImage(avatar, latestDynamicAvatarKey)
+                                }
+                                view.setVideoItem(entity, dynamic)
+                            }.onFailure { view.setVideoItem(entity) }
+                        } else {
+                            view.setVideoItem(entity)
+                        }
                         view.startAnimation()
                     } else if (loops == 0 && !view.isAnimating) {
                         view.startAnimation()
