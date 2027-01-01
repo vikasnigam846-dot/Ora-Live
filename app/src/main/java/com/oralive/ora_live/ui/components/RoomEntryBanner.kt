@@ -68,7 +68,7 @@ fun RoomEntryBanner(
     onFinished: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val offsetFraction = remember(event.id) { Animatable(-1.05f) }
+    val offsetFraction = remember(event.id) { Animatable(1.05f) }
     var consumed by remember(event.id) { mutableStateOf(false) }
 
     fun finishBannerOnce() {
@@ -131,15 +131,15 @@ fun RoomEntryBanner(
     }
 
     LaunchedEffect(event.id) {
-        offsetFraction.snapTo(-1.05f)
+        offsetFraction.snapTo(1.05f)
         offsetFraction.animateTo(
             targetValue = 0f,
-            animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing)
+            animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
         )
         delay(3000L)
         offsetFraction.animateTo(
-            targetValue = 1.05f,
-            animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+            targetValue = -1.05f,
+            animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing)
         )
         finishBannerOnce()
     }
@@ -211,10 +211,10 @@ fun RoomEntryBanner(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
-                            start = if (hasCustomPatti) 12.dp else 8.dp,
-                            end = 12.dp,
-                            top = 4.dp,
-                            bottom = 4.dp
+                            start = if (hasCustomPatti) 18.dp else 8.dp,
+                            end = if (hasCustomPatti) 26.dp else 14.dp,
+                            top = if (hasCustomPatti) 6.dp else 5.dp,
+                            bottom = if (hasCustomPatti) 6.dp else 5.dp
                         ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -222,55 +222,98 @@ fun RoomEntryBanner(
                         AvatarWithFrame(
                             name = event.userName,
                             avatarIndex = event.avatarIndex,
-                            svgaSource = null,
-                            size = 48.dp,
+                            svgaSource = frameAsset,
+                            size = 42.dp,
+                            frameColors = frameColors,
                             photoBorderWidth = 1.4.dp,
                             photoBorderColor = Color(0xFFF6E27A),
-                            avatarUrl = event.avatarUrl,
-                            photoScale = 1f
+                            avatarUrl = event.avatarUrl
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
                     }
 
-                    val vipPart = if (event.vipLevel > 0) "  VIP${event.vipLevel}" else ""
-                    val bannerText = "  Lv.${event.level}  ${event.userName}$vipPart"
-                    Text(
-                        text = bannerText,
-                        style = TextStyle(
-                            color = Color.YELLOW,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            shadow = Shadow(
-                                color = Color.Black,
-                                offset = Offset(1f, 1f),
-                                blurRadius = 3f
-                            )
-                        ),
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
+                    Column(
                         modifier = Modifier
                             .weight(1f)
                             .then(
                                 if (hasCustomPatti) {
                                     Modifier
-                                        .background(Color(0x80000000), RoundedCornerShape(10.dp))
+                                        .background(Color(0x99000000), RoundedCornerShape(10.dp))
                                         .padding(horizontal = 8.dp, vertical = 3.dp)
                                 } else {
                                     Modifier
                                 }
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            if (event.isAdmin) {
+                                AdminBadge(
+                                    size = 16.dp,
+                                    modifier = Modifier.padding(end = 2.dp)
+                                )
+                            }
+                            WealthLevelBadge(level = event.level, compact = true)
+                            Text(
+                                text = event.userName,
+                                style = TextStyle(
+                                    color = Color.White,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    shadow = textHalo
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .basicMarquee(
+                                        iterations = Int.MAX_VALUE,
+                                        initialDelayMillis = 700,
+                                        velocity = 26.dp
+                                    )
                             )
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                initialDelayMillis = 700,
-                                velocity = 26.dp
+                            VerifiedBadge(
+                                uid = event.uid,
+                                size = 15.dp,
+                                modifier = Modifier.padding(start = 2.dp)
                             )
-                    )
-                    VerifiedBadge(
-                        uid = event.uid,
-                        size = 16.dp,
-                        modifier = Modifier.padding(start = 4.dp)
-                    )
+                            if (event.vipLevel >= 1) {
+                                Box(
+                                    modifier = Modifier
+                                        .background(Color(0xD9140D02), RoundedCornerShape(50))
+                                        .border(0.8.dp, Color(0xFFD4AF37), RoundedCornerShape(50))
+                                        .padding(horizontal = 5.dp, vertical = 0.5.dp)
+                                ) {
+                                    Text(
+                                        text = "VIP${event.vipLevel}",
+                                        color = Color(0xFFF6E27A),
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = appStr(
+                                "enters in this room",
+                                "रूम में आए"
+                            ),
+                            style = TextStyle(
+                                color = Color(0xFFF6E27A),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                shadow = textHalo
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
