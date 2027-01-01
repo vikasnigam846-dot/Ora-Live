@@ -538,7 +538,11 @@ fun RoomScreen(
                             showBottomMenuSheet = false
                             Toast.makeText(
                                 context,
-                                appStr("Room reported to moderation team", "रूम की रिपोर्ट भेजी गई"),
+                                if (currentLang == AppLanguage.HINDI) {
+                                    "रूम की रिपोर्ट भेजी गई"
+                                } else {
+                                    "Room reported to moderation team"
+                                },
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
