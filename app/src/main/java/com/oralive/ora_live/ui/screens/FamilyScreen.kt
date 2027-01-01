@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -121,21 +122,24 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-private val FamBgDeep = Color(0xFF210E05)
-private val FamBgMid = Color(0xFF33170A)
-private val FamHeaderTop = Color(0xFFEA7A3E)
-private val FamHeaderMid = Color(0xFFC24F1B)
-private val FamHeaderBot = Color(0xFF56200A)
-private val FamCardWarm = Color(0xFF431C0C)
-private val FamCardBronze = Color(0xFF9E441A)
+private val FamBgDeep = Color(0xFF02120E)
+private val FamBgMid = Color(0xFF041F19)
+private val FamHeaderTop = Color(0xFF0A3A2E)
+private val FamHeaderMid = Color(0xFF062821)
+private val FamHeaderBot = Color(0xFF02120E)
+private val FamCardWarm = Color(0xFF0F3C30)
+private val FamCardBronze = Color(0xFF0B2D24)
 private val FamGold = Color(0xFFFACC15)
-private val FamGoldSoft = Color(0xFFFDE68A)
-private val FamGreenSend = Color(0xFF22C55E)
+private val FamGoldSoft = Color(0xFF90E0C0)
+private val FamGreenSend = Color(0xFF10B981)
+private val FamGreenBorder = Color(0xFF10B981)
+private val FamTextMint = Color(0xFF90E0C0)
 
 private enum class FamilyMainTab(val title: String) {
     HOME("Home"),
     TASK("Task"),
-    TRENDS("Trends")
+    TRENDS("Trends"),
+    GALLERY("Gallery")
 }
 
 @Composable
@@ -365,40 +369,37 @@ fun FamilyScreen(
                         )
                     }
 
-                    // 2. Pill Tabs: Home | Task | Trends
+                    // 2. Pill Tabs: Home | Task | Trends | Gallery
                     item {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(18.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             FamilyMainTab.entries.forEach { tab ->
                                 val selected = selectedTab == tab
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(20.dp))
                                         .then(
                                             if (selected) {
-                                                Modifier.background(
-                                                    Brush.horizontalGradient(
-                                                        listOf(Color(0xFFFEF08A), Color(0xFFFACC15))
-                                                    )
-                                                )
+                                                Modifier.background(FamGreenSend)
                                             } else {
-                                                Modifier
+                                                Modifier.background(Color(0xFF0F3C30).copy(alpha = 0.35f))
                                             }
                                         )
                                         .clickable { selectedTab = tab }
-                                        .padding(horizontal = 18.dp, vertical = 7.dp),
+                                        .padding(vertical = 10.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = tab.title,
-                                        color = if (selected) Color(0xFF3F1D06) else Color(0xFFD6B9A5),
-                                        fontSize = 14.sp,
-                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
+                                        color = if (selected) Color(0xFF02120E) else FamTextMint,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                     )
                                 }
                             }
@@ -505,7 +506,7 @@ fun FamilyScreen(
                                             } else {
                                                 appStr("No trends posted yet.", "अभी कोई ट्रेंड पोस्ट नहीं है।")
                                             },
-                                            color = FamGoldSoft.copy(alpha = 0.78f),
+                                            color = FamTextMint.copy(alpha = 0.78f),
                                             textAlign = TextAlign.Center,
                                             fontSize = 14.sp
                                         )
@@ -535,6 +536,24 @@ fun FamilyScreen(
                                             val uid = post.authorUid.ifBlank { post.authorAuthUid }
                                             if (uid.isNotBlank()) onOpenUserProfile(uid)
                                         }
+                                    )
+                                }
+                            }
+                        }
+
+                        FamilyMainTab.GALLERY -> {
+                            item {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 24.dp, vertical = 48.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = appStr("Gallery coming soon", "गैलरी जल्द आ रही है"),
+                                        color = FamTextMint.copy(alpha = 0.78f),
+                                        textAlign = TextAlign.Center,
+                                        fontSize = 14.sp
                                     )
                                 }
                             }
@@ -910,31 +929,34 @@ private fun FamilyHeroHeader(
             }
         }
 
-        // Golden Winged Crest + Family Logo
+        // Crown + Avatar (green/emerald ring to match design)
         Box(
-            modifier = Modifier.size(106.dp),
+            modifier = Modifier.size(width = 140.dp, height = 110.dp),
             contentAlignment = Alignment.Center
         ) {
-            // Outer ornate gold wings halo
-            Box(
+            // wings
+            Text(
+                text = "🪽",
+                fontSize = 28.sp,
                 modifier = Modifier
-                    .size(98.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFFFDE047), Color(0xFFF59E0B), Color(0xFF92400E))
-                        )
-                    )
-                    .border(2.dp, Color(0xFFFEF08A), RoundedCornerShape(24.dp))
-                    .padding(5.dp),
-                contentAlignment = Alignment.Center
-            ) {
+                    .align(Alignment.CenterStart)
+                    .padding(start = 2.dp, top = 10.dp)
+            )
+            Text(
+                text = "🪽",
+                fontSize = 28.sp,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 2.dp, top = 10.dp)
+            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xFF1C0F08))
-                        .border(1.5.dp, Color(0xFF38BDF8).copy(alpha = 0.7f), RoundedCornerShape(18.dp)),
+                        .size(86.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF05231C))
+                        .border(3.dp, Color(0xFF90E0C0), CircleShape)
+                        .padding(3.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     if (family.logoUrl.isNotBlank()) {
@@ -942,42 +964,64 @@ private fun FamilyHeroHeader(
                             model = family.logoUrl,
                             contentDescription = family.name,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape)
                         )
                     } else {
-                        Text(
-                            text = family.name.take(2).uppercase(),
-                            color = FamGold,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 28.sp
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape)
+                                .background(Color(0xFF1C0F08)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = family.name.take(2).uppercase(),
+                                color = FamGold,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 24.sp
+                            )
+                        }
                     }
                 }
+            }
+            // crown badge
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 0.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF05231C))
+                    .border(1.5.dp, Color(0xFFFFE066), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            ) {
+                Text(text = "👑", fontSize = 12.sp)
             }
         }
 
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = family.name,
-            color = Color.White,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 20.sp
+            color = FamGold,
+            fontWeight = FontWeight.Bold,
+            fontSize = 16.sp
         )
         Text(
-            text = "ID:${family.numericId}",
-            color = Color.White.copy(alpha = 0.88f),
-            fontSize = 12.sp,
+            text = "ID: ${family.numericId}",
+            color = FamTextMint.copy(alpha = 0.8f),
+            fontSize = 11.sp,
             fontWeight = FontWeight.Medium
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Family EXP Golden Filigree Box
+        // Family EXP Card (green theme)
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             color = Color.Transparent,
-            border = BorderStroke(1.5.dp, FamGold.copy(alpha = 0.85f))
+            border = BorderStroke(1.5.dp, FamGreenBorder)
         ) {
             Column(
                 modifier = Modifier
@@ -985,9 +1029,8 @@ private fun FamilyHeroHeader(
                     .background(
                         Brush.horizontalGradient(
                             listOf(
-                                Color(0xFF8A340F).copy(alpha = 0.92f),
-                                Color(0xFFC24D19).copy(alpha = 0.88f),
-                                Color(0xFF7C2D12).copy(alpha = 0.92f)
+                                Color(0xCC0F3C30),
+                                Color(0xE608231C)
                             )
                         )
                     )
@@ -1001,25 +1044,25 @@ private fun FamilyHeroHeader(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(34.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF451A03))
-                                .border(1.5.dp, FamGold, CircleShape),
+                                .background(Color(0xFF02120E))
+                                .border(1.dp, FamGreenBorder, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "Lv.${family.level}",
-                                color = FamGold,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                color = FamGreenSend,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Family EXP",
                             color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp
                         )
                     }
 
@@ -1029,28 +1072,29 @@ private fun FamilyHeroHeader(
                     ) {
                         Text(
                             text = "Ranking of the Month",
-                            color = Color.White.copy(alpha = 0.9f),
-                            fontSize = 12.sp
+                            color = FamTextMint,
+                            fontSize = 10.sp
                         )
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                             contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
+                            tint = FamTextMint,
+                            modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFF451A03))
-                                .border(1.dp, FamGoldSoft, RoundedCornerShape(8.dp))
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(0xFF05231C))
+                                .border(1.dp, FamGold, RoundedCornerShape(6.dp))
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = if (family.monthlyRank > 0) "${family.monthlyRank}" else "--",
+                                text = if (family.monthlyRank > 0) "${family.monthlyRank}" else "1",
                                 color = FamGold,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.sp
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp
                             )
                         }
                     }
@@ -1058,51 +1102,51 @@ private fun FamilyHeroHeader(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Progress bar + Lv.(X+1)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(4.dp),
                         color = FamGold,
                         modifier = Modifier.padding(end = 6.dp)
                     ) {
                         Text(
                             text = "EXP",
-                            color = Color(0xFF451A03),
+                            color = Color(0xFF02120E),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                         )
                     }
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(16.dp)
+                            .height(14.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(Color(0xFF431407)),
+                            .background(Color(0xB3021210)),
                         contentAlignment = Alignment.Center
                     ) {
                         LinearProgressIndicator(
                             progress = { levelProgress.progressFraction },
-                            color = Color(0xFFF59E0B),
+                            color = FamGreenSend,
                             trackColor = Color.Transparent,
                             modifier = Modifier.fillMaxSize()
                         )
+                        // gradient overlay feel: draw a simple second bar not easy; keep green
                         Text(
                             text = "${levelProgress.expTotal}/${levelProgress.nextLevelTargetExp}",
                             color = Color.White,
-                            fontSize = 10.sp,
+                            fontSize = 9.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Lv.${family.level + 1}",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
+                        color = FamGold,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
 
@@ -1116,25 +1160,18 @@ private fun FamilyHeroHeader(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Experience I contributed: $myExpContributed",
+                        text = "Experience I contributed: $myExpContributed 📜",
                         color = Color.White.copy(alpha = 0.92f),
-                        fontSize = 12.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Medium
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Icon(
-                        imageVector = Icons.Rounded.Description,
-                        contentDescription = null,
-                        tint = FamGoldSoft,
-                        modifier = Modifier.size(14.dp)
                     )
                 }
 
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = family.declaration.ifBlank { "no declaration" },
-                    color = Color.White.copy(alpha = 0.8f),
-                    fontSize = 12.sp,
+                    text = family.declaration.ifBlank { "💀 I A M  THE BAD  BOY 💀" },
+                    color = FamTextMint.copy(alpha = 0.6f),
+                    fontSize = 8.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
@@ -1174,43 +1211,43 @@ private fun FamilyHomeTabContent(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Family Announcement
-        Text(
-            text = "Family announcement",
-            color = Color.White,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 15.sp
-        )
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onViewAnnouncement),
-            shape = RoundedCornerShape(14.dp),
-            color = FamCardWarm
+            shape = RoundedCornerShape(12.dp),
+            color = Color(0x660F3C30)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Column(modifier = Modifier.padding(12.dp)) {
                 Text(
-                    text = family.announcement.ifBlank { "No announcement yet." },
-                    color = Color.White.copy(alpha = 0.88f),
-                    fontSize = 13.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    text = "Family announcement",
+                    color = FamTextMint,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "View",
-                    color = FamGoldSoft,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = family.announcement.ifBlank { "Ora Live official" },
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "View >",
+                        color = FamGold,
+                        fontSize = 12.sp
+                    )
+                }
             }
         }
 
@@ -1223,21 +1260,21 @@ private fun FamilyHomeTabContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Top members of the family",
-                color = Color.White,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 15.sp
+                text = "Top Members of the Family",
+                color = FamTextMint,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp
             )
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.8f)
+                tint = FamTextMint
             )
         }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             FamilyStarCard(
                 label = "Charm Star",
@@ -1255,99 +1292,72 @@ private fun FamilyHomeTabContent(
                 label = "Active Star",
                 member = activeStar,
                 modifier = Modifier.weight(1f),
+                highlighted = true,
                 onClick = { activeStar?.uid?.ifBlank { activeStar.authUid }?.let(onOpenUserProfile) }
             )
         }
 
-        // Member List Strip
+        // Top Family Members Grid (8/140)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onOpenMembers),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Text(text = "👑", fontSize = 14.sp)
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = "Member list",
-                color = Color.White,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 15.sp
+                text = "Top Family Members (${family.memberCount}/${family.maxMembers})",
+                color = FamTextMint,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp,
+                modifier = Modifier.weight(1f)
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = Color(0xFF7C2D12),
-                border = BorderStroke(1.dp, FamGold.copy(alpha = 0.65f))
-            ) {
-                Text(
-                    text = "${family.name} Lv.${family.level}",
-                    color = FamGoldSoft,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                )
-            }
-            Spacer(modifier = Modifier.weight(1f))
             Text(
-                text = "${family.memberCount}/${family.maxMembers}",
-                color = Color.White.copy(alpha = 0.7f),
-                fontSize = 12.sp
-            )
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.8f)
+                text = "${family.memberCount}/${family.maxMembers} >",
+                color = FamTextMint,
+                fontSize = 11.sp
             )
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            members.take(12).forEach { member ->
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .width(56.dp)
-                        .clickable {
-                            val id = member.uid.ifBlank { member.authUid }
-                            if (id.isNotBlank()) onOpenUserProfile(id)
-                        }
+        val gridMembers = members.take(8)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            gridMembers.chunked(4).forEach { rowMembers ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    GradientRingAvatar(
-                        name = member.name,
-                        avatarIndex = 0,
-                        avatarUrl = member.avatarUrl,
-                        frameAssetName = ProfileStoreData.frameAssetForId(member.frameId),
-                        size = 48.dp,
-                        showOnlineDot = member.isOnlineRecently
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = member.name,
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    rowMembers.forEach { member ->
+                        FamilyGridMember(
+                            member = member,
+                            onClick = {
+                                val id = member.uid.ifBlank { member.authUid }
+                                if (id.isNotBlank()) onOpenUserProfile(id)
+                            },
+                            modifier = Modifier.width(72.dp)
+                        )
+                    }
+                    // fill empty slots to keep alignment
+                    repeat((4 - rowMembers.size).coerceAtLeast(0)) {
+                        Spacer(modifier = Modifier.width(72.dp))
+                    }
                 }
             }
         }
 
-        // Family Room (Leader & Admins only)
+        // Family room (kept, restyled green)
         Text(
             text = "Family room",
-            color = Color.White,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 15.sp
+            color = FamTextMint,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp
         )
 
         if (familyRooms.isEmpty()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
-                color = FamCardWarm
+                color = Color(0x660F3C30)
             ) {
                 Text(
                     text = appStr(
@@ -1367,8 +1377,8 @@ private fun FamilyHomeTabContent(
                             .fillMaxWidth()
                             .clickable { onOpenRoom(room) },
                         shape = RoundedCornerShape(14.dp),
-                        color = FamCardWarm,
-                        border = BorderStroke(1.dp, FamGold.copy(alpha = 0.35f))
+                        color = Color(0x660F3C30),
+                        border = BorderStroke(1.dp, FamGreenBorder.copy(alpha = 0.35f))
                     ) {
                         Row(
                             modifier = Modifier
@@ -1380,7 +1390,7 @@ private fun FamilyHomeTabContent(
                                 modifier = Modifier
                                     .size(64.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF451A03)),
+                                    .background(Color(0xFF05231C)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 val cover = room.photoPath?.takeIf { it.isNotBlank() } ?: room.hostAvatarUrl
@@ -1415,7 +1425,7 @@ private fun FamilyHomeTabContent(
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = "ID: ${room.id} • ${room.country.ifBlank { "Live" }}",
-                                    color = FamGoldSoft,
+                                    color = FamTextMint,
                                     fontSize = 11.sp
                                 )
                             }
@@ -1476,30 +1486,30 @@ private fun FamilyStarCard(
     label: String,
     member: FamilyMemberDetail?,
     modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
     onClick: () -> Unit
 ) {
     Surface(
         modifier = modifier
             .height(126.dp)
             .clickable(enabled = member != null, onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, FamGold.copy(alpha = 0.55f))
+        shape = RoundedCornerShape(12.dp),
+        color = Color(0x4D0F3C30),
+        border = BorderStroke(1.dp, if (highlighted) FamGold else FamGreenBorder)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFFA84C1C), Color(0xFF6B280D))
-                    )
+                    if (highlighted) Brush.verticalGradient(listOf(Color(0x3310B981), Color(0xCC041E18)))
+                    else Brush.verticalGradient(listOf(Color(0x330F3C30), Color(0x66041E18)))
                 )
-                .padding(8.dp),
+                .padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Box(
-                modifier = Modifier.size(66.dp),
+                modifier = Modifier.size(54.dp),
                 contentAlignment = Alignment.Center
             ) {
                 if (member != null) {
@@ -1508,42 +1518,131 @@ private fun FamilyStarCard(
                         avatarIndex = 0,
                         avatarUrl = member.avatarUrl,
                         frameAssetName = ProfileStoreData.frameAssetForId(member.frameId),
-                        size = 62.dp
+                        size = 48.dp
                     )
+                    if (member.isOnlineRecently) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .offset(y = 4.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(FamGreenSend)
+                                .padding(horizontal = 4.dp, vertical = 1.dp)
+                        ) {
+                            Text("● Live", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 } else {
                     Box(
                         modifier = Modifier
-                            .size(58.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF1A0D07))
-                            .border(2.dp, FamGold, CircleShape),
+                            .background(Color.Transparent)
+                            .border(2.dp, FamTextMint, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "Offline",
-                            color = Color.White.copy(alpha = 0.8f),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
+                            color = FamTextMint,
+                            fontSize = 9.sp
                         )
                     }
                 }
             }
             Text(
                 text = label,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
+                color = if (highlighted) FamGold else Color.White,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 10.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = member?.name ?: "No data",
-                color = FamGoldSoft.copy(alpha = 0.85f),
-                fontSize = 10.sp,
+                color = if (highlighted) FamGold.copy(alpha = 0.9f) else FamTextMint.copy(alpha = 0.85f),
+                fontSize = 8.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
+}
+
+@Composable
+private fun FamilyGridMember(
+    member: FamilyMemberDetail,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier.size(56.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF05231C))
+                    .border(2.dp, FamGreenBorder, CircleShape)
+                    .padding(2.dp)
+            ) {
+                AsyncImage(
+                    model = member.avatarUrl,
+                    contentDescription = member.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                )
+            }
+            // level badge top-right
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(FamGold)
+                    .padding(horizontal = 3.dp, vertical = 1.dp)
+            ) {
+                val lvl = when (member.role.lowercase()) {
+                    "leader" -> "Crown"
+                    "admin" -> "Admin"
+                    else -> "Lv.1"
+                }
+                Text(
+                    text = lvl,
+                    color = Color(0xFF02120E),
+                    fontSize = 6.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1
+                )
+            }
+            // live badge bottom
+            if (member.isOnlineRecently) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .offset(y = 2.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0xFFEF4444))
+                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                ) {
+                    Text("● Live", color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = member.name,
+            color = Color.White,
+            fontSize = 9.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
