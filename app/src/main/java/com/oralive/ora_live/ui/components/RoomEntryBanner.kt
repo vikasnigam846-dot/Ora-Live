@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.sp
 import com.oralive.ora_live.data.ProfileStoreData
 import com.oralive.ora_live.data.ShopCategory
 import com.oralive.ora_live.data.WealthLevelCatalog
-import com.oralive.ora_live.data.appStr
 import com.oralive.ora_live.room.RoomEntryBannerEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -56,7 +55,7 @@ import androidx.compose.foundation.basicMarquee
 
 /**
  * Sliding room entry banner ("entry show") positioned at the Room Chat entrance.
- * Slides in from right -> left with user's avatar, equipped frame, name, and "enters in this room".
+ * Slides in from right -> left with user's avatar, equipped frame, name and level badge.
  * When the entering user has equipped an Entry Effect Patti (from Cloudflare R2 Entry Effect/),
  * renders that patti with native .9.png / Auto 9-Slice (.svg/.png/.webp/.jpg) or SVGA as the full
  * sliding background with Avatar + Frame + Name layered cleanly on top;
@@ -322,21 +321,6 @@ fun RoomEntryBanner(
                                 }
                             }
                         }
-
-                        Text(
-                            text = appStr(
-                                "enters in this room",
-                                "रूम में आए"
-                            ),
-                            style = TextStyle(
-                                color = Color(0xFFF6E27A),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                shadow = textHalo
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
                     }
                 }
             }

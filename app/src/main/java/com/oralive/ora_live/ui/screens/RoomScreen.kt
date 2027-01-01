@@ -20,6 +20,7 @@ import androidx.compose.ui.res.painterResource
 import com.oralive.ora_live.R
 import com.oralive.ora_live.data.AppLanguage
 import com.oralive.ora_live.data.LocalAppLanguage
+import com.oralive.ora_live.data.WealthLevelCatalog
 import com.oralive.ora_live.data.appStr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -1424,7 +1425,8 @@ fun RoomScreen(
         val activeEntryBanner = session.entryBannerQueue.firstOrNull()
         val isCustomEntryPatti = activeEntryBanner != null && (
             !activeEntryBanner.entryEffectId.isNullOrBlank() ||
-                !activeEntryBanner.entryPattiUrl.isNullOrBlank()
+                !activeEntryBanner.entryPattiUrl.isNullOrBlank() ||
+                WealthLevelCatalog.entryShowUrlForLevel(activeEntryBanner.level) != null
             )
         if (activeEntryBanner != null && !isCustomEntryPatti && activeEntryEvent != null) {
             LaunchedEffect(activeEntryBanner.id) {
