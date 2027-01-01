@@ -473,19 +473,32 @@ fun DiscoverScreen(
                 }
 
                 // Bottom-Right Round Gradient + FAB for Posting Moment
+                val fabRev = com.oralive.ora_live.data.AppIconPackManager.revision
+                val hasCustomFab = remember(fabRev) {
+                    com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(
+                        com.oralive.ora_live.data.AppIconSlot.DISCOVER_ADD_MOMENT
+                    ) != null
+                }
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(end = 18.dp, bottom = 16.dp)
                         .size(58.dp)
-                        .shadow(
-                            elevation = 10.dp,
-                            shape = CircleShape,
-                            ambientColor = AuraPink.copy(alpha = 0.45f),
-                            spotColor = AuraPurple.copy(alpha = 0.45f)
+                        .then(
+                            if (hasCustomFab) {
+                                Modifier
+                            } else {
+                                Modifier
+                                    .shadow(
+                                        elevation = 10.dp,
+                                        shape = CircleShape,
+                                        ambientColor = AuraPink.copy(alpha = 0.45f),
+                                        spotColor = AuraPurple.copy(alpha = 0.45f)
+                                    )
+                                    .background(AuraPrimaryBrush, CircleShape)
+                            }
                         )
                         .clip(CircleShape)
-                        .background(AuraPrimaryBrush, CircleShape)
                         .clickable { showCreateSheet = true },
                     contentAlignment = Alignment.Center
                 ) {
@@ -494,7 +507,7 @@ fun DiscoverScreen(
                         fallbackIcon = Icons.Rounded.Add,
                         contentDescription = appStr("Post Moment", "मोमेंट पोस्ट करें"),
                         tint = colors.onGradient,
-                        modifier = Modifier.size(30.dp)
+                        modifier = Modifier.size(if (hasCustomFab) 52.dp else 30.dp)
                     )
                 }
             }

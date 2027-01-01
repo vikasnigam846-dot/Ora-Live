@@ -636,10 +636,18 @@ private fun WealthLevelPodiumHeader(
                     contentAlignment = Alignment.Center
                 ) {
                     if (!iconUrl.isNullOrBlank()) {
-                        WealthLevelAssetGraphic(
-                            url = iconUrl,
+                        coil.compose.AsyncImage(
+                            model = iconUrl,
+                            imageLoader = remember(androidx.compose.ui.platform.LocalContext.current) {
+                                com.oralive.ora_live.ui.components.AuraFrameImageLoader.get(
+                                    androidx.compose.ui.platform.LocalContext.current
+                                )
+                            },
                             contentDescription = "Lv.$level Emblem",
-                            size = 68.dp
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxWidth(0.92f)
+                                .height(34.dp)
                         )
                     } else {
                         Icon(
@@ -835,20 +843,30 @@ private fun LevelIconModalContent(
                         ) {
                             val url = bracket.remoteAsset?.url
                             if (!url.isNullOrBlank()) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .width(108.dp)
+                                        .height(34.dp),
+                                    contentAlignment = Alignment.CenterEnd
                                 ) {
-                                    WealthLevelAssetGraphic(
-                                        url = url,
+                                    coil.compose.AsyncImage(
+                                        model = url,
+                                        imageLoader = remember(androidx.compose.ui.platform.LocalContext.current) {
+                                            com.oralive.ora_live.ui.components.AuraFrameImageLoader.get(
+                                                androidx.compose.ui.platform.LocalContext.current
+                                            )
+                                        },
                                         contentDescription = bracket.label,
-                                        size = 32.dp
+                                        contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
+                                        modifier = Modifier.matchParentSize()
                                     )
                                     Text(
                                         text = bracket.label,
-                                        color = if (isUnlocked) AuraGoldLight else Color.White,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(start = 30.dp, end = 8.dp)
                                     )
                                 }
                             } else {

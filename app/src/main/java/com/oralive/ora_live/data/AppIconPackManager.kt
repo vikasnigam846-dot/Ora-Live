@@ -1,6 +1,8 @@
 package com.oralive.ora_live.data
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -10,6 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
@@ -116,7 +119,13 @@ object AppIconPackManager {
 
     private const val HIDDEN_DIR_NAME = ".ora_sys_ui"
     private const val MANIFEST_NAME = ".manifest.json"
+    private const val PACK_FORMAT_VERSION = 2
     private const val GENTLE_DOWNLOAD_STEP_MS = 90L
+
+    private val fullCardBannerSlots = setOf(
+        AppIconSlot.PROFILE_WALLET,
+        AppIconSlot.PROFILE_VIP
+    )
 
     private val syncInProgress = AtomicBoolean(false)
     private val manifestLock = Any()
@@ -361,6 +370,7 @@ object AppIconPackManager {
                     val slot = o.optString("slot")
                     val localName = o.optString("localName")
                     val f = File(dir, localName)
+                    val ver = o.optInt("v", 1)
                     if (slot.isNotBlank() && localName.isNotBlank() && f.exists() && f.length() > 0L) {
                         out[slot] = InstalledAppIcon(
                             slot = slot,
@@ -368,7 +378,7 @@ object AppIconPackManager {
                             ext = o.optString("ext", "png"),
                             remoteUrl = o.optString("url"),
                             size = o.optLong("size", 0L),
-                            uploaded = o.optString("uploaded")
+                            uploaded = "${o.optString("uploaded")}|v$ver"
                         )
                     }
                 }
@@ -413,13 +423,14 @@ object AppIconPackManager {
             for ((slot, remote) in resolvedEntries) {
                 val existing = currentBySlot[slot]
                 val existingFile = existing?.let { File(it.filePath) }
+                val versionedUploaded = "${remote.uploaded}|v$PACK_FORMAT_VERSION"
                 val isUnchanged = existing != null &&
                     existingFile != null &&
                     existingFile.exists() &&
                     existingFile.length() > 0L &&
                     existing.remoteUrl == remote.url &&
                     existing.size == remote.size &&
-                    existing.uploaded == remote.uploaded
+                    existing.uploaded == versionedUploaded
                 if (isUnchanged && existing != null) {
                     activeLocalNames += existingFile!!.name
                 } else {
@@ -448,31 +459,32 @@ object AppIconPackManager {
 
             // Install missing/updated icons gradually, 1 by 1, without stressing UI or audio
             for ((slot, remote) in pendingDownloads) {
-                val bytes = CloudflareR2Uploader.downloadBytesBlocking(remote.url)
-                if (bytes != null && bytes.isNotEmpty()) {
+                val rawBytes = CloudflareR2Uploader.downloadBytesBlocking(remote.url)
+                if (rawBytes != null && rawBytes.isNotEmpty()) {
+                    val ext = remote.url
+                        .substringBefore('?')
+                        .substringBefore('#')
+                        .substringAfterLast('.', "png")
+                        .lowercase()
+                    val finalBytes = processIconBytes(rawBytes, slot, ext)
                     val localName = hashedLocalFilename(slot)
                     val targetFile = File(dir, localName)
                     val tmpFile = File(dir, "$localName.tmp")
                     runCatching {
-                        tmpFile.writeBytes(bytes)
+                        tmpFile.writeBytes(finalBytes)
                         if (targetFile.exists()) targetFile.delete()
                         if (!tmpFile.renameTo(targetFile)) {
-                            targetFile.writeBytes(bytes)
+                            targetFile.writeBytes(finalBytes)
                             tmpFile.delete()
                         }
                     }.onSuccess {
-                        val ext = remote.url
-                            .substringBefore('?')
-                            .substringBefore('#')
-                            .substringAfterLast('.', "png")
-                            .lowercase()
                         val installed = InstalledAppIcon(
                             slot = slot,
                             filePath = targetFile.absolutePath,
                             ext = ext,
                             remoteUrl = remote.url,
                             size = remote.size,
-                            uploaded = remote.uploaded
+                            uploaded = "${remote.uploaded}|v$PACK_FORMAT_VERSION"
                         )
                         currentBySlot[slot] = installed
                         writeManifestMapSync(dir, currentBySlot)
@@ -531,7 +543,7 @@ object AppIconPackManager {
                                     ext = o.optString("ext", "png"),
                                     remoteUrl = o.optString("url"),
                                     size = o.optLong("size", 0L),
-                                    uploaded = o.optString("uploaded")
+                                    uploaded = "${o.optString("uploaded")}|v${o.optInt("v", 1)}"
                                 )
                             )
                         }
@@ -553,11 +565,70 @@ object AppIconPackManager {
                         put("ext", entry.ext)
                         put("url", entry.remoteUrl)
                         put("size", entry.size)
-                        put("uploaded", entry.uploaded)
+                        put("uploaded", entry.uploaded.substringBefore("|v"))
+                        put("v", PACK_FORMAT_VERSION)
                     }
                 )
             }
             manifestFile.writeText(arr.toString())
         }
+    }
+
+    /**
+     * Crops empty transparent outer borders from raster app icons so the artwork fills 100% of its
+     * UI size naturally (full card banners like profile_wallet / profile_vip are kept untrimmed).
+     */
+    private fun processIconBytes(rawBytes: ByteArray, slot: String, ext: String): ByteArray {
+        if (slot in fullCardBannerSlots || ext in setOf("svg", "svga", "gif")) {
+            return rawBytes
+        }
+        return runCatching {
+            val bmp = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size) ?: return rawBytes
+            val w = bmp.width
+            val h = bmp.height
+            if (w <= 8 || h <= 8 || !bmp.hasAlpha()) {
+                bmp.recycle()
+                return rawBytes
+            }
+            val pixels = IntArray(w * h)
+            bmp.getPixels(pixels, 0, w, 0, 0, w, h)
+            var minX = w
+            var minY = h
+            var maxX = -1
+            var maxY = -1
+            for (y in 0 until h) {
+                val rowOffset = y * w
+                for (x in 0 until w) {
+                    val alpha = (pixels[rowOffset + x] ushr 24) and 0xFF
+                    if (alpha >= 18) {
+                        if (x < minX) minX = x
+                        if (x > maxX) maxX = x
+                        if (y < minY) minY = y
+                        if (y > maxY) maxY = y
+                    }
+                }
+            }
+            if (maxX < minX || maxY < minY) {
+                bmp.recycle()
+                return rawBytes
+            }
+            val pad = 2
+            val cropL = (minX - pad).coerceAtLeast(0)
+            val cropT = (minY - pad).coerceAtLeast(0)
+            val cropR = (maxX + pad).coerceAtMost(w - 1)
+            val cropB = (maxY + pad).coerceAtMost(h - 1)
+            val cropW = (cropR - cropL + 1).coerceAtLeast(1)
+            val cropH = (cropB - cropT + 1).coerceAtLeast(1)
+            if (cropW >= w - 4 && cropH >= h - 4) {
+                bmp.recycle()
+                return rawBytes
+            }
+            val cropped = Bitmap.createBitmap(bmp, cropL, cropT, cropW, cropH)
+            bmp.recycle()
+            val out = ByteArrayOutputStream()
+            cropped.compress(Bitmap.CompressFormat.PNG, 100, out)
+            cropped.recycle()
+            out.toByteArray().takeIf { it.isNotEmpty() } ?: rawBytes
+        }.getOrDefault(rawBytes)
     }
 }

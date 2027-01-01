@@ -459,19 +459,24 @@ fun UserProfileScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val hasCustomWallBack = com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(
+                        com.oralive.ora_live.data.AppIconSlot.WALL_BACK
+                    ) != null
                     IconButton(
                         onClick = onBack,
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.45f))
+                            .then(
+                                if (hasCustomWallBack) Modifier else Modifier.background(Color.Black.copy(alpha = 0.45f))
+                            )
                     ) {
                         com.oralive.ora_live.ui.components.DynamicAppIcon(
                             slot = com.oralive.ora_live.data.AppIconSlot.WALL_BACK,
                             fallbackIcon = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Back",
                             tint = Color.White,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(if (hasCustomWallBack) 30.dp else 22.dp)
                         )
                     }
 

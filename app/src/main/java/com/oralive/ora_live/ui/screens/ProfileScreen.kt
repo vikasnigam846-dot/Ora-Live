@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -62,6 +63,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -230,17 +232,6 @@ fun ProfileScreen(
 
                                 Spacer(modifier = Modifier.height(6.dp))
 
-                                val currentTier = WealthLevelCatalog.tierForLevel(profile.level)
-                                val nextTier = WealthLevelCatalog.nextTierForLevel(profile.level)
-                                val progressFraction = WealthLevelCatalog.progressFractionForXp(profile.wealthXp)
-                                    .coerceIn(0.08f, 1f)
-                                val progressText = if (nextTier != null) {
-                                    "${profile.wealthXp}/${nextTier.requiredXp}"
-                                } else {
-                                    "MAX"
-                                }
-                                val levelIconUrl = WealthLevelCatalog.iconUrlForLevel(profile.level)
-
                                 Surface(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(50))
@@ -282,67 +273,11 @@ fun ProfileScreen(
 
                                 Spacer(modifier = Modifier.height(6.dp))
 
-                                // Clickable 34dp Wealth Level Pill Badge (Gold Gradient: Star + Lv.X + Progress on 1 line)
-                                Row(
-                                    modifier = Modifier
-                                        .height(34.dp)
-                                        .clip(RoundedCornerShape(50))
-                                        .background(
-                                            brush = AuraHorizontalBrush,
-                                            shape = RoundedCornerShape(50)
-                                        )
-                                        .clickable(onClick = onOpenWealthLevel)
-                                        .padding(horizontal = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                // Clean standalone Wealth Level Badge (no gold pill bar behind it)
+                                Box(
+                                    modifier = Modifier.clickable(onClick = onOpenWealthLevel)
                                 ) {
-                                    if (!levelIconUrl.isNullOrBlank()) {
-                                        WealthLevelAssetGraphic(
-                                            url = levelIconUrl,
-                                            contentDescription = "Wealth Level Icon",
-                                            size = 16.dp
-                                        )
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Star,
-                                            contentDescription = "Wealth Level",
-                                            tint = colors.onGold,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "Lv.${profile.level}",
-                                        color = colors.onGold,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .width(34.dp)
-                                            .height(5.dp)
-                                            .clip(RoundedCornerShape(50))
-                                            .background(colors.onGold.copy(alpha = 0.24f))
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth(progressFraction)
-                                                .height(5.dp)
-                                                .clip(RoundedCornerShape(50))
-                                                .background(colors.onGold)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = progressText,
-                                        color = colors.onGold,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
+                                    com.oralive.ora_live.ui.components.WealthLevelBadge(level = profile.level)
                                 }
 
                                 if (profile.bio.isNotBlank()) {
@@ -358,20 +293,30 @@ fun ProfileScreen(
                             }
                         }
 
+                        val hasCustomEdit = com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(
+                            com.oralive.ora_live.data.AppIconSlot.PROFILE_EDIT
+                        ) != null
                         IconButton(
                             onClick = onEditProfile,
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .size(34.dp)
-                                .background(colors.statContainerBackground, CircleShape)
-                                .border(1.dp, colors.cardBorder, CircleShape)
+                                .then(
+                                    if (hasCustomEdit) {
+                                        Modifier
+                                    } else {
+                                        Modifier
+                                            .background(colors.statContainerBackground, CircleShape)
+                                            .border(1.dp, colors.cardBorder, CircleShape)
+                                    }
+                                )
                         ) {
                             com.oralive.ora_live.ui.components.DynamicAppIcon(
                                 slot = com.oralive.ora_live.data.AppIconSlot.PROFILE_EDIT,
                                 fallbackIcon = Icons.Rounded.Edit,
                                 contentDescription = "Edit Profile",
                                 tint = colors.accentPink,
-                                modifier = Modifier.size(17.dp)
+                                modifier = Modifier.size(if (hasCustomEdit) 26.dp else 17.dp)
                             )
                         }
                     }
@@ -735,15 +680,81 @@ private fun CompactWalletCard(
 ) {
     val colors = AuraTheme.colors
     val shape = RoundedCornerShape(18.dp)
+    val rev = com.oralive.ora_live.data.AppIconPackManager.revision
+    val customCard = remember(rev) {
+        com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(
+            com.oralive.ora_live.data.AppIconSlot.PROFILE_WALLET
+        )
+    }
+    val textShadow = remember {
+        androidx.compose.ui.graphics.Shadow(
+            color = Color(0xCC000000),
+            offset = androidx.compose.ui.geometry.Offset(0f, 1.5f),
+            blurRadius = 4f
+        )
+    }
+
+    if (customCard != null) {
+        Box(
+            modifier = modifier
+                .aspectRatio(2.35f)
+                .clip(shape)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            coil.compose.AsyncImage(
+                model = java.io.File(customCard.filePath),
+                imageLoader = remember(androidx.compose.ui.platform.LocalContext.current) {
+                    com.oralive.ora_live.ui.components.AuraFrameImageLoader.get(
+                        androidx.compose.ui.platform.LocalContext.current
+                    )
+                },
+                contentDescription = appStr("Wallet", "वॉलेट"),
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.matchParentSize()
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 13.dp, end = 64.dp),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = appStr("Wallet", "वॉलेट"),
+                    style = androidx.compose.ui.text.TextStyle(
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        shadow = textShadow
+                    ),
+                    maxLines = 1
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "💎",
+                        fontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = diamonds.toString(),
+                        style = androidx.compose.ui.text.TextStyle(
+                            color = Color(0xFFF6E27A),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            shadow = textShadow
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+        return
+    }
 
     Surface(
         modifier = modifier
-            .shadow(
-                elevation = if (colors.isDark) 6.dp else 5.dp,
-                shape = shape,
-                ambientColor = AuraPurple.copy(alpha = 0.18f),
-                spotColor = AuraPurple.copy(alpha = 0.20f)
-            )
             .clip(shape)
             .clickable(onClick = onClick),
         shape = shape,
@@ -762,9 +773,8 @@ private fun CompactWalletCard(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                com.oralive.ora_live.ui.components.DynamicAppIcon(
-                    slot = com.oralive.ora_live.data.AppIconSlot.PROFILE_WALLET,
-                    fallbackIcon = Icons.Rounded.Diamond,
+                Icon(
+                    imageVector = Icons.Rounded.Diamond,
                     contentDescription = "Diamonds",
                     tint = colors.onGold,
                     modifier = Modifier.size(18.dp)
@@ -791,15 +801,74 @@ private fun CompactVipCard(
 ) {
     val colors = AuraTheme.colors
     val shape = RoundedCornerShape(18.dp)
+    val rev = com.oralive.ora_live.data.AppIconPackManager.revision
+    val customCard = remember(rev) {
+        com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(
+            com.oralive.ora_live.data.AppIconSlot.PROFILE_VIP
+        )
+    }
+    val textShadow = remember {
+        androidx.compose.ui.graphics.Shadow(
+            color = Color(0xCC000000),
+            offset = androidx.compose.ui.geometry.Offset(0f, 1.5f),
+            blurRadius = 4f
+        )
+    }
+
+    if (customCard != null) {
+        Box(
+            modifier = modifier
+                .aspectRatio(2.35f)
+                .clip(shape)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            coil.compose.AsyncImage(
+                model = java.io.File(customCard.filePath),
+                imageLoader = remember(androidx.compose.ui.platform.LocalContext.current) {
+                    com.oralive.ora_live.ui.components.AuraFrameImageLoader.get(
+                        androidx.compose.ui.platform.LocalContext.current
+                    )
+                },
+                contentDescription = "VIP",
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.matchParentSize()
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 13.dp, end = 64.dp),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = "VIP",
+                    style = androidx.compose.ui.text.TextStyle(
+                        color = Color(0xFFF6E27A),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        shadow = textShadow
+                    ),
+                    maxLines = 1
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = if (vipLevel > 0) "VIP $vipLevel" else appStr("Not obtained", "प्राप्त नहीं"),
+                    style = androidx.compose.ui.text.TextStyle(
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        shadow = textShadow
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        return
+    }
 
     Surface(
         modifier = modifier
-            .shadow(
-                elevation = if (colors.isDark) 6.dp else 5.dp,
-                shape = shape,
-                ambientColor = AuraPurple.copy(alpha = 0.16f),
-                spotColor = AuraPurple.copy(alpha = 0.18f)
-            )
             .clip(shape)
             .clickable(onClick = onClick),
         shape = shape,
@@ -836,9 +905,8 @@ private fun CompactVipCard(
                     .background(colors.onGold.copy(alpha = 0.14f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                com.oralive.ora_live.ui.components.DynamicAppIcon(
-                    slot = com.oralive.ora_live.data.AppIconSlot.PROFILE_VIP,
-                    fallbackIcon = Icons.Rounded.WorkspacePremium,
+                Icon(
+                    imageVector = Icons.Rounded.WorkspacePremium,
                     contentDescription = "VIP",
                     tint = colors.onGold,
                     modifier = Modifier.size(19.dp)
@@ -857,6 +925,10 @@ private fun ProfileShortcutItem(
     onClick: () -> Unit
 ) {
     val colors = AuraTheme.colors
+    val rev = com.oralive.ora_live.data.AppIconPackManager.revision
+    val hasCustom = remember(slot, rev) {
+        com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(slot) != null
+    }
     Column(
         modifier = Modifier
             .width(74.dp)
@@ -865,27 +937,41 @@ private fun ProfileShortcutItem(
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            modifier = Modifier
-                .size(46.dp)
-                .background(
-                    color = accentColor.copy(alpha = if (colors.isDark) 0.18f else 0.12f),
-                    shape = RoundedCornerShape(14.dp)
+        if (hasCustom) {
+            Box(
+                modifier = Modifier.size(46.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                com.oralive.ora_live.ui.components.DynamicAppIcon(
+                    slot = slot,
+                    fallbackIcon = icon,
+                    contentDescription = label,
+                    tint = accentColor,
+                    modifier = Modifier.size(42.dp)
                 )
-                .border(
-                    width = 1.dp,
-                    color = accentColor.copy(alpha = 0.38f),
-                    shape = RoundedCornerShape(14.dp)
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            com.oralive.ora_live.ui.components.DynamicAppIcon(
-                slot = slot,
-                fallbackIcon = icon,
-                contentDescription = label,
-                tint = accentColor,
-                modifier = Modifier.size(24.dp)
-            )
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .background(
+                        color = accentColor.copy(alpha = if (colors.isDark) 0.18f else 0.12f),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = accentColor.copy(alpha = 0.38f),
+                        shape = RoundedCornerShape(14.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = accentColor,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(

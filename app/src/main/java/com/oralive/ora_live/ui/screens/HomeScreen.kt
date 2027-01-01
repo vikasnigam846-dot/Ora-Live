@@ -329,46 +329,91 @@ private fun HomeTopBar(
             }
 
             // Search Icon Button
-            Surface(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onSearchClick),
-                shape = CircleShape,
-                color = colors.cardBackground,
-                shadowElevation = if (colors.isDark) 0.dp else 3.dp,
-                border = BorderStroke(1.dp, colors.cardBorder)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
+            val iconRevHome = com.oralive.ora_live.data.AppIconPackManager.revision
+            val hasCustomSearch = remember(iconRevHome) {
+                com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(
+                    com.oralive.ora_live.data.AppIconSlot.HOME_SEARCH
+                ) != null
+            }
+            if (hasCustomSearch) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onSearchClick),
+                    contentAlignment = Alignment.Center
+                ) {
                     com.oralive.ora_live.ui.components.DynamicAppIcon(
                         slot = com.oralive.ora_live.data.AppIconSlot.HOME_SEARCH,
                         fallbackIcon = Icons.Rounded.Search,
                         contentDescription = "Search",
                         tint = colors.textPrimary,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(26.dp)
                     )
+                }
+            } else {
+                Surface(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onSearchClick),
+                    shape = CircleShape,
+                    color = colors.cardBackground,
+                    shadowElevation = if (colors.isDark) 0.dp else 3.dp,
+                    border = BorderStroke(1.dp, colors.cardBorder)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = "Search",
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
             // Notification Bell Icon (no fake red dot)
-            Surface(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onNotificationClick),
-                shape = CircleShape,
-                color = colors.cardBackground,
-                shadowElevation = if (colors.isDark) 0.dp else 3.dp,
-                border = BorderStroke(1.dp, colors.cardBorder)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
+            val hasCustomBell = remember(iconRevHome) {
+                com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(
+                    com.oralive.ora_live.data.AppIconSlot.HOME_NOTIFICATIONS
+                ) != null
+            }
+            if (hasCustomBell) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onNotificationClick),
+                    contentAlignment = Alignment.Center
+                ) {
                     com.oralive.ora_live.ui.components.DynamicAppIcon(
                         slot = com.oralive.ora_live.data.AppIconSlot.HOME_NOTIFICATIONS,
                         fallbackIcon = Icons.Rounded.NotificationsNone,
                         contentDescription = "Notifications",
                         tint = colors.textPrimary,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(26.dp)
                     )
+                }
+            } else {
+                Surface(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onNotificationClick),
+                    shape = CircleShape,
+                    color = colors.cardBackground,
+                    shadowElevation = if (colors.isDark) 0.dp else 3.dp,
+                    border = BorderStroke(1.dp, colors.cardBorder)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.NotificationsNone,
+                            contentDescription = "Notifications",
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
@@ -523,10 +568,18 @@ private fun BannerMicWaveGraphic(tintColor: Color) {
                 )
             }
         }
+        val micRev = com.oralive.ora_live.data.AppIconPackManager.revision
+        val hasCustomMic = remember(micRev) {
+            com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(
+                com.oralive.ora_live.data.AppIconSlot.HOME_MIC
+            ) != null
+        }
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .background(tintColor.copy(alpha = 0.24f), CircleShape),
+                .then(
+                    if (hasCustomMic) Modifier else Modifier.background(tintColor.copy(alpha = 0.24f), CircleShape)
+                ),
             contentAlignment = Alignment.Center
         ) {
             com.oralive.ora_live.ui.components.DynamicAppIcon(
@@ -534,7 +587,7 @@ private fun BannerMicWaveGraphic(tintColor: Color) {
                 fallbackIcon = Icons.Rounded.Mic,
                 contentDescription = null,
                 tint = tintColor,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(if (hasCustomMic) 36.dp else 24.dp)
             )
         }
     }

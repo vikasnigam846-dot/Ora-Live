@@ -739,7 +739,18 @@ fun RoomScreen(
 
                     Spacer(modifier = Modifier.width(10.dp))
 
-                    // Right: Floating Circular Translucent Action Buttons (Minimize + Exit X)
+                    // Right: Floating Action Buttons (Minimize + Exit X)
+                    val topIconRev = com.oralive.ora_live.data.AppIconPackManager.revision
+                    val hasCustomMinimize = remember(topIconRev) {
+                        com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(
+                            com.oralive.ora_live.data.AppIconSlot.ROOM_MINIMIZE
+                        ) != null
+                    }
+                    val hasCustomExit = remember(topIconRev) {
+                        com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(
+                            com.oralive.ora_live.data.AppIconSlot.ROOM_EXIT
+                        ) != null
+                    }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -748,14 +759,21 @@ fun RoomScreen(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(CircleShape)
-                                .background(GlassPillDark)
-                                .border(0.7.dp, GlassBorderSubtle, CircleShape)
+                                .then(
+                                    if (hasCustomMinimize) {
+                                        Modifier
+                                    } else {
+                                        Modifier
+                                            .background(GlassPillDark)
+                                            .border(0.7.dp, GlassBorderSubtle, CircleShape)
+                                    }
+                                )
                                 .clickable { showMinimizeConfirm = true },
                             contentAlignment = Alignment.Center
                         ) {
                             MinimizeArrowsIcon(
                                 tint = Color.White,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(if (hasCustomMinimize) 28.dp else 16.dp)
                             )
                         }
 
@@ -763,8 +781,15 @@ fun RoomScreen(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(CircleShape)
-                                .background(MicOffRed.copy(alpha = 0.16f))
-                                .border(0.9.dp, MicOffRed.copy(alpha = 0.72f), CircleShape)
+                                .then(
+                                    if (hasCustomExit) {
+                                        Modifier
+                                    } else {
+                                        Modifier
+                                            .background(MicOffRed.copy(alpha = 0.16f))
+                                            .border(0.9.dp, MicOffRed.copy(alpha = 0.72f), CircleShape)
+                                    }
+                                )
                                 .clickable { showExitConfirm = true },
                             contentAlignment = Alignment.Center
                         ) {
@@ -773,7 +798,7 @@ fun RoomScreen(
                                 fallbackIcon = Icons.Rounded.Close,
                                 contentDescription = "Exit Room",
                                 tint = MicOffRed,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(if (hasCustomExit) 28.dp else 18.dp)
                             )
                         }
                     }
@@ -1767,11 +1792,20 @@ fun RoomScreen(
                                 .padding(vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            val hasActionCustom = action.iconSlot != null &&
+                                com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(action.iconSlot) != null
                             Box(
                                 modifier = Modifier
                                     .size(48.dp)
-                                    .background(colors.statContainerBackground, CircleShape)
-                                    .border(1.dp, colors.cardBorder, CircleShape),
+                                    .then(
+                                        if (hasActionCustom) {
+                                            Modifier
+                                        } else {
+                                            Modifier
+                                                .background(colors.statContainerBackground, CircleShape)
+                                                .border(1.dp, colors.cardBorder, CircleShape)
+                                        }
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (action.iconSlot != null) {
@@ -1781,7 +1815,7 @@ fun RoomScreen(
                                         fallbackRes = action.iconRes,
                                         contentDescription = action.label,
                                         tint = colors.accentPink,
-                                        modifier = Modifier.size(22.dp)
+                                        modifier = Modifier.size(if (hasActionCustom) 40.dp else 22.dp)
                                     )
                                 } else if (action.iconRes != null) {
                                     Icon(
@@ -3039,41 +3073,57 @@ private fun RoomMicSeatItem(
                         .zIndex(2.5f)
                 )
             } else {
-                // Empty seat: dark charcoal fill (#1F1F2A) + metallic Gold gradient border + golden sofa centered
+                // Empty/Locked seat: when custom sofa/lock PNG is installed, render cleanly without dark fill/shadow behind it
+                val seatSlot = if (seat.isLocked) {
+                    com.oralive.ora_live.data.AppIconSlot.ROOM_SEAT_LOCKED
+                } else {
+                    com.oralive.ora_live.data.AppIconSlot.ROOM_SEAT
+                }
+                val seatIconRev = com.oralive.ora_live.data.AppIconPackManager.revision
+                val hasCustomSeat = remember(seatSlot, seatIconRev) {
+                    com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(seatSlot) != null
+                }
                 Box(
                     modifier = Modifier
                         .size(emptyCircleSize)
                         .clip(CircleShape)
-                        .background(SeatDarkFill)
-                        .border(
-                            1.6.dp,
-                            Brush.linearGradient(listOf(SeatGoldLight, SeatGoldRing, SeatGoldDark)),
-                            CircleShape
+                        .then(
+                            if (hasCustomSeat) {
+                                Modifier
+                            } else {
+                                Modifier
+                                    .background(SeatDarkFill)
+                                    .border(
+                                        1.6.dp,
+                                        Brush.linearGradient(listOf(SeatGoldLight, SeatGoldRing, SeatGoldDark)),
+                                        CircleShape
+                                    )
+                            }
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(
-                                        SeatGoldGlow.copy(alpha = if (seat.isLocked) 0.05f else 0.16f),
-                                        Color.Transparent
+                    if (!hasCustomSeat) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.radialGradient(
+                                        colors = listOf(
+                                            SeatGoldGlow.copy(alpha = if (seat.isLocked) 0.05f else 0.16f),
+                                            Color.Transparent
+                                        )
                                     )
                                 )
-                            )
-                    )
+                        )
+                    }
                     com.oralive.ora_live.ui.components.DynamicAppIcon(
-                        slot = if (seat.isLocked) {
-                            com.oralive.ora_live.data.AppIconSlot.ROOM_SEAT_LOCKED
-                        } else {
-                            com.oralive.ora_live.data.AppIconSlot.ROOM_SEAT
-                        },
+                        slot = seatSlot,
                         fallbackIcon = if (seat.isLocked) Icons.Rounded.Lock else Icons.Rounded.Weekend,
                         contentDescription = if (seat.isLocked) "Locked Seat" else "Empty Seat",
                         tint = if (seat.isLocked) Color(0xFFA8A8B3).copy(alpha = 0.55f) else SeatGoldSofa,
-                        modifier = Modifier.size(if (compactMode) 19.dp else 24.dp)
+                        modifier = Modifier.size(
+                            if (hasCustomSeat) emptyCircleSize * 0.84f else if (compactMode) 19.dp else 24.dp
+                        )
                     )
                 }
             }
@@ -3400,8 +3450,15 @@ private fun RoomGridMenuButton(
         modifier = Modifier
             .size(36.dp)
             .clip(CircleShape)
-            .background(GlassPillDark)
-            .border(0.7.dp, if (isActive) SeatGreenRing else GlassBorderSubtle, CircleShape)
+            .then(
+                if (hasCustom) {
+                    Modifier
+                } else {
+                    Modifier
+                        .background(GlassPillDark)
+                        .border(0.7.dp, if (isActive) SeatGreenRing else GlassBorderSubtle, CircleShape)
+                }
+            )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -3410,7 +3467,7 @@ private fun RoomGridMenuButton(
                 slot = com.oralive.ora_live.data.AppIconSlot.ROOM_MENU,
                 contentDescription = label,
                 tint = tint,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(34.dp)
             )
         } else {
             // 4 small squares: 2 on top, 2 on bottom
@@ -3529,15 +3586,12 @@ private fun RoomChatRow(
             }
         }
         val chatTextBlock: @Composable (Modifier) -> Unit = { boxMod ->
-            Row(
+            Box(
                 modifier = boxMod,
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                contentAlignment = Alignment.CenterStart
             ) {
-                WealthLevelBadge(level = message.senderLevel, compact = true)
                 ClickableText(
                     text = annotatedMessage,
-                    modifier = Modifier.weight(1f, fill = false),
                     style = TextStyle(
                         color = Color.White,
                         fontSize = MaterialTheme.typography.bodyMedium.fontSize,
@@ -3615,13 +3669,18 @@ private fun RoomControlIconButton(
         else -> Color(0xFFA8A8B3)
     }
 
+    val rev = com.oralive.ora_live.data.AppIconPackManager.revision
+    val hasCustom = remember(slot, rev) {
+        slot != null && com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(slot) != null
+    }
     Box(
         modifier = Modifier
-            .size(36.dp)
+            .size(if (isHighlightedCenter) 38.dp else 36.dp)
             .clip(CircleShape)
             .then(
-                if (isHighlightedCenter) {
-                    Modifier
+                when {
+                    hasCustom -> Modifier
+                    isHighlightedCenter -> Modifier
                         .background(
                             Brush.linearGradient(
                                 listOf(SeatGoldLight, SeatGoldRing, SeatGoldDark)
@@ -3629,8 +3688,7 @@ private fun RoomControlIconButton(
                             CircleShape
                         )
                         .border(1.dp, SeatGoldLight.copy(alpha = 0.65f), CircleShape)
-                } else {
-                    Modifier
+                    else -> Modifier
                         .background(GlassPillDark, CircleShape)
                         .border(
                             0.8.dp,
@@ -3651,7 +3709,7 @@ private fun RoomControlIconButton(
                 fallbackIcon = icon,
                 contentDescription = label,
                 tint = tint,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(if (hasCustom) (if (isHighlightedCenter) 36.dp else 32.dp) else 18.dp)
             )
         } else {
             Icon(

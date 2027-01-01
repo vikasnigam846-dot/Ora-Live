@@ -151,6 +151,10 @@ private fun BottomNavItem(
 ) {
     val colors = AuraTheme.colors
     val rev = com.oralive.ora_live.data.AppIconPackManager.revision
+    val hasCustomIcon = remember(slot, activeSlot, rev) {
+        com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(slot) != null ||
+            com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(activeSlot) != null
+    }
     val resolvedSlot = remember(slot, activeSlot, selected, rev) {
         if (selected && com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(activeSlot) != null) {
             activeSlot
@@ -162,7 +166,7 @@ private fun BottomNavItem(
         modifier = Modifier
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(contentAlignment = Alignment.TopEnd) {
@@ -171,9 +175,13 @@ private fun BottomNavItem(
                 fallbackIcon = icon,
                 contentDescription = label,
                 tint = if (selected) colors.accentGold else colors.textSecondary,
-                modifier = Modifier
-                    .padding(horizontal = 4.dp)
-                    .size(22.dp)
+                modifier = if (hasCustomIcon) {
+                    Modifier.size(28.dp)
+                } else {
+                    Modifier
+                        .padding(horizontal = 4.dp)
+                        .size(22.dp)
+                }
             )
             if (badgeCount > 0) {
                 Box(
