@@ -40,7 +40,6 @@ import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.FeaturedPlayList
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.LocalOffer
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.NoAccounts
 import androidx.compose.material.icons.rounded.PersonOff
@@ -310,16 +309,7 @@ fun VipScreen(
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
-                                if (activeVip > 0 && selectedLevel < activeVip) {
-                                    Text(
-                                        text = appStr(
-                                            "VIP $activeVip active • Lower tier locked",
-                                            "VIP $activeVip सक्रिय • पुराना स्तर लॉक है"
-                                        ),
-                                        color = Color.White.copy(alpha = 0.65f),
-                                        fontSize = 10.sp
-                                    )
-                                } else if (activeVip == selectedLevel) {
+                                if (activeVip == selectedLevel) {
                                     Text(
                                         text = appStr(
                                             "Your Active VIP Tier • Available in Bag",
@@ -361,32 +351,6 @@ fun VipScreen(
                                     )
                                 }
                             }
-                            activeVip > selectedLevel -> {
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = Color.White.copy(alpha = 0.08f),
-                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Lock,
-                                            contentDescription = null,
-                                            tint = Color.White.copy(alpha = 0.72f),
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(5.dp))
-                                        Text(
-                                            text = "VIP $activeVip",
-                                            color = Color.White.copy(alpha = 0.75f),
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
                             else -> {
                                 Box(
                                     modifier = Modifier
@@ -411,12 +375,11 @@ fun VipScreen(
         }
     }
 
-    // Identification Item Preview Dialog (strictly blocks equipping lower VIP tiers!)
+    // Identification Item Preview Dialog (active tier -> Open Bag, otherwise Recharge)
     val openSlot = previewSlot
     if (openSlot != null) {
         val remote = tierAssets.itemForSlot(openSlot)
         val isActiveTier = activeVip == selectedLevel
-        val isLowerLocked = activeVip > selectedLevel
         Dialog(onDismissRequest = { previewSlot = null }) {
             Surface(
                 shape = RoundedCornerShape(22.dp),
@@ -477,10 +440,6 @@ fun VipScreen(
                                 "This VIP $selectedLevel item is in your Bag. Open Bag to equip or remove it.",
                                 "यह VIP $selectedLevel आइटम आपके बैग में है। इसे लगाने के लिए बैग खोलें।"
                             )
-                            isLowerLocked -> appStr(
-                                "You hold VIP $activeVip. Older VIP $selectedLevel items are replaced and cannot be equipped.",
-                                "आपके पास VIP $activeVip है। पुराने VIP $selectedLevel आइटम लॉक हैं और इक्विप नहीं हो सकते।"
-                            )
                             else -> appStr(
                                 "Unlock VIP $selectedLevel via recharge to automatically add this to your Bag (not sold in Shop).",
                                 "VIP $selectedLevel अनलॉक होते ही यह आइटम सीधे आपके बैग में मिलेगा (शॉप में उपलब्ध नहीं है)।"
@@ -510,22 +469,6 @@ fun VipScreen(
                                     color = Color(0xFF2B1A04),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.ExtraBold
-                                )
-                            }
-                        }
-                        isLowerLocked -> {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(50),
-                                color = Color.White.copy(alpha = 0.08f)
-                            ) {
-                                Text(
-                                    text = appStr("Lower Tier Disabled (VIP $activeVip)", "VIP $activeVip पर पुराना स्तर बंद है"),
-                                    color = Color.White.copy(alpha = 0.65f),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(vertical = 11.dp)
                                 )
                             }
                         }
@@ -606,10 +549,10 @@ fun VipScreen(
                     Text(
                         text = appStr(
                             "1. VIP items (Title, Avatar Frame, Chat Bubble, Entry Show, Gift Animation, Profile Card) are exclusive rewards shown only in your Bag—never sold in Shop.\n" +
-                                "2. Only your current active VIP tier's items are kept and equippable in Bag (lower tiers cannot be equipped once upgraded).\n" +
+                                "2. VIP items unlock via recharge: select a VIP tier and tap Recharge to add its items to your Bag (not sold in Shop).\n" +
                                 "3. Unlock thresholds: VIP1 (100K), VIP2 (400K), VIP3 (800K), VIP4 (2.8M), VIP5 (6M), VIP6 (10M), VIP7 (Special Event).",
                             "1. सभी 6 VIP आइटम केवल आपके बैग में मिलते हैं (शॉप में नहीं बिकते)।\n" +
-                                "2. जिस VIP स्तर पर आप हैं (जैसे VIP7), केवल उसी के आइटम बैग में दिखेंगे और इक्विप होंगे; पुराने VIP स्तर लॉक रहते हैं।\n" +
+                                "2. VIP आइटम रिचार्ज से unlock होते हैं: किसी VIP स्तर को चुनें और Recharge dabाकर उसके आइटम आपके बैग में मिलें (शॉप में उपलब्ध नहीं है)।\n" +
                                 "3. VIP1 (100K), VIP2 (400K), VIP3 (800K), VIP4 (2.8M), VIP5 (6M), VIP6 (10M), VIP7 (Special Event)।"
                         ),
                         fontSize = 12.sp
