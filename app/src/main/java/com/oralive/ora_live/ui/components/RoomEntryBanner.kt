@@ -237,7 +237,7 @@ fun RoomEntryBanner(
                     Text(
                         text = bannerText,
                         style = TextStyle(
-                            color = Color(0xFFFFFF00),
+                            color = Color.YELLOW,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             shadow = Shadow(
