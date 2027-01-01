@@ -542,7 +542,7 @@ class UserPreferences(private val context: Context) {
             if (currentDiamonds >= unitCost) {
                 prefs[Keys.DIAMONDS] = currentDiamonds - unitCost
                 val newXp = readWealthXp(prefs) + unitCost.toLong()
-                applyWealthXpAndLevel(prefs, newXp)
+                val newLevel = applyWealthXpAndLevel(prefs, newXp)
                 val currentScore = prefs[Keys.MY_GIFT_ACTIVITY_SCORE]?.toLongOrNull() ?: 0L
                 prefs[Keys.MY_GIFT_ACTIVITY_SCORE] = (currentScore + unitCost).toString()
 

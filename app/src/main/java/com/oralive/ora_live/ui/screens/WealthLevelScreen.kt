@@ -77,11 +77,11 @@ import com.oralive.ora_live.ui.components.EntryPattiBackgroundLayer
 import com.oralive.ora_live.ui.components.WealthLevelAssetGraphic
 import com.oralive.ora_live.ui.components.WealthLevelBadge
 import com.oralive.ora_live.ui.theme.AuraGold
-import com.oralive.ora_live.ui.theme.AuraGoldDark
-import com.oralive.ora_live.ui.theme.AuraGoldLight
 import com.oralive.ora_live.ui.theme.AuraHorizontalBrush
 import com.oralive.ora_live.ui.theme.AuraTheme
 
+private val AuraGoldLight = Color(0xFFF6E27A)
+private val AuraGoldDark = Color(0xFFAA771C)
 private val RoyalBg = Color(0xFF0B0B0F)
 private val RoyalCard = Color(0xFF17171F)
 private val RoyalCardAlt = Color(0xFF1F1F2A)
