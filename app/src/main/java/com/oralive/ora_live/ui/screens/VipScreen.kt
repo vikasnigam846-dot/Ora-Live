@@ -1000,7 +1000,7 @@ private fun VipSlotAssetVisual(
                     avatarUrl = profile.avatarUrl
                 )
             }
-            isMp4 && large -> {
+            isMp4 -> {
                 Mp4GiftTexturePlayer(
                     mp4Source = remoteUrl,
                     fallbackEmoji = "👑",
