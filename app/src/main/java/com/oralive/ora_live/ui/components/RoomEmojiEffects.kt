@@ -410,14 +410,7 @@ fun RoomEmojiSheet(
                                 }
                             }
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = emoji.name,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center
-                            )
+
                         }
                     }
                 }
