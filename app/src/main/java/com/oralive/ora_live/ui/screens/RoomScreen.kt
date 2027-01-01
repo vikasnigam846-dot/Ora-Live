@@ -754,9 +754,6 @@ fun RoomScreen(
                                 tint = MicOffRed,
                                 modifier = Modifier.size(18.dp)
                             )
-                                tint = MicOffRed,
-                                modifier = Modifier.size(18.dp)
-                            )
                         }
                     }
                 }

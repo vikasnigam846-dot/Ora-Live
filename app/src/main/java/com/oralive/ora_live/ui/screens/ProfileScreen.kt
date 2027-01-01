@@ -930,10 +930,6 @@ private fun ThemeModeButton(
                 com.oralive.ora_live.ui.components.DynamicAppIcon(
                     slot = com.oralive.ora_live.data.AppIconSlot.PROFILE_THEME,
                     fallbackIcon = iconFor(currentMode),
-                    contentDescription = null,
-                    tint = colors.accentPink,
-                    modifier = Modifier.size(16.dp)
-                )
                     contentDescription = "Theme Mode",
                     tint = colors.accentPink,
                     modifier = Modifier.size(16.dp)
