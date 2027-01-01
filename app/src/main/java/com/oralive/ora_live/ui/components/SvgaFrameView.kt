@@ -50,7 +50,7 @@ object AuraSvgaParser {
     private val dynamicKeyCache = ConcurrentHashMap<String, Boolean>()
 
     /** Detects whether an SVGA asset contains a dynamic image slot such as "Avatar". */
-    fun hasDynamicImageKey(context: Context, rawSource: String?, key: String): Boolean {
+    suspend fun hasDynamicImageKey(context: Context, rawSource: String?, key: String): Boolean {
         val source = rawSource?.trim().orEmpty()
         if (source.isEmpty() || key.isEmpty()) return false
         val cacheKey = "$source#$key"
