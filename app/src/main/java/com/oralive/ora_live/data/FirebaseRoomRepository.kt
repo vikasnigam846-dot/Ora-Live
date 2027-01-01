@@ -2512,7 +2512,9 @@ object FirebaseRoomRepository {
         val isOwner = authUid.isNotBlank() && ownerUid == authUid
 
         if (isOwner) {
-            // Room owner cleanup: mark OFF and batch-delete transient session docs without per-doc awaits.
+            // Room owner cleanup: mark OFF and clear ONLY the owner's own presence/seat.
+            // Never batch-delete SUB_SEATS / SUB_AUDIENCE / SUB_KICKS: other users who are
+            // still seated must remain visible when the owner leaves and re-enters the room.
             logWrite("clearLiveSessionData.owner", "$COL_ROOMS/$roomId")
             runCatching {
                 roomRef.update(
@@ -2529,21 +2531,32 @@ object FirebaseRoomRepository {
                 lastRoomLiveStateByRoom[roomId] = false to 0
                 lastRoomPayloadHashByRoom.remove(roomId)
             }
-            listOf(SUB_SEATS, SUB_AUDIENCE, SUB_KICKS).forEach { sub ->
-                val docs = runCatching { roomRef.collection(sub).get().await().documents }
-                    .getOrDefault(emptyList())
-                if (docs.isNotEmpty()) {
-                    docs.chunked(450).forEach { chunk ->
-                        logWrite("clearLiveSessionData.batch", "$COL_ROOMS/$roomId/$sub (${chunk.size})")
-                        val batch = fs.batch()
-                        chunk.forEach { d -> batch.delete(d.reference) }
-                        runCatching { batch.commit().await() }
-                    }
+            runCatching {
+                roomRef.collection(SUB_AUDIENCE).document(authUid).delete().await()
+            }
+            val mySeats = runCatching {
+                roomRef.collection(SUB_SEATS).whereEqualTo("occupantUid", authUid).get().await().documents
+            }.getOrDefault(emptyList())
+            mySeats.forEach { seatDoc ->
+                val num = (seatDoc.getLong("seatNumber")?.toInt()) ?: seatDoc.id.toIntOrNull()
+                logWrite("clearLiveSessionData.ownerSeat", seatDoc.reference.path)
+                runCatching {
+                    seatDoc.reference.update(
+                        mapOf(
+                            "occupantUid" to null,
+                            "isMicOn" to false,
+                            "isMutedByMod" to false,
+                            "activeEmojiUrl" to null,
+                            "activeEmojiType" to null,
+                            "activeEmojiAt" to 0L
+                        )
+                    ).await()
                 }
+                if (num != null) lastSeatWriteByKey.remove("$roomId#$num")
             }
             runCatching {
                 val db = getDatabase(context) ?: return@runCatching
-                db.reference.child(RTDB_PRESENCE).child(roomId).removeValue().await()
+                db.reference.child(RTDB_PRESENCE).child(roomId).child(sanitizeKey(authUid)).removeValue().await()
             }
         } else if (authUid.isNotBlank()) {
             // Non-owner: only delete our own audience/seat presence docs; never scan subcollections.
@@ -2553,6 +2566,7 @@ object FirebaseRoomRepository {
                 roomRef.collection(SUB_SEATS).whereEqualTo("occupantUid", authUid).get().await().documents
             }.getOrDefault(emptyList())
             mySeats.forEach { seatDoc ->
+                val num = (seatDoc.getLong("seatNumber")?.toInt()) ?: seatDoc.id.toIntOrNull()
                 logWrite("clearLiveSessionData.guestSeat", seatDoc.reference.path)
                 runCatching {
                     seatDoc.reference.update(
@@ -2566,6 +2580,7 @@ object FirebaseRoomRepository {
                         )
                     ).await()
                 }
+                if (num != null) lastSeatWriteByKey.remove("$roomId#$num")
             }
             runCatching {
                 val db = getDatabase(context) ?: return@runCatching
@@ -3151,6 +3166,7 @@ object FirebaseRoomRepository {
             // Free our seat first (so emptiness check is accurate), but keep our audience doc
             // until after the offline mark — room rules require audience presence for that update.
             if (seatedNumber != null && seatedNumber > 0) {
+                lastSeatWriteByKey.remove("$roomId#$seatedNumber")
                 logWrite("leaveRoomPresence.seat", "$COL_ROOMS/$roomId/$SUB_SEATS/$seatedNumber")
                 runCatching {
                     roomRef.collection(SUB_SEATS).document(seatedNumber.toString()).update(
