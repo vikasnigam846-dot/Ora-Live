@@ -106,9 +106,15 @@ fun RoomEntryBanner(
     val bannerContext = LocalContext.current
     var pattiHasPhotoSlot by remember(event.id, customPattiUrl) { mutableStateOf(false) }
     LaunchedEffect(event.id, customPattiUrl, hasCustomPatti) {
-        pattiHasPhotoSlot = if (hasCustomPatti && customPattiUrl.endsWith(".svga", ignoreCase = true)) {
+        pattiHasPhotoSlot = if (hasCustomPatti) {
             withContext(Dispatchers.IO) {
-                AuraSvgaParser.hasDynamicImageKey(bannerContext, customPattiUrl, "Avatar")
+                if (customPattiUrl.endsWith(".svga", ignoreCase = true)) {
+                    AuraSvgaParser.hasDynamicImageKey(bannerContext, customPattiUrl, "Avatar")
+                } else {
+                    // Level Entry Show .webp/.png/.jpg assets have a reserved photo circle on the left.
+                    customPattiUrl.contains("entry show", ignoreCase = true) ||
+                        customPattiUrl.contains("entry_show", ignoreCase = true)
+                }
             }
         } else {
             false
@@ -159,10 +165,12 @@ fun RoomEntryBanner(
 
         val bannerMaxWidth = maxWidth * 0.94f
         var svgaAspectRatio by remember(event.id, customPattiUrl) { mutableStateOf<Float?>(null) }
-        val customPattiHeight = remember(bannerMaxWidth, svgaAspectRatio) {
+        val customPattiHeight = remember(bannerMaxWidth, svgaAspectRatio, hasCustomPatti, pattiHasPhotoSlot) {
             val ratio = svgaAspectRatio
             if (ratio != null && ratio > 0f) {
-                (bannerMaxWidth / ratio).coerceIn(60.dp, 110.dp)
+                (bannerMaxWidth / ratio).coerceIn(54.dp, 110.dp)
+            } else if (hasCustomPatti && pattiHasPhotoSlot) {
+                (bannerMaxWidth / 4.8f).coerceIn(54.dp, 110.dp)
             } else {
                 64.dp
             }
@@ -206,12 +214,30 @@ fun RoomEntryBanner(
                         modifier = Modifier.matchParentSize()
                     )
                 }
+                if (hasCustomPatti && pattiHasPhotoSlot && !customPattiUrl.endsWith(".svga", ignoreCase = true)) {
+                    // Level Entry Show patti has a circular photo slot on the left: place user's photo there.
+                    val photoSize = customPattiHeight * 0.74f
+                    val photoOffsetX = customPattiHeight * 0.20f
+                    AvatarWithFrame(
+                        name = event.userName,
+                        avatarIndex = event.avatarIndex,
+                        svgaSource = null,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .offset(x = photoOffsetX),
+                        size = photoSize,
+                        photoBorderWidth = 0.dp,
+                        avatarUrl = event.avatarUrl,
+                        photoScale = 1f
+                    )
+                }
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
-                            start = if (hasCustomPatti) 18.dp else 8.dp,
+                            start = if (hasCustomPatti && pattiHasPhotoSlot) customPattiHeight * 0.92f
+                            else if (hasCustomPatti) 18.dp else 8.dp,
                             end = if (hasCustomPatti) 26.dp else 14.dp,
                             top = if (hasCustomPatti) 6.dp else 5.dp,
                             bottom = if (hasCustomPatti) 6.dp else 5.dp
@@ -237,9 +263,7 @@ fun RoomEntryBanner(
                             .weight(1f)
                             .then(
                                 if (hasCustomPatti) {
-                                    Modifier
-                                        .background(Color(0x99000000), RoundedCornerShape(10.dp))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                                 } else {
                                     Modifier
                                 }
