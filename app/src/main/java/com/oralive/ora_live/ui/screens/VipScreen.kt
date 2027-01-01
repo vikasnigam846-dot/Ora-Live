@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -820,36 +819,24 @@ private fun VipHeroStageBanner(
                 }
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    val vipTitleUrl = VipCatalog.vipTitleUrlForLevel(selectedLevel)
-                    if (!vipTitleUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = vipTitleUrl,
-                            contentDescription = "VIP$selectedLevel",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .widthIn(max = 210.dp)
-                                .height(82.dp)
-                        )
-                    } else {
+                    Text(
+                        text = "♛",
+                        color = gold,
+                        fontSize = 18.sp
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = bannerBottom.copy(alpha = 0.85f),
+                        border = BorderStroke(1.2.dp, gold)
+                    ) {
                         Text(
-                            text = "♛",
-                            color = gold,
-                            fontSize = 18.sp
+                            text = "VIP$selectedLevel",
+                            color = Color.White,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Black,
+                            fontStyle = FontStyle.Italic,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 3.dp)
                         )
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = bannerBottom.copy(alpha = 0.85f),
-                            border = BorderStroke(1.2.dp, gold)
-                        ) {
-                            Text(
-                                text = "VIP$selectedLevel",
-                                color = Color.White,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Black,
-                                fontStyle = FontStyle.Italic,
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 3.dp)
-                            )
-                        }
                     }
                 }
             }
