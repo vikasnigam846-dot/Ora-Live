@@ -98,6 +98,7 @@ import coil.compose.AsyncImage
 import com.oralive.ora_live.auth.AuthManager
 import com.oralive.ora_live.data.CloudflareR2Uploader
 import com.oralive.ora_live.data.FamilyConfig
+import com.oralive.ora_live.data.FamilyCatalog
 import com.oralive.ora_live.data.FamilyDailyTaskState
 import com.oralive.ora_live.data.FamilyDetail
 import com.oralive.ora_live.data.FamilyJoinRequest
@@ -180,6 +181,10 @@ fun FamilyScreen(
     var directoryList by remember { mutableStateOf<List<FamilySummaryItem>>(emptyList()) }
     var isSearchingDirectory by remember { mutableStateOf(false) }
     var inspectingFamilyId by remember(initialFamilyId) { mutableStateOf(initialFamilyId) }
+
+    LaunchedEffect(Unit) {
+        ProfileStoreData.ensureRemoteCatalogLoaded(forceRefresh = false)
+    }
 
     LaunchedEffect(inspectingFamilyId, reloadTick) {
         isLoading = true
@@ -866,14 +871,33 @@ private fun FamilyHeroHeader(
     onMenuMembers: () -> Unit,
     onMenuLeave: () -> Unit
 ) {
-    Column(
+    val familyBgUrl = remember(FamilyCatalog.catalogRevision) { FamilyCatalog.backgroundUrl() }
+    val familyFrameUrl = remember(FamilyCatalog.catalogRevision) { FamilyCatalog.frameUrl() }
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .background(Brush.verticalGradient(listOf(FamHeaderTop, FamHeaderMid, FamHeaderBot)))
-            .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        if (!familyBgUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = familyBgUrl,
+                contentDescription = "Family background",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = 0.25f))
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -951,36 +975,57 @@ private fun FamilyHeroHeader(
             )
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
-                    modifier = Modifier
-                        .size(86.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF05231C))
-                        .border(3.dp, Color(0xFF90E0C0), CircleShape)
-                        .padding(3.dp),
+                    modifier = Modifier.size(96.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (family.logoUrl.isNotBlank()) {
-                        AsyncImage(
-                            model = family.logoUrl,
-                            contentDescription = family.name,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(CircleShape)
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(CircleShape)
-                                .background(Color(0xFF1C0F08)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = family.name.take(2).uppercase(),
-                                color = FamGold,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 24.sp
+                    Box(
+                        modifier = Modifier
+                            .size(86.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF05231C))
+                            .border(3.dp, Color(0xFF90E0C0), CircleShape)
+                            .padding(3.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (family.logoUrl.isNotBlank()) {
+                            AsyncImage(
+                                model = family.logoUrl,
+                                contentDescription = family.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF1C0F08)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = family.name.take(2).uppercase(),
+                                    color = FamGold,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 24.sp
+                                )
+                            }
+                        }
+                    }
+                    if (!familyFrameUrl.isNullOrBlank()) {
+                        val frameUrl = familyFrameUrl
+                        if (frameUrl.endsWith(".svga", ignoreCase = true)) {
+                            com.oralive.ora_live.ui.components.SvgaFrameView(
+                                svgaSource = frameUrl,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            AsyncImage(
+                                model = frameUrl,
+                                contentDescription = "Family frame",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
                             )
                         }
                     }
@@ -1179,6 +1224,7 @@ private fun FamilyHeroHeader(
                 )
             }
         }
+    }
     }
 }
 

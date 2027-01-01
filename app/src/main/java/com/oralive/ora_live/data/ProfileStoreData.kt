@@ -493,12 +493,15 @@ object ProfileStoreData {
             )
         }
         val prevVipRev = VipCatalog.catalogRevision
+        val prevFamilyRev = FamilyCatalog.catalogRevision
         VipCatalog.mergeRemoteItems(allRemote)
         WealthLevelCatalog.mergeRemoteItems(allRemote)
+        FamilyCatalog.mergeRemoteItems(allRemote)
         val changed = !isRemoteCatalogLoaded ||
             nextFrames != dynamicFrames ||
             nextNonFrameItems != dynamicNonFrameItems ||
-            VipCatalog.catalogRevision != prevVipRev
+            VipCatalog.catalogRevision != prevVipRev ||
+            FamilyCatalog.catalogRevision != prevFamilyRev
         dynamicFrames = nextFrames
         dynamicNonFrameItems = nextNonFrameItems
         isRemoteCatalogLoaded = true
