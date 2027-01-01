@@ -842,18 +842,18 @@ private fun CompactVipCard(
                     text = "VIP",
                     style = androidx.compose.ui.text.TextStyle(
                         color = Color(0xFFF6E27A),
-                        fontSize = 13.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.ExtraBold,
                         shadow = textShadow
                     ),
                     maxLines = 1
                 )
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = if (vipLevel > 0) "VIP $vipLevel" else appStr("Not obtained", "प्राप्त नहीं"),
                     style = androidx.compose.ui.text.TextStyle(
                         color = Color.White,
-                        fontSize = 12.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         shadow = textShadow
                     ),
@@ -883,14 +883,15 @@ private fun CompactVipCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "VIP",
-                    color = colors.onGold.copy(alpha = 0.82f),
-                    style = MaterialTheme.typography.labelLarge
+                    color = colors.onGold.copy(alpha = 0.9f),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = if (vipLevel > 0) "VIP $vipLevel" else appStr("Not obtained", "प्राप्त नहीं"),
                     color = colors.onGold,
-                    fontSize = 13.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -899,7 +900,7 @@ private fun CompactVipCard(
             Spacer(modifier = Modifier.width(6.dp))
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(40.dp)
                     .background(colors.onGold.copy(alpha = 0.14f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
@@ -907,7 +908,7 @@ private fun CompactVipCard(
                     imageVector = Icons.Rounded.WorkspacePremium,
                     contentDescription = "VIP",
                     tint = colors.onGold,
-                    modifier = Modifier.size(19.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             }
         }
