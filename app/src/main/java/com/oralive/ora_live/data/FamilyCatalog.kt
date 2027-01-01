@@ -6,7 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * Remote Family assets from Cloudflare R2 (family/* folders).
+ * Remote Family assets from Cloudflare R2 family folders.
  * Lets admin change family profile visuals from Cloudflare without app update.
  *
  * Supported folders (R2):
