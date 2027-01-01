@@ -1397,10 +1397,11 @@ export default {
       const allowedRoot =
         key.startsWith("users/") ||
         key.startsWith("moments/") ||
-        key.startsWith("rooms/");
+        key.startsWith("rooms/") ||
+        key.startsWith("family/");
       if (!allowedRoot) {
         return jsonRes(
-          { ok: false, error: "Uploads only allowed in users/, rooms/, moments/" },
+          { ok: false, error: "Uploads only allowed in users/, rooms/, moments/, family/" },
           403
         );
       }
