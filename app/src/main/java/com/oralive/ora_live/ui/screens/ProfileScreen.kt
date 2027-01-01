@@ -1,6 +1,10 @@
 package com.oralive.ora_live.ui.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.res.painterResource
+import com.oralive.ora_live.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -421,24 +425,28 @@ fun ProfileScreen(
                     ) {
                         ProfileShortcutItem(
                             icon = Icons.Rounded.ShoppingBag,
+                            iconRes = R.drawable.ic_shop_bag,
                             label = appStr("Shop", "शॉप"),
                             accentColor = colors.accentGold,
                             onClick = onOpenShop
                         )
                         ProfileShortcutItem(
                             icon = Icons.Rounded.Backpack,
+                            iconRes = R.drawable.ic_backpack,
                             label = appStr("Backpack", "बैकपैक"),
                             accentColor = colors.accentPink,
                             onClick = onOpenBackpack
                         )
                         ProfileShortcutItem(
                             icon = Icons.Rounded.Insights,
+                            iconRes = R.drawable.ic_data_center,
                             label = appStr("Data Center", "डेटा सेंटर"),
                             accentColor = colors.accentGold,
                             onClick = onOpenDataCenter
                         )
                         ProfileShortcutItem(
                             icon = Icons.Rounded.Groups,
+                            iconRes = R.drawable.ic_family,
                             label = appStr("Family", "फैमिली"),
                             accentColor = colors.accentPink,
                             onClick = onOpenFamily
@@ -453,12 +461,14 @@ fun ProfileScreen(
                     ) {
                         ProfileShortcutItem(
                             icon = Icons.Rounded.Settings,
+                            iconRes = R.drawable.ic_settings_gear,
                             label = appStr("Settings", "सेटिंग्स"),
                             accentColor = colors.accentGold,
                             onClick = onOpenSettings
                         )
                         ProfileShortcutItem(
                             icon = Icons.Rounded.Favorite,
+                            iconRes = R.drawable.ic_cp_heart,
                             label = appStr("CP", "CP"),
                             accentColor = colors.accentPink,
                             onClick = onOpenCpPartner
@@ -745,30 +755,44 @@ private fun CompactWalletCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(AuraHorizontalBrush)
+                .background(painterResource(R.drawable.bg_wallet_purple))
                 .padding(horizontal = 14.dp, vertical = 14.dp)
         ) {
-            Text(
-                text = appStr("Wallet", "वॉलेट"),
-                color = colors.onGold.copy(alpha = 0.82f),
-                style = MaterialTheme.typography.labelLarge
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Rounded.Diamond,
-                    contentDescription = "Diamonds",
-                    tint = colors.onGold,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = diamonds.toString(),
-                    color = colors.onGold,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = appStr("Wallet", "वॉलेट"),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Diamond,
+                            contentDescription = "Diamonds",
+                            tint = OraGoldLight,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = diamonds.toString(),
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Image(
+                    painter = painterResource(R.drawable.ic_wallet_coins),
+                    contentDescription = "Wallet",
+                    modifier = Modifier.size(56.dp)
                 )
             }
         }
@@ -800,7 +824,7 @@ private fun CompactVipCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(AuraHorizontalBrush)
+                .background(painterResource(R.drawable.bg_vip_black_gold))
                 .padding(horizontal = 14.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -808,13 +832,14 @@ private fun CompactVipCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "VIP",
-                    color = colors.onGold.copy(alpha = 0.82f),
-                    style = MaterialTheme.typography.labelLarge
+                    color = OraGoldLight,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.ExtraBold
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = if (vipLevel > 0) "VIP $vipLevel" else appStr("Not obtained", "प्राप्त नहीं"),
-                    color = colors.onGold,
+                    color = Color.White,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
@@ -822,19 +847,11 @@ private fun CompactVipCard(
                 )
             }
             Spacer(modifier = Modifier.width(6.dp))
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .background(colors.onGold.copy(alpha = 0.14f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.WorkspacePremium,
-                    contentDescription = "VIP",
-                    tint = colors.onGold,
-                    modifier = Modifier.size(19.dp)
-                )
-            }
+            Image(
+                painter = painterResource(R.drawable.ic_vip_wings),
+                contentDescription = "VIP",
+                modifier = Modifier.size(56.dp)
+            )
         }
     }
 }
@@ -844,7 +861,8 @@ private fun ProfileShortcutItem(
     icon: ImageVector,
     label: String,
     accentColor: Color,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    iconRes: Int? = null
 ) {
     val colors = AuraTheme.colors
     Column(
@@ -856,25 +874,38 @@ private fun ProfileShortcutItem(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            modifier = Modifier
-                .size(46.dp)
-                .background(
-                    color = accentColor.copy(alpha = if (colors.isDark) 0.18f else 0.12f),
-                    shape = RoundedCornerShape(14.dp)
-                )
-                .border(
-                    width = 1.dp,
-                    color = accentColor.copy(alpha = 0.38f),
-                    shape = RoundedCornerShape(14.dp)
-                ),
+            modifier = Modifier.size(52.dp),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = accentColor,
-                modifier = Modifier.size(24.dp)
-            )
+            if (iconRes != null) {
+                Image(
+                    painter = painterResource(iconRes),
+                    contentDescription = label,
+                    modifier = Modifier.size(52.dp)
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .background(
+                            color = accentColor.copy(alpha = if (colors.isDark) 0.18f else 0.12f),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = accentColor.copy(alpha = 0.38f),
+                            shape = RoundedCornerShape(14.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = accentColor,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(

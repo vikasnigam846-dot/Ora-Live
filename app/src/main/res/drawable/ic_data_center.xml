@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Bars -->
+    <path android:fillColor="#22D3EE" android:strokeColor="#0284C7" android:strokeWidth="1.2"
+        android:pathData="M7,34 L14,34 L14,43 L7,43 Z" />
+    <path android:fillColor="#1CB5F5" android:strokeColor="#0284C7" android:strokeWidth="1.2"
+        android:pathData="M17,28 L24,28 L24,43 L17,43 Z" />
+    <path android:fillColor="#1595E8" android:strokeColor="#0284C7" android:strokeWidth="1.2"
+        android:pathData="M27,22 L34,22 L34,43 L27,43 Z" />
+    <path android:fillColor="#0B78D8" android:strokeColor="#0284C7" android:strokeWidth="1.2"
+        android:pathData="M37,17 L44,17 L44,43 L37,43 Z" />
+    <!-- Up arrow -->
+    <path android:fillColor="#38BDF8" android:strokeColor="#0284C7" android:strokeWidth="1.2"
+        android:pathData="M7,27 L22,20 L28,10 L42,6 L38,20 L30,15 L24,25 L9,31 Z" />
+    <!-- Sparkles -->
+    <path android:fillColor="#BAE6FD"
+        android:pathData="M11,8 L12,11 L15,12 L12,13 L11,16 L10,13 L7,12 L10,11 Z" />
+</vector>
