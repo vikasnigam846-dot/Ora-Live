@@ -636,12 +636,11 @@ private fun WealthLevelPodiumHeader(
                     contentAlignment = Alignment.Center
                 ) {
                     if (!iconUrl.isNullOrBlank()) {
+                        val podiumContext = androidx.compose.ui.platform.LocalContext.current
                         coil.compose.AsyncImage(
                             model = iconUrl,
-                            imageLoader = remember(androidx.compose.ui.platform.LocalContext.current) {
-                                com.oralive.ora_live.ui.components.AuraFrameImageLoader.get(
-                                    androidx.compose.ui.platform.LocalContext.current
-                                )
+                            imageLoader = remember(podiumContext) {
+                                com.oralive.ora_live.ui.components.AuraFrameImageLoader.get(podiumContext)
                             },
                             contentDescription = "Lv.$level Emblem",
                             contentScale = androidx.compose.ui.layout.ContentScale.Fit,
@@ -843,6 +842,7 @@ private fun LevelIconModalContent(
                         ) {
                             val url = bracket.remoteAsset?.url
                             if (!url.isNullOrBlank()) {
+                                val modalContext = androidx.compose.ui.platform.LocalContext.current
                                 Box(
                                     modifier = Modifier
                                         .width(108.dp)
@@ -851,10 +851,8 @@ private fun LevelIconModalContent(
                                 ) {
                                     coil.compose.AsyncImage(
                                         model = url,
-                                        imageLoader = remember(androidx.compose.ui.platform.LocalContext.current) {
-                                            com.oralive.ora_live.ui.components.AuraFrameImageLoader.get(
-                                                androidx.compose.ui.platform.LocalContext.current
-                                            )
+                                        imageLoader = remember(modalContext) {
+                                            com.oralive.ora_live.ui.components.AuraFrameImageLoader.get(modalContext)
                                         },
                                         contentDescription = bracket.label,
                                         contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,

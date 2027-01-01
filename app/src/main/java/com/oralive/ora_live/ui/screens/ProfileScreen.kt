@@ -695,6 +695,7 @@ private fun CompactWalletCard(
     }
 
     if (customCard != null) {
+        val cardContext = LocalContext.current
         Box(
             modifier = modifier
                 .aspectRatio(2.35f)
@@ -704,10 +705,8 @@ private fun CompactWalletCard(
         ) {
             coil.compose.AsyncImage(
                 model = java.io.File(customCard.filePath),
-                imageLoader = remember(androidx.compose.ui.platform.LocalContext.current) {
-                    com.oralive.ora_live.ui.components.AuraFrameImageLoader.get(
-                        androidx.compose.ui.platform.LocalContext.current
-                    )
+                imageLoader = remember(cardContext) {
+                    com.oralive.ora_live.ui.components.AuraFrameImageLoader.get(cardContext)
                 },
                 contentDescription = appStr("Wallet", "वॉलेट"),
                 contentScale = ContentScale.FillBounds,
@@ -816,6 +815,7 @@ private fun CompactVipCard(
     }
 
     if (customCard != null) {
+        val cardContext = LocalContext.current
         Box(
             modifier = modifier
                 .aspectRatio(2.35f)
@@ -825,10 +825,8 @@ private fun CompactVipCard(
         ) {
             coil.compose.AsyncImage(
                 model = java.io.File(customCard.filePath),
-                imageLoader = remember(androidx.compose.ui.platform.LocalContext.current) {
-                    com.oralive.ora_live.ui.components.AuraFrameImageLoader.get(
-                        androidx.compose.ui.platform.LocalContext.current
-                    )
+                imageLoader = remember(cardContext) {
+                    com.oralive.ora_live.ui.components.AuraFrameImageLoader.get(cardContext)
                 },
                 contentDescription = "VIP",
                 contentScale = ContentScale.FillBounds,
