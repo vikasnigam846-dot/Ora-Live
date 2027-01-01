@@ -2,8 +2,6 @@ package com.oralive.ora_live.ui.screens
 
 import android.widget.Toast
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.res.painterResource
 import com.oralive.ora_live.R
@@ -96,7 +94,6 @@ import com.oralive.ora_live.ui.theme.AuraOrange
 import com.oralive.ora_live.ui.theme.AuraPink
 import com.oralive.ora_live.ui.theme.AuraPurple
 import com.oralive.ora_live.ui.theme.AuraTheme
-import com.oralive.ora_live.ui.theme.OraGoldLight
 import com.oralive.ora_live.ui.components.VerifiedBadge
 import androidx.compose.foundation.basicMarquee
 
@@ -755,17 +752,14 @@ private fun CompactWalletCard(
         shape = shape,
         color = Color.Transparent
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Image(
-                painter = painterResource(R.drawable.bg_wallet_purple),
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                modifier = Modifier.matchParentSize()
-            )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(painterResource(R.drawable.bg_wallet_purple))
+                .padding(horizontal = 14.dp, vertical = 14.dp)
+        ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -827,20 +821,14 @@ private fun CompactVipCard(
         shape = shape,
         color = Color.Transparent
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Image(
-                painter = painterResource(R.drawable.bg_vip_black_gold),
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                modifier = Modifier.matchParentSize()
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(painterResource(R.drawable.bg_vip_black_gold))
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "VIP",
@@ -864,7 +852,6 @@ private fun CompactVipCard(
                 contentDescription = "VIP",
                 modifier = Modifier.size(56.dp)
             )
-            }
         }
     }
 }
