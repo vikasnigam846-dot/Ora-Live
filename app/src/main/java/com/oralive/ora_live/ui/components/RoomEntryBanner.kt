@@ -103,16 +103,22 @@ fun RoomEntryBanner(
     // Otherwise -> render the default Royal Black + Gold gradient banner.
     val hasCustomPatti = customPattiUrl.startsWith("http://", true) || customPattiUrl.startsWith("https://", true)
     val bannerContext = LocalContext.current
-    var pattiHasPhotoSlot by remember(event.id, customPattiUrl) { mutableStateOf(false) }
-    LaunchedEffect(event.id, customPattiUrl, hasCustomPatti) {
+    // Level entry pattis come from WealthLevelCatalog; their URLs are %20-encoded
+    // ("entry%20show"), so also match the resolved level-entry URL directly.
+    val isLevelEntryPatti = !levelEntryUrl.isNullOrBlank() && customPattiUrl == levelEntryUrl
+    var pattiHasPhotoSlot by remember(event.id, customPattiUrl) { mutableStateOf(isLevelEntryPatti) }
+    LaunchedEffect(event.id, customPattiUrl, hasCustomPatti, isLevelEntryPatti) {
         pattiHasPhotoSlot = if (hasCustomPatti) {
             withContext(Dispatchers.IO) {
                 if (customPattiUrl.endsWith(".svga", ignoreCase = true)) {
                     AuraSvgaParser.hasDynamicImageKey(bannerContext, customPattiUrl, "Avatar")
                 } else {
-                    // Level Entry Show .webp/.png/.jpg assets have a reserved photo circle on the left.
-                    customPattiUrl.contains("entry show", ignoreCase = true) ||
-                        customPattiUrl.contains("entry_show", ignoreCase = true)
+                    // Level Entry Show assets (960x200) have a reserved photo ring on the left.
+                    val decodedUrl = customPattiUrl.lowercase().replace("%20", " ")
+                    isLevelEntryPatti ||
+                        decodedUrl.contains("entry show") ||
+                        decodedUrl.contains("entry_show") ||
+                        decodedUrl.contains("level/entry")
                 }
             }
         } else {
@@ -214,9 +220,10 @@ fun RoomEntryBanner(
                     )
                 }
                 if (hasCustomPatti && pattiHasPhotoSlot && !customPattiUrl.endsWith(".svga", ignoreCase = true)) {
-                    // Level Entry Show patti has a circular photo slot on the left: place user's photo there.
-                    val photoSize = customPattiHeight * 0.74f
-                    val photoOffsetX = customPattiHeight * 0.20f
+                    // Level Entry Show patti (960x200): gold photo ring is centered at
+                    // ~0.50x banner height with ~0.66x diameter — place the photo inside it.
+                    val photoSize = customPattiHeight * 0.66f
+                    val photoOffsetX = customPattiHeight * 0.165f
                     AvatarWithFrame(
                         name = event.userName,
                         avatarIndex = event.avatarIndex,
@@ -235,7 +242,9 @@ fun RoomEntryBanner(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
-                            start = if (hasCustomPatti && pattiHasPhotoSlot) customPattiHeight * 0.92f
+                            // Start after the photo ring's right edge (~0.91x height) so the
+                            // level badge and name sit behind it without covering the photo.
+                            start = if (hasCustomPatti && pattiHasPhotoSlot) customPattiHeight * 1.02f
                             else if (hasCustomPatti) 18.dp else 8.dp,
                             end = if (hasCustomPatti) 26.dp else 14.dp,
                             top = if (hasCustomPatti) 6.dp else 5.dp,
