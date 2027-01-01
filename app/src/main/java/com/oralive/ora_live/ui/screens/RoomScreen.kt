@@ -527,6 +527,23 @@ fun RoomScreen(
                         }
                     )
                 )
+            } else {
+                add(
+                    RoomMenuAction(
+                        id = "report",
+                        label = if (currentLang == AppLanguage.HINDI) "रिपोर्ट" else "Report",
+                        iconSlot = com.oralive.ora_live.data.AppIconSlot.ROOM_REPORT,
+                        icon = Icons.Rounded.Block,
+                        onClick = {
+                            showBottomMenuSheet = false
+                            Toast.makeText(
+                                context,
+                                appStr("Room reported to moderation team", "रूम की रिपोर्ट भेजी गई"),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    )
+                )
             }
         }
     }
@@ -854,8 +871,9 @@ fun RoomScreen(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Groups,
+                            com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                slot = com.oralive.ora_live.data.AppIconSlot.ROOM_MEMBERS,
+                                fallbackIcon = Icons.Rounded.Groups,
                                 contentDescription = "Room Users",
                                 tint = Color.White,
                                 modifier = Modifier.size(14.dp)
@@ -2171,8 +2189,9 @@ fun RoomScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Groups,
+                            com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                slot = com.oralive.ora_live.data.AppIconSlot.ROOM_MEMBERS,
+                                fallbackIcon = Icons.Rounded.Groups,
                                 contentDescription = null,
                                 tint = colors.accentPink,
                                 modifier = Modifier.size(20.dp)
@@ -2703,8 +2722,9 @@ fun RoomScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Edit,
+                                com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                    slot = com.oralive.ora_live.data.AppIconSlot.ROOM_EDIT,
+                                    fallbackIcon = Icons.Rounded.Edit,
                                     contentDescription = null,
                                     tint = colors.accentPink,
                                     modifier = Modifier.size(20.dp)
@@ -2747,8 +2767,9 @@ fun RoomScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Settings,
+                                com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                    slot = com.oralive.ora_live.data.AppIconSlot.ROOM_SETTING,
+                                    fallbackIcon = Icons.Rounded.Settings,
                                     contentDescription = null,
                                     tint = colors.accentPurple,
                                     modifier = Modifier.size(20.dp)

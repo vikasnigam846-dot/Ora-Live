@@ -102,6 +102,7 @@ fun AuraBottomNavBar(
             ) {
                 BottomNavItem(
                     slot = AppIconSlot.NAV_HOME,
+                    activeSlot = AppIconSlot.NAV_HOME_ACTIVE,
                     icon = Icons.Rounded.Home,
                     label = appStr("Home", "होम"),
                     selected = selectedTab == BottomNavTab.HOME,
@@ -109,6 +110,7 @@ fun AuraBottomNavBar(
                 )
                 BottomNavItem(
                     slot = AppIconSlot.NAV_DISCOVER,
+                    activeSlot = AppIconSlot.NAV_DISCOVER_ACTIVE,
                     icon = Icons.Rounded.Explore,
                     label = appStr("Discover", "डिस्कवर"),
                     selected = selectedTab == BottomNavTab.DISCOVER,
@@ -116,6 +118,7 @@ fun AuraBottomNavBar(
                 )
                 BottomNavItem(
                     slot = AppIconSlot.NAV_MESSAGES,
+                    activeSlot = AppIconSlot.NAV_MESSAGES_ACTIVE,
                     icon = Icons.Rounded.ChatBubbleOutline,
                     label = appStr("Messages", "मैसेज"),
                     selected = selectedTab == BottomNavTab.MESSAGES,
@@ -124,6 +127,7 @@ fun AuraBottomNavBar(
                 )
                 BottomNavItem(
                     slot = AppIconSlot.NAV_PROFILE,
+                    activeSlot = AppIconSlot.NAV_PROFILE_ACTIVE,
                     icon = Icons.Rounded.Person,
                     label = appStr("Profile", "प्रोफ़ाइल"),
                     selected = selectedTab == BottomNavTab.PROFILE,
@@ -137,6 +141,7 @@ fun AuraBottomNavBar(
 @Composable
 private fun BottomNavItem(
     slot: String,
+    activeSlot: String,
     icon: ImageVector,
     label: String,
     selected: Boolean,
@@ -144,6 +149,14 @@ private fun BottomNavItem(
     onClick: () -> Unit
 ) {
     val colors = AuraTheme.colors
+    val rev = com.oralive.ora_live.data.AppIconPackManager.revision
+    val resolvedSlot = remember(slot, activeSlot, selected, rev) {
+        if (selected && com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(activeSlot) != null) {
+            activeSlot
+        } else {
+            slot
+        }
+    }
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(14.dp))
@@ -153,7 +166,7 @@ private fun BottomNavItem(
     ) {
         Box(contentAlignment = Alignment.TopEnd) {
             DynamicAppIcon(
-                slot = slot,
+                slot = resolvedSlot,
                 fallbackIcon = icon,
                 contentDescription = label,
                 tint = if (selected) colors.accentGold else colors.textSecondary,

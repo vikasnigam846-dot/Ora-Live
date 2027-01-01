@@ -1031,7 +1031,15 @@ private fun MomentCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 MomentActionButton(
-                    slot = com.oralive.ora_live.data.AppIconSlot.DISCOVER_LIKE,
+                    slot = if (post.isLikedByMe &&
+                        com.oralive.ora_live.data.AppIconPackManager.resolveInstalledIcon(
+                            com.oralive.ora_live.data.AppIconSlot.DISCOVER_LIKE_ACTIVE
+                        ) != null
+                    ) {
+                        com.oralive.ora_live.data.AppIconSlot.DISCOVER_LIKE_ACTIVE
+                    } else {
+                        com.oralive.ora_live.data.AppIconSlot.DISCOVER_LIKE
+                    },
                     icon = if (post.isLikedByMe) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     countText = post.likesCount.toString(),
                     tint = if (post.isLikedByMe) colors.error else colors.textSecondary,

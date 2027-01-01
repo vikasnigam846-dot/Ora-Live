@@ -17,9 +17,13 @@ import java.util.concurrent.atomic.AtomicBoolean
 object AppIconSlot {
     // Bottom Navigation Bar
     const val NAV_HOME = "nav_home"
+    const val NAV_HOME_ACTIVE = "nav_home_active"
     const val NAV_DISCOVER = "nav_discover"
+    const val NAV_DISCOVER_ACTIVE = "nav_discover_active"
     const val NAV_MESSAGES = "nav_messages"
+    const val NAV_MESSAGES_ACTIVE = "nav_messages_active"
     const val NAV_PROFILE = "nav_profile"
+    const val NAV_PROFILE_ACTIVE = "nav_profile_active"
 
     // Home Page
     const val HOME_MY_ROOM = "home_my_room"
@@ -34,6 +38,7 @@ object AppIconSlot {
     const val DISCOVER_MOMENTS = "discover_moments"
     const val DISCOVER_ADD_MOMENT = "discover_add_moment"
     const val DISCOVER_LIKE = "discover_like"
+    const val DISCOVER_LIKE_ACTIVE = "discover_like_active"
     const val DISCOVER_COMMENT = "discover_comment"
     const val DISCOVER_GIFT = "discover_gift"
     const val DISCOVER_SHARE = "discover_share"
@@ -60,6 +65,8 @@ object AppIconSlot {
     const val ROOM_SEAT_LOCKED = "room_seat_locked"
     const val ROOM_MEMBERS = "room_members"
     const val ROOM_EDIT = "room_edit"
+    const val ROOM_SETTING = "room_setting"
+    const val ROOM_REPORT = "room_report"
     const val ROOM_EXIT = "room_exit"
     const val ROOM_MINIMIZE = "room_minimize"
     const val ROOM_SEND = "room_send"
@@ -81,7 +88,9 @@ object AppIconSlot {
     const val WALL_BACK = "wall_back"
     const val WALL_EDIT = "wall_edit"
     const val WALL_CAMERA = "wall_camera"
+    const val WALL_SET_WALL = "wall_set_wall"
     const val WALL_FOLLOW = "wall_follow"
+    const val WALL_FOLLOWED = "wall_followed"
     const val WALL_CHAT = "wall_chat"
     const val WALL_HONORS = "wall_honors"
     const val WALL_FAMILY = "wall_family"
@@ -120,18 +129,21 @@ object AppIconPackManager {
     private val aliasToCanonical: Map<String, String> = mapOf(
         // Bottom Nav
         "nav_home" to AppIconSlot.NAV_HOME,
+        "nav_home_active" to AppIconSlot.NAV_HOME_ACTIVE,
         "bottom_home" to AppIconSlot.NAV_HOME,
         "tab_home" to AppIconSlot.NAV_HOME,
         "home" to AppIconSlot.NAV_HOME,
         "home_tab" to AppIconSlot.NAV_HOME,
 
         "nav_discover" to AppIconSlot.NAV_DISCOVER,
+        "nav_discover_active" to AppIconSlot.NAV_DISCOVER_ACTIVE,
         "bottom_discover" to AppIconSlot.NAV_DISCOVER,
         "tab_discover" to AppIconSlot.NAV_DISCOVER,
         "discover" to AppIconSlot.NAV_DISCOVER,
         "discover_tab" to AppIconSlot.NAV_DISCOVER,
 
         "nav_messages" to AppIconSlot.NAV_MESSAGES,
+        "nav_messages_active" to AppIconSlot.NAV_MESSAGES_ACTIVE,
         "nav_chat" to AppIconSlot.NAV_MESSAGES,
         "bottom_messages" to AppIconSlot.NAV_MESSAGES,
         "bottom_chat" to AppIconSlot.NAV_MESSAGES,
@@ -141,6 +153,7 @@ object AppIconPackManager {
         "chat" to AppIconSlot.NAV_MESSAGES,
 
         "nav_profile" to AppIconSlot.NAV_PROFILE,
+        "nav_profile_active" to AppIconSlot.NAV_PROFILE_ACTIVE,
         "bottom_profile" to AppIconSlot.NAV_PROFILE,
         "tab_profile" to AppIconSlot.NAV_PROFILE,
         "profile" to AppIconSlot.NAV_PROFILE,
@@ -161,6 +174,7 @@ object AppIconPackManager {
         "notifications" to AppIconSlot.HOME_NOTIFICATIONS,
         "notification" to AppIconSlot.HOME_NOTIFICATIONS,
         "home_mic" to AppIconSlot.HOME_MIC,
+        "home_room_mic" to AppIconSlot.HOME_MIC,
         "home_live_mic" to AppIconSlot.HOME_MIC,
 
         // Discover Page
@@ -175,8 +189,10 @@ object AppIconPackManager {
         "moments" to AppIconSlot.DISCOVER_MOMENTS,
         "discover_add_moment" to AppIconSlot.DISCOVER_ADD_MOMENT,
         "discover_create_moment" to AppIconSlot.DISCOVER_ADD_MOMENT,
+        "discover_create_post" to AppIconSlot.DISCOVER_ADD_MOMENT,
         "add_moment" to AppIconSlot.DISCOVER_ADD_MOMENT,
         "discover_like" to AppIconSlot.DISCOVER_LIKE,
+        "discover_like_active" to AppIconSlot.DISCOVER_LIKE_ACTIVE,
         "discover_heart" to AppIconSlot.DISCOVER_LIKE,
         "moment_like" to AppIconSlot.DISCOVER_LIKE,
         "discover_comment" to AppIconSlot.DISCOVER_COMMENT,
@@ -230,6 +246,7 @@ object AppIconPackManager {
         "room_theme" to AppIconSlot.ROOM_WALLPAPER,
         "wallpaper" to AppIconSlot.ROOM_WALLPAPER,
         "room_seat" to AppIconSlot.ROOM_SEAT,
+        "room_seat_empty" to AppIconSlot.ROOM_SEAT,
         "room_sofa" to AppIconSlot.ROOM_SEAT,
         "sofa" to AppIconSlot.ROOM_SEAT,
         "seat" to AppIconSlot.ROOM_SEAT,
@@ -237,8 +254,13 @@ object AppIconPackManager {
         "room_lock" to AppIconSlot.ROOM_SEAT_LOCKED,
         "seat_lock" to AppIconSlot.ROOM_SEAT_LOCKED,
         "room_members" to AppIconSlot.ROOM_MEMBERS,
+        "room_users" to AppIconSlot.ROOM_MEMBERS,
         "members" to AppIconSlot.ROOM_MEMBERS,
         "room_edit" to AppIconSlot.ROOM_EDIT,
+        "room_setting" to AppIconSlot.ROOM_SETTING,
+        "room_settings" to AppIconSlot.ROOM_SETTING,
+        "room_report_room" to AppIconSlot.ROOM_REPORT,
+        "room_report" to AppIconSlot.ROOM_REPORT,
         "room_exit" to AppIconSlot.ROOM_EXIT,
         "room_close" to AppIconSlot.ROOM_EXIT,
         "room_leave" to AppIconSlot.ROOM_EXIT,
@@ -283,8 +305,9 @@ object AppIconPackManager {
         "wall_edit" to AppIconSlot.WALL_EDIT,
         "wall_camera" to AppIconSlot.WALL_CAMERA,
         "wall_cover" to AppIconSlot.WALL_CAMERA,
-        "wall_set_wall" to AppIconSlot.WALL_CAMERA,
+        "wall_set_wall" to AppIconSlot.WALL_SET_WALL,
         "wall_follow" to AppIconSlot.WALL_FOLLOW,
+        "wall_followed" to AppIconSlot.WALL_FOLLOWED,
         "wall_add_friend" to AppIconSlot.WALL_FOLLOW,
         "wall_chat" to AppIconSlot.WALL_CHAT,
         "wall_message" to AppIconSlot.WALL_CHAT,

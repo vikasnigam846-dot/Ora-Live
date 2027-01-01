@@ -330,8 +330,9 @@ fun UserProfileScreen(
                                 borderColor = WallGold.copy(alpha = 0.5f),
                                 contentColor = Color.White,
                                 leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
+                                    com.oralive.ora_live.ui.components.DynamicAppIcon(
+                                        slot = com.oralive.ora_live.data.AppIconSlot.WALL_FOLLOWED,
+                                        fallbackIcon = Icons.Rounded.Check,
                                         contentDescription = null,
                                         tint = WallBrightGold,
                                         modifier = Modifier.size(18.dp)
@@ -499,7 +500,7 @@ fun UserProfileScreen(
                                         )
                                     } else {
                                         com.oralive.ora_live.ui.components.DynamicAppIcon(
-                                            slot = com.oralive.ora_live.data.AppIconSlot.WALL_EDIT,
+                                            slot = com.oralive.ora_live.data.AppIconSlot.WALL_SET_WALL,
                                             fallbackIcon = Icons.Rounded.Edit,
                                             contentDescription = "Set Wall",
                                             tint = WallBrightGold,
