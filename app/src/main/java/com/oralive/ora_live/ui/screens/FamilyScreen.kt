@@ -123,18 +123,18 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-private val FamBgDeep = Color(0xFF02120E)
-private val FamBgMid = Color(0xFF041F19)
-private val FamHeaderTop = Color(0xFF0A3A2E)
-private val FamHeaderMid = Color(0xFF062821)
-private val FamHeaderBot = Color(0xFF02120E)
-private val FamCardWarm = Color(0xFF0F3C30)
-private val FamCardBronze = Color(0xFF0B2D24)
+private val FamBgDeep = Color(0xFF210E05)
+private val FamBgMid = Color(0xFF33170A)
+private val FamHeaderTop = Color(0xFFEA7A3E)
+private val FamHeaderMid = Color(0xFFC24F1B)
+private val FamHeaderBot = Color(0xFF56200A)
+private val FamCardWarm = Color(0xFF431C0C)
+private val FamCardBronze = Color(0xFF9E441A)
 private val FamGold = Color(0xFFFACC15)
-private val FamGoldSoft = Color(0xFF90E0C0)
-private val FamGreenSend = Color(0xFF10B981)
-private val FamGreenBorder = Color(0xFF10B981)
-private val FamTextMint = Color(0xFF90E0C0)
+private val FamGoldSoft = Color(0xFFFDE68A)
+private val FamGreenSend = Color(0xFF22C55E)
+private val FamGreenBorder = Color(0xFFFACC15)
+private val FamTextMint = Color(0xFFD6B9A5)
 
 private enum class FamilyMainTab(val title: String) {
     HOME("Home"),
@@ -391,9 +391,13 @@ fun FamilyScreen(
                                         .clip(RoundedCornerShape(20.dp))
                                         .then(
                                             if (selected) {
-                                                Modifier.background(FamGreenSend)
+                                                Modifier.background(
+                                                    Brush.horizontalGradient(
+                                                        listOf(Color(0xFFFEF08A), Color(0xFFFACC15))
+                                                    )
+                                                )
                                             } else {
-                                                Modifier.background(Color(0xFF0F3C30).copy(alpha = 0.35f))
+                                                Modifier.background(Color.Transparent)
                                             }
                                         )
                                         .clickable { selectedTab = tab }
@@ -402,7 +406,7 @@ fun FamilyScreen(
                                 ) {
                                     Text(
                                         text = tab.title,
-                                        color = if (selected) Color(0xFF02120E) else FamTextMint,
+                                        color = if (selected) Color(0xFF451A03) else FamTextMint,
                                         fontSize = 12.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                     )
@@ -570,8 +574,8 @@ fun FamilyScreen(
                 if (selectedTab == FamilyMainTab.TRENDS && isMyFamily) {
                     FloatingActionButton(
                         onClick = { showPostTrendsComposer = true },
-                        containerColor = FamGreenSend,
-                        contentColor = Color(0xFF052E16),
+                        containerColor = FamGold,
+                        contentColor = Color(0xFF451A03),
                         shape = CircleShape,
                         elevation = FloatingActionButtonDefaults.elevation(8.dp),
                         modifier = Modifier
@@ -986,8 +990,8 @@ private fun FamilyHeroHeader(
                         modifier = Modifier
                             .size(86.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF05231C))
-                            .border(3.dp, Color(0xFF90E0C0), CircleShape)
+                            .background(Color(0xFF451A03))
+                            .border(3.dp, Color(0xFFFEF08A), CircleShape)
                             .padding(3.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -1042,7 +1046,7 @@ private fun FamilyHeroHeader(
                     .align(Alignment.TopCenter)
                     .padding(top = 0.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF05231C))
+                    .background(Color(0xFF451A03))
                     .border(1.5.dp, Color(0xFFFFE066), RoundedCornerShape(10.dp))
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
@@ -1090,8 +1094,9 @@ private fun FamilyHeroHeader(
                     .background(
                         Brush.horizontalGradient(
                             listOf(
-                                Color(0xCC0F3C30),
-                                Color(0xE608231C)
+                                Color(0xFF8A340F).copy(alpha = 0.92f),
+                                Color(0xFFC24D19).copy(alpha = 0.88f),
+                                Color(0xFF7C2D12).copy(alpha = 0.92f)
                             )
                         )
                     )
@@ -1107,13 +1112,13 @@ private fun FamilyHeroHeader(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF02120E))
+                                .background(Color(0xFF451A03))
                                 .border(1.dp, FamGreenBorder, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "Lv.${family.level}",
-                                color = FamGreenSend,
+                                color = FamGold,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -1146,7 +1151,7 @@ private fun FamilyHeroHeader(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xFF05231C))
+                                .background(Color(0xFF451A03))
                                 .border(1.dp, FamGold, RoundedCornerShape(6.dp))
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                             contentAlignment = Alignment.Center
@@ -1174,7 +1179,7 @@ private fun FamilyHeroHeader(
                     ) {
                         Text(
                             text = "EXP",
-                            color = Color(0xFF02120E),
+                            color = Color(0xFF451A03),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
@@ -1185,12 +1190,12 @@ private fun FamilyHeroHeader(
                             .weight(1f)
                             .height(14.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(Color(0xB3021210)),
+                            .background(Color(0xFF431407)),
                         contentAlignment = Alignment.Center
                     ) {
                         LinearProgressIndicator(
                             progress = { levelProgress.progressFraction },
-                            color = FamGreenSend,
+                            color = Color(0xFFF59E0B),
                             trackColor = Color.Transparent,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -1281,7 +1286,7 @@ private fun FamilyHomeTabContent(
                 .fillMaxWidth()
                 .clickable(onClick = onViewAnnouncement),
             shape = RoundedCornerShape(12.dp),
-            color = Color(0x660F3C30)
+            color = Color(0x66431C0C)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Text(
@@ -1419,7 +1424,7 @@ private fun FamilyHomeTabContent(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
-                color = Color(0x660F3C30)
+                color = Color(0x66431C0C)
             ) {
                 Text(
                     text = appStr(
@@ -1439,7 +1444,7 @@ private fun FamilyHomeTabContent(
                             .fillMaxWidth()
                             .clickable { onOpenRoom(room) },
                         shape = RoundedCornerShape(14.dp),
-                        color = Color(0x660F3C30),
+                        color = Color(0x66431C0C),
                         border = BorderStroke(1.dp, FamGreenBorder.copy(alpha = 0.35f))
                     ) {
                         Row(
@@ -1452,7 +1457,7 @@ private fun FamilyHomeTabContent(
                                 modifier = Modifier
                                     .size(64.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF05231C)),
+                                    .background(Color(0xFF451A03)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 val cover = room.photoPath?.takeIf { it.isNotBlank() } ?: room.hostAvatarUrl
@@ -1556,15 +1561,15 @@ private fun FamilyStarCard(
             .height(126.dp)
             .clickable(enabled = member != null, onClick = onClick),
         shape = RoundedCornerShape(12.dp),
-        color = Color(0x4D0F3C30),
-        border = BorderStroke(1.dp, if (highlighted) FamGold else FamGreenBorder)
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, FamGold.copy(alpha = if (highlighted) 0.95f else 0.55f))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    if (highlighted) Brush.verticalGradient(listOf(Color(0x3310B981), Color(0xCC041E18)))
-                    else Brush.verticalGradient(listOf(Color(0x330F3C30), Color(0x66041E18)))
+                    if (highlighted) Brush.verticalGradient(listOf(Color(0xFFB85A1E), Color(0xFF7C2D12)))
+                    else Brush.verticalGradient(listOf(Color(0xFFA84C1C), Color(0xFF6B280D)))
                 )
                 .padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1588,7 +1593,7 @@ private fun FamilyStarCard(
                                 .align(Alignment.BottomCenter)
                                 .offset(y = 4.dp)
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(FamGreenSend)
+                                .background(Color(0xFFEF4444))
                                 .padding(horizontal = 4.dp, vertical = 1.dp)
                         ) {
                             Text("● Live", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
@@ -1599,13 +1604,13 @@ private fun FamilyStarCard(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(CircleShape)
-                            .background(Color.Transparent)
-                            .border(2.dp, FamTextMint, CircleShape),
+                            .background(Color(0xFF1A0D07))
+                            .border(2.dp, FamGold, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "Offline",
-                            color = FamTextMint,
+                            color = Color.White.copy(alpha = 0.8f),
                             fontSize = 9.sp
                         )
                     }
@@ -1648,7 +1653,7 @@ private fun FamilyGridMember(
                 modifier = Modifier
                     .size(54.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF05231C))
+                    .background(Color(0xFF451A03))
                     .border(2.dp, FamGreenBorder, CircleShape)
                     .padding(2.dp)
             ) {
@@ -1676,7 +1681,7 @@ private fun FamilyGridMember(
                 }
                 Text(
                     text = lvl,
-                    color = Color(0xFF02120E),
+                    color = Color(0xFF451A03),
                     fontSize = 6.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1
@@ -3004,7 +3009,7 @@ private fun FamilyMembersAndRequestsDialog(
                                 }
                                 Button(
                                     onClick = { onApprove(req) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = FamGreenSend, contentColor = Color.White),
+                                    colors = ButtonDefaults.buttonColors(containerColor = FamGold, contentColor = Color(0xFF451A03)),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
                                 ) {
                                     Text("Approve", fontSize = 11.sp)
