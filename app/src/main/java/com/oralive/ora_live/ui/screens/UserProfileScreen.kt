@@ -629,20 +629,20 @@ fun UserProfileScreen(
                                     model = vipTitleUrl,
                                     contentDescription = "VIP$displayVipLevel",
                                     contentScale = ContentScale.Fit,
-                                    modifier = Modifier.height(22.dp)
+                                    modifier = Modifier.height(32.dp)
                                 )
                             } else {
                                 Surface(
                                     shape = RoundedCornerShape(50),
                                     color = Color(0xFFF59E0B).copy(alpha = 0.22f),
-                                    border = BorderStroke(0.8.dp, WallBrightGold)
+                                    border = BorderStroke(1.dp, WallBrightGold)
                                 ) {
                                     Text(
                                         text = "VIP$displayVipLevel",
                                         color = WallBrightGold,
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                                     )
                                 }
                             }
