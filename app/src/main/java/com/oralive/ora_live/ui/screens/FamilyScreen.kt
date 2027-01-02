@@ -880,12 +880,55 @@ private fun FamilyHeroHeader(
     val familyLogoFallbackUrl = remember(FamilyCatalog.catalogRevision) { FamilyCatalog.logoUrl() }
     val familyBadgeUrl = remember(FamilyCatalog.catalogRevision) { FamilyCatalog.badgeUrl() }
     val familyProfileCardUrl = remember(FamilyCatalog.catalogRevision) { FamilyCatalog.profileCardUrl() }
+    // Banner upload state
+    var showBannerUploadDialog by remember { mutableStateOf(false) }
+    var selectedImageUri: Uri? = null
+    val imagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent("image/*")
+    ) { uri ->
+        selectedImageUri = uri
+    }
+    var isUploading by remember { mutableStateOf(false) }
+    var uploadedBannerUrl: String? = familyBgUrl
+    // Upload action: called when user confirms banner upload
+    fun uploadFamilyBanner() {
+        if (selectedImageUri == null || isUploading) return
+        isUploading = true
+        val uid = currentProfile?.uid.ifBlank { "1001" } ?: "1001"
+        val name = currentProfile?.name.ifBlank { "family" } ?: "family"
+        // Upload to R2 family_background folder; worker will store under family/background/
+        val upRes = CloudflareR2Uploader.uploadImageUri(
+            context = context,
+            uri = selectedImageUri,
+            uid = uid,
+            userName = name,
+            folder = "family_background"
+        )
+        uploadedBannerUrl = upRes?.urlOrPath ?: familyBgUrl
+        selectedImageUri = null
+        isUploading = false
+        if (uploadedBannerUrl.isBlank() || uploadedBannerUrl == familyBgUrl) {
+            Toast.makeText(
+                context,
+                runtimeStr("Banner upload failed", "बैनर अपलोड failed"),
+                Toast.LENGTH_SHORT
+            ).show()
+        } else {
+            Toast.makeText(
+                context,
+                runtimeStr("Banner set successfully", "बैनर सफलतापूर्वक सेट किया गया"),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+    var uploadedBannerUrl: String? = familyBgUrl
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .statusBarsPadding()
             .background(Brush.verticalGradient(listOf(FamHeaderTop, FamHeaderMid, FamHeaderBot)))
     ) {
-        val headerBg = familyBgUrl ?: familyProfileCardUrl
+        val headerBg = familyBgUrl ?: uploadedBannerUrl
         if (!headerBg.isNullOrBlank()) {
             AsyncImage(
                 model = headerBg,
@@ -899,6 +942,95 @@ private fun FamilyHeroHeader(
                     .background(Color.Black.copy(alpha = 0.25f))
             )
         }
+        // Upload banner button (shows when no custom banner is set)
+        if (familyBgUrl.isBlank() && !isUploading) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(16.dp),
+                clickable = true,
+                onClick = { showBannerUploadDialog = true }
+            ) {
+                Text(
+                    text = "Set Family Banner",
+                    color = FamGold,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(4.dp)
+                )
+            }
+        }
+
+        // Banner upload preview & controls
+        if (showBannerUploadDialog && selectedImageUri != null && !isUploading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(FamBgMid)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .clip(RoundedCornerShape(16.dp))
+            ) {
+                Text(
+                    text = "Preview family banner",
+                    color = FamGold,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(8.dp)
+                )
+                AsyncImage(
+                    model = selectedImageUri,
+                    contentDescription = "Selected family banner",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(180.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .padding(8.dp)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = { uploadFamilyBanner() },
+                        modifier = Modifier.width(100.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = FamGold, contentColor = Color(0xFF451A03))
+                    ) {
+                        Text("Upload", fontWeight = FontWeight.ExtraBold)
+                    }
+                    Button(
+                        onClick = {
+                            selectedImageUri = null
+                            showBannerUploadDialog = false
+                        },
+                        modifier = Modifier.width(100.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6B7280), contentColor = Color.White)
+                    ) {
+                        Text("Cancel", fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            }
+        } else if (showBannerUploadDialog && isUploading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(FamBgMid)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .clip(RoundedCornerShape(16.dp))
+            ) {
+                Text(
+                    text = "Uploading family banner...",
+                    color = FamGold,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(8.dp)
+                )
+                CircularProgressIndicator(color = FamGold)
+            }
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
