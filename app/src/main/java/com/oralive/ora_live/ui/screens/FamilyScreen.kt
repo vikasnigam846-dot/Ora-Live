@@ -970,8 +970,8 @@ private fun FamilyHeroHeader(
                 modifier = Modifier
                     .size(88.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF05231C))
-                    .border(3.dp, Color(0xFF90E0C0), CircleShape)
+                    .background(Color(0xFF451A03))
+                    .border(3.dp, Color(0xFFFEF08A), CircleShape)
                     .padding(3.dp),
                 contentAlignment = Alignment.Center
             ) {
