@@ -961,96 +961,62 @@ private fun FamilyHeroHeader(
             }
         }
 
-        // Crown + Avatar (green/emerald ring to match design)
+        // Family Avatar + larger Cloudflare Frame (wings & crown removed per request)
         Box(
-            modifier = Modifier.size(width = 140.dp, height = 110.dp),
+            modifier = Modifier.size(134.dp),
             contentAlignment = Alignment.Center
         ) {
-            // wings
-            Text(
-                text = "🪽",
-                fontSize = 28.sp,
+            Box(
                 modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = 2.dp, top = 10.dp)
-            )
-            Text(
-                text = "🪽",
-                fontSize = 28.sp,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 2.dp, top = 10.dp)
-            )
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    modifier = Modifier.size(96.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+                    .size(88.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF05231C))
+                    .border(3.dp, Color(0xFF90E0C0), CircleShape)
+                    .padding(3.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                val logoModel = family.logoUrl.ifBlank { familyLogoFallbackUrl.orEmpty() }
+                if (logoModel.isNotBlank()) {
+                    AsyncImage(
+                        model = logoModel,
+                        contentDescription = family.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                    )
+                } else {
                     Box(
                         modifier = Modifier
-                            .size(86.dp)
+                            .fillMaxSize()
                             .clip(CircleShape)
-                            .background(Color(0xFF451A03))
-                            .border(3.dp, Color(0xFFFEF08A), CircleShape)
-                            .padding(3.dp),
+                            .background(Color(0xFF1C0F08)),
                         contentAlignment = Alignment.Center
                     ) {
-                        val logoModel = family.logoUrl.ifBlank { familyLogoFallbackUrl.orEmpty() }
-                        if (logoModel.isNotBlank()) {
-                            AsyncImage(
-                                model = logoModel,
-                                contentDescription = family.name,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(CircleShape)
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF1C0F08)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = family.name.take(2).uppercase(),
-                                    color = FamGold,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 24.sp
-                                )
-                            }
-                        }
-                    }
-                    if (!familyFrameUrl.isNullOrBlank()) {
-                        val frameUrl = familyFrameUrl
-                        if (frameUrl.endsWith(".svga", ignoreCase = true)) {
-                            com.oralive.ora_live.ui.components.SvgaFrameView(
-                                svgaSource = frameUrl,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            AsyncImage(
-                                model = frameUrl,
-                                contentDescription = "Family frame",
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
+                        Text(
+                            text = family.name.take(2).uppercase(),
+                            color = FamGold,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 24.sp
+                        )
                     }
                 }
             }
-            // crown badge
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 0.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF451A03))
-                    .border(1.5.dp, Color(0xFFFFE066), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            ) {
-                Text(text = "👑", fontSize = 12.sp)
+            if (!familyFrameUrl.isNullOrBlank()) {
+                val frameUrl = familyFrameUrl
+                if (frameUrl.endsWith(".svga", ignoreCase = true)) {
+                    com.oralive.ora_live.ui.components.SvgaFrameView(
+                        svgaSource = frameUrl,
+                        modifier = Modifier.size(128.dp)
+                    )
+                } else {
+                    AsyncImage(
+                        model = frameUrl,
+                        contentDescription = "Family frame",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(128.dp)
+                    )
+                }
             }
         }
 
@@ -1339,6 +1305,9 @@ private fun FamilyHomeTabContent(
             )
         }
 
+        val charmStarFrame = remember(FamilyCatalog.catalogRevision) { FamilyCatalog.charmStarUrl() }
+        val wealthStarFrame = remember(FamilyCatalog.catalogRevision) { FamilyCatalog.wealthStarUrl() }
+        val activeStarFrame = remember(FamilyCatalog.catalogRevision) { FamilyCatalog.activeStarUrl() }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1346,18 +1315,21 @@ private fun FamilyHomeTabContent(
             FamilyStarCard(
                 label = "Charm Star",
                 member = charmStar,
+                starFrameUrl = charmStarFrame,
                 modifier = Modifier.weight(1f),
                 onClick = { charmStar?.uid?.ifBlank { charmStar.authUid }?.let(onOpenUserProfile) }
             )
             FamilyStarCard(
                 label = "Wealth Star",
                 member = wealthStar,
+                starFrameUrl = wealthStarFrame,
                 modifier = Modifier.weight(1f),
                 onClick = { wealthStar?.uid?.ifBlank { wealthStar.authUid }?.let(onOpenUserProfile) }
             )
             FamilyStarCard(
                 label = "Active Star",
                 member = activeStar,
+                starFrameUrl = activeStarFrame,
                 modifier = Modifier.weight(1f),
                 highlighted = true,
                 onClick = { activeStar?.uid?.ifBlank { activeStar.authUid }?.let(onOpenUserProfile) }
@@ -1553,6 +1525,7 @@ private fun FamilyStarCard(
     label: String,
     member: FamilyMemberDetail?,
     modifier: Modifier = Modifier,
+    starFrameUrl: String? = null,
     highlighted: Boolean = false,
     onClick: () -> Unit
 ) {
@@ -1576,7 +1549,7 @@ private fun FamilyStarCard(
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Box(
-                modifier = Modifier.size(54.dp),
+                modifier = Modifier.size(64.dp),
                 contentAlignment = Alignment.Center
             ) {
                 if (member != null) {
@@ -1584,9 +1557,24 @@ private fun FamilyStarCard(
                         name = member.name,
                         avatarIndex = 0,
                         avatarUrl = member.avatarUrl,
-                        frameAssetName = ProfileStoreData.frameAssetForId(member.frameId),
-                        size = 48.dp
+                        frameAssetName = if (starFrameUrl.isNullOrBlank()) ProfileStoreData.frameAssetForId(member.frameId) else null,
+                        size = 46.dp
                     )
+                    if (!starFrameUrl.isNullOrBlank()) {
+                        if (starFrameUrl.endsWith(".svga", ignoreCase = true)) {
+                            com.oralive.ora_live.ui.components.SvgaFrameView(
+                                svgaSource = starFrameUrl,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            AsyncImage(
+                                model = starFrameUrl,
+                                contentDescription = "$label frame",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
                     if (member.isOnlineRecently) {
                         Box(
                             modifier = Modifier
